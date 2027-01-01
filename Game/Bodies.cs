@@ -44,8 +44,10 @@ internal sealed class Bodies(Session server)
     public void Keep(string what, Vector3D under, Vector3D up)
     {
         // (Not "Works": the Windmares' boxes failing is no reason to stop writing down the contract.)
-        if (!Content.Blocks || what == Kept && (what == "" || _keep?.CompositionData != null))
+        // (Without the hook that lets it stand, the box would fall: then nothing is kept.)
+        if (!Content.Blocks || !Hooks.Anchors.On || what == Kept && !_fallen && (what == "" || Whole()))
             return;
+        _fallen = false;
         try
         {
             Kept = what;
@@ -57,7 +59,9 @@ internal sealed class Bodies(Session server)
                 return;
             }
             var name = new LocalizableText(KeepName + what);
-            if (_keep?.CompositionData != null && _keep.TryGet<CubeGridComponent>() is { } grid)
+            // One that has come loose (an older version's box, or the game's doing) is taken away once a new one stands.
+            var loose = _keep?.CompositionData != null && !Whole() ? _keep : null;
+            if (loose == null && _keep?.CompositionData != null && _keep.TryGet<CubeGridComponent>() is { } grid)
             {
                 grid.DisplayName = name;
                 return;
@@ -72,6 +76,11 @@ internal sealed class Bodies(Session server)
             root.AddDirectChild(block);
             root.OB<WorldTransformComponent, WorldTransformComponentObjectBuilder>().Transform = new WorldTransform(under - up * 40, Rig.Facing((Vector3)Vector3D.Normalize(Vector3D.Cross(up, Vector3D.Cross(up.X * up.X < .5 ? Vector3D.UnitX : Vector3D.UnitY, up))), (Vector3)up));
             _keep = server.Get<IEntitySpawner>().SpawnEntity(root);
+            if (loose != null)
+            {
+                server.MarkEntityForClose(loose);
+                Log.Write("The box that carries the saved game's line had come loose: a new one stands, the old one is taken away.");
+            }
             if (!_saidKeep)
             {
                 _saidKeep = true;
@@ -87,6 +96,13 @@ internal sealed class Bodies(Session server)
 
     private bool _saidKeep;
     private int _keepErrors;
+    /// <summary>The loaded game's box was taken away: its line is written into a new one though nothing changed.</summary>
+    private bool _fallen;
+    /// <summary>The loaded game's box has to be made anew: written again as soon as there is a player to write it under.</summary>
+    public bool Fallen => _fallen && Hooks.Anchors.On && Content.Blocks;
+
+    /// <summary>The keep box is there and stands still.</summary>
+    private bool Whole() => _keep?.CompositionData != null && _keep.TryGet<GridPhysicsComponent>() is { GridMotionType: BodyArgs.Motion.Static };
     /// <summary>Where the rider sits, from the block's middle (its "Seat" dummy, see Art\blockdefs.py): up and ahead.</summary>
     internal const double SeatHigh = .24, SeatAhead = .216;
 
@@ -119,6 +135,20 @@ internal sealed class Bodies(Session server)
     /// (a share of its health, whatever its health is) would put the rider out and blow the box up.</summary>
     public static void Declare(Feature f) =>
         f.Prefix(typeof(Keen.Game2.Simulation.WorldObjects.CubeGrids.Damage.GridDamageReceiverComponent), "DealDamage", typeof(Bodies), nameof(Spared));
+
+    /// <summary>The game turns a grid that stands still into a loose one when it finds no ground touching it
+    /// (ConvertGridToDynamicWhenNotAnchoredComponent; it looks again when the ground near it is unloaded). The box
+    /// that carries the saved game's line is deep in the rock, touching no surface: it fell to the middle of the
+    /// planet, which the game reports as a crash. So the plugin's own standing grids are not looked at.</summary>
+    public static void DeclareAnchor(Feature f) =>
+        f.Prefix(typeof(ConvertGridToDynamicWhenNotAnchoredComponent), "RunAnchoringTest", typeof(Bodies), nameof(Anchored));
+
+    /// <summary>False (the game's test is skipped) only for the plugin's own standing grids.</summary>
+    private static bool Anchored(ConvertGridToDynamicWhenNotAnchoredComponent __instance) =>
+        !(__instance.Entity?.TryGet<CubeGridComponent>()?.DisplayName.RawText is { } name && Stands(name));
+
+    /// <summary>A grid of the plugin's that is to stand where it was put: the keep box, a station of the contract.</summary>
+    internal static bool Stands(string name) => name.StartsWith(KeepName, StringComparison.Ordinal) || name == Stations.FirstName;
 
     /// <summary>False (the game's damage is skipped) only for the plugin's own two blocks.</summary>
     private static bool Spared(CubeBlockComponent block) => !(block?.Definition.Guid is { } kind && (kind == Content.SaddleBlock || kind == Content.BodyBlock || kind == Content.VesselBlock));
@@ -356,8 +386,9 @@ internal sealed class Bodies(Session server)
         var moves = (at - one.Last) * 60;
         one.Last = at;
         var pull = (at - now.Position) * 20;
-        // Held back by something (the mount is told, and comes back to it): it isn't rammed through.
-        double most = ridden && pull.Length() > 30 ? 20 : 80;
+        // Held back by something (the mount is told, and comes back to it): it isn't rammed through. One that nobody
+        // rides is hardly pushed at all: left behind, it is made anew where the animal is.
+        double most = !ridden ? 12 : pull.Length() > 30 ? 20 : 80;
         if (pull.Length() > most)
             pull *= most / pull.Length();
         // Turned as the animal is: the further off, the faster it turns there.
@@ -435,6 +466,12 @@ internal sealed class Bodies(Session server)
                     // What this saved game wrote down: the box stays, and is written on again.
                     (_keep, Kept) = (e, name[KeepName.Length..]);
                     Log.Write($"The saved game wrote down: {Kept}");
+                    if (!Whole())
+                    {
+                        // An older version's box, fallen into the planet: it carries the line until a new one is made.
+                        _fallen = true;
+                        Log.Write("The box that carries it has fallen into the planet (an older version's fault): a new one is made, then this one is taken away.");
+                    }
                 }
                 else if (name is SaddleName or BodyName or VesselName || name.StartsWith(KeepName, StringComparison.Ordinal))
                 {

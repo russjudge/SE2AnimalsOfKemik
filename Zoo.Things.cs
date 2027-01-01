@@ -97,7 +97,7 @@ public sealed partial class Zoo
                 // The key that empties the hands: what is carried before the player is put down.
                 if (Carried != null) PutDown(view, look);
                 break;
-            case Ask.Unsaddle: Unsaddle(view); break;
+            case Ask.Unsaddle: Unsaddle(view, o.Id); break;
             case Ask.Dismount: Dismount(); break;
             case Ask.Mount:
                 // The player sat down in a saddle with the game's own key.
@@ -205,10 +205,11 @@ public sealed partial class Zoo
     /// <summary>How a thing or an animal that is aimed at is named to the client: as it is drawn (things below zero).</summary>
     private static int IdOf(object on) => on is Thing t ? -t.Id : ((Beast)on).Id;
 
-    /// <summary>What the use key would do now: "mount", "dismount", "pickup", "drop", "dock", "open", "close", or null.</summary>
+    /// <summary>What the use key would do now: "pickup", "drop", "dock", "open", "close", or null. (Getting on and
+    /// off a Windmare is the game's own: its key for sitting down, on the saddle, and for getting up.)</summary>
     private (string What, object? On)? Usable(PlayerView view)
     {
-        if (Mount != null) return ("dismount", Mount);
+        if (Mount != null) return NoSeats ? ("dismount", Mount) : null;
         Thing? vessel = null;
         double near = 3.6;
         foreach (var t in Things)
@@ -221,10 +222,15 @@ public sealed partial class Zoo
             if (t.Model == "Trap" && t.State is "idle" or "hold" && Vector3D.Distance(t.At, view.At) is var d && d < reach) (trap, reach) = (t, d);
         if (trap != null) return ("pickup", trap);
         if (vessel != null) return (vessel.Open ? "close" : "open", vessel);
-        foreach (var b in Beasts)
-            if (b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) < 4.5) return ("mount", b);
+        // (Only where the game's seat on the Windmare could not be had: then this key gets you on and off.)
+        if (NoSeats)
+            foreach (var b in Beasts)
+                if (b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) < 4.5) return ("mount", b);
         return null;
     }
+
+    /// <summary>The game's seats on the Windmares are not to be had (told by the game side): the use key mounts.</summary>
+    public bool NoSeats;
 
     private string? Hint() => _view != null && Usable(_view) is { } u ? u.What : null;
 
@@ -266,6 +272,17 @@ public sealed partial class Zoo
                 if (b.Kind == Species.Windmare && !b.Saddled && !b.Dead && !b.Hidden && b.Keeper == null
                     && Box(eyes, look, b.At, b.Facing, b.Up, new Vector3D(.6, 1.25, 1.9), new Vector3D(0, 1.22, .3)) is { } d && d < near) (mare, near) = (b, d);
             if (mare != null) return ("saddle", mare);
+        }
+        else if (Carried == null)
+        {
+            // A saddled Windmare's head and neck, and its hindquarters: told to stay, or to follow again. (The
+            // saddle between them is the game's: its own key sits you down there.)
+            Beast? mare = null;
+            foreach (var b in Beasts)
+                if (b.Kind == Species.Windmare && b.Saddled && !b.Dead && !b.Hidden && b.Keeper == null && b.State == "")
+                    foreach (var (half, middle) in new[] { (new Vector3D(.55, 1.25, .8), new Vector3D(0, 1.3, 1.5)), (new Vector3D(.55, .9, .45), new Vector3D(0, 1.1, -1.25)) })
+                        if (Box(eyes, look, b.At, b.Facing, b.Up, half, middle) is { } d && d < near) (mare, near) = (b, d);
+            if (mare != null) return (mare.Hitched ? "follow" : "stay", mare);
         }
         if (hit == null) return null;
         if (hit.Model == "Trap") return Carried == null ? ("pickup", hit) : null;
@@ -337,7 +354,8 @@ public sealed partial class Zoo
             if (b.Kind != Species.Windmare || b.Dead || b.Hidden || b.Keeper != null) continue;
             double d = Vector3D.Distance(b.At, view.At);
             bool ridden = ReferenceEquals(b, Mount);
-            if (ridden || d < Tuning.BodyRange * (b.Saddled ? 2 : 1) && (b.Saddled || b.Speed < 9)) near.Add((ridden ? -1 : b.Saddled ? d * .25 : d, b));
+            // (A wild one that has met something built has no box for a while: nothing of it can push at a wall.)
+            if (ridden || d < Tuning.BodyRange * (b.Saddled ? 2 : 1) && (b.Saddled || b.Speed < 9 && b.WallTick < _tick - 120)) near.Add((ridden ? -1 : b.Saddled ? d * .25 : d, b));
         }
         near.Sort((a, b) => a.D.CompareTo(b.D));
         var list = new Solid[Math.Min(near.Count, Tuning.Bodies)];
@@ -355,8 +373,7 @@ public sealed partial class Zoo
 
     private void Use(PlayerView view, Vector3D up, Vector3D look)
     {
-        if (Usable(view) is not { } u) { Obey(new Order(Ask.Saddle)); return; }
-        Do(u, view, look);
+        if (Usable(view) is { } u) Do(u, view, look);
     }
 
     private void Do((string What, object? On) u, PlayerView view, Vector3D look)
@@ -382,6 +399,9 @@ public sealed partial class Zoo
                 break;
             case "saddle":
                 PutSaddleOn((Beast)u.On!);
+                break;
+            case "stay" or "follow":
+                Stay((Beast)u.On!, u.What == "stay");
                 break;
             case "fold":
                 // An empty containment folds up and goes back into the inventory.
@@ -576,7 +596,11 @@ public sealed partial class Zoo
         var next = b.At + b.Facing * step;
         var way = speed >= 0 ? b.Facing : -b.Facing;
         // Something at the height of its chest right in front: no further.
-        bool wall = Math.Abs(step) > 1e-4 && world.Solid(b.At + up * 1.6, way, Math.Abs(step) + .5) != null;
+        // (Its shoulders too: a line from its middle alone finds doorways it does not fit through.)
+        var side = Vector3D.Cross(way, up) * .55;
+        double ahead = Math.Abs(step) + .5;
+        bool wall = Math.Abs(step) > 1e-4 && (world.Solid(b.At + up * 1.6, way, ahead) != null || world.Solid(b.At + up * 1.6 + side, way, ahead) != null
+            || world.Solid(b.At + up * 1.6 - side, way, ahead) != null);
         if (wall) { next = b.At; _mountSpeed = b.Speed = 0; }
         if (_aloft)
         {
@@ -701,6 +725,11 @@ public sealed partial class Zoo
         if (Mount is { } b)
         {
             log("Dismounted.");
+            if (!_toldFollow && b.Saddled && !b.Dead)
+            {
+                _toldFollow = true;
+                Board.Notes.Enqueue("Your Windmare follows you while you are on foot. Look at its head and press the key for using things to tell it to stay.");
+            }
             // Down on its left side, clear of it.
             _drop = Beside(b, b.At - Vector3D.Cross(b.Facing, b.Up) * 2.4) + b.Up * .1;
             _dropUntil = Now + .7;
@@ -717,9 +746,10 @@ public sealed partial class Zoo
         return mare;
     }
 
-    private void Unsaddle(PlayerView view)
+    private void Unsaddle(PlayerView view, int id = 0)
     {
-        if (SaddledNear(view, 6) is not { } b) return;
+        // The one that was pointed at, else the nearest.
+        if ((Beasts.FirstOrDefault(x => id != 0 && x.Id == id && x.Saddled && !x.Dead && Vector3D.Distance(x.At, view.At) < 8) ?? SaddledNear(view, 6)) is not { } b) return;
         // Back into the inventory, where saddles are items - and if there is no room for it there, it stays on.
         if (!world.Give("Saddle") && world.Items)
         {
@@ -745,13 +775,19 @@ public sealed partial class Zoo
 
     private void Hitch(PlayerView view)
     {
-        if (SaddledNear(view, 8) is not { } b) return;
-        if (b.Hitched) { b.Hitched = false; Say("hatch_open", b.Middle, .6); log("The Windmare is untied: it follows again."); return; }
-        if (world.Post(b.At, 12) is not { } post) { log("Nothing to tie the Windmare to: there is no station or other standing grid within 12 m of it."); Say("hit", b.Middle, .4); return; }
+        if (SaddledNear(view, 8) is { } b) Stay(b, !b.Hitched);
+    }
+
+    /// <summary>A saddled Windmare is told to stay where it is (it needs nothing to be tied to), or to follow again.
+    /// It is kept in saved games.</summary>
+    private void Stay(Beast b, bool stay)
+    {
         if (ReferenceEquals(b, Mount)) Dismount();
-        (b.Hitched, b.Post, b.State) = (true, post, "");
-        Say("hatch_close", b.Middle, .6);
-        log("The Windmare is tied up: it stays here.");
+        (b.Hitched, b.Post, b.Flag) = (stay, b.At, false);
+        if (stay) b.State = "";
+        Play(b, "idle", "mare_idle", .9);
+        Board.Notes.Enqueue(stay ? "The Windmare stays here." : "The Windmare follows you.");
+        log(stay ? "The Windmare is told to stay: it stays here." : "The Windmare is told to follow: it follows again.");
     }
 
     // ------------------------------------------------------------------ trap and containment

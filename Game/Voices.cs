@@ -36,6 +36,9 @@ internal static class Voices
     private static bool _failed, _hasMusic;
     private static int _playing;
 
+    /// <summary>The game's audio (for its own jingles), if it was found.</summary>
+    internal static object? Manager => _instance?.GetValue(null);
+
     public static void Declare(Feature f)
     {
         var manager = typeof(FMOD.System).Assembly.GetType("Keen.VRage.Audio.AudioManager");

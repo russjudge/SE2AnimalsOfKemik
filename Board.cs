@@ -40,6 +40,9 @@ public interface ISurroundings
     /// <summary>How deep the ground is dug away under a point of the planet's own surface, in metres (0: it is there;
     /// not a number: that isn't known).</summary>
     double Pit(Vector3D surface);
+    /// <summary>What is built near the player - bases, stations, ships that stand about: each as the box it fills.
+    /// Animals that walk keep out of these boxes.</summary>
+    IReadOnlyList<Yard> Yards { get; }
     /// <summary>The first solid thing on a line - the ground as it is now (dug out or not), a rock, a tree, a grid:
     /// how far, and which way its surface faces. Null: nothing there, or nothing known there.</summary>
     (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length);
@@ -55,6 +58,9 @@ public interface ISurroundings
     /// <summary>One item out of the player's inventory. False: they have none. (Where these are not items: true.)</summary>
     bool Take(string item);
 }
+
+/// <summary>The box a grid fills: its middle, which way its three sides point, and half its size along each.</summary>
+public readonly record struct Yard(Vector3D Centre, Vector3D X, Vector3D Y, Vector3D Z, Vector3D Half);
 
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);

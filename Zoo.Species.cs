@@ -406,6 +406,38 @@ public sealed partial class Zoo
         double d = Flat(goal, b.At, b.Up);
         if (d < near) { Gait(b, 0); return true; }
         var way = goal - b.At;
+        if (b.WallTick >= _tick - 2)
+        {
+            // Something built is in the way (KeepOut). Where it is going is inside it: along the wall to the nearest
+            // place, and there it waits. Beyond it: round it, one way, until nothing is between them any more.
+            var to = Level(way, b.Up);
+            double into = Vector3D.Dot(to, b.Wall);
+            if (into < -.05)
+            {
+                var along = to - b.Wall * into;
+                var round = Vector3D.Cross(b.Up, b.Wall);
+                bool rounding = b.RoundUntil > Now;
+                if (!rounding && along.Length() < .45)
+                {
+                    if (InYard(b.WallOf, goal, b.Up, 3))
+                    {
+                        Turn(b, to, 3);
+                        Gait(b, 0);
+                        return false;
+                    }
+                    (b.Round, rounding) = (Vector3D.Dot(round, to) >= 0 ? 1 : -1, true);
+                }
+                if (rounding)
+                {
+                    b.RoundUntil = Now + 2.5;
+                    // (A little away from the wall: it does not rub along it.)
+                    way = round * b.Round + b.Wall * .15;
+                    d = Math.Max(d, near + 8);
+                }
+                else
+                    way = along;
+            }
+        }
         if (_view != null && !ReferenceEquals(b, Mount) && Flat(_view.At, b.At, b.Up) < 3.5 && Vector3D.Dot(Level(_view.At - b.At, b.Up), Level(way, b.Up)) > .2)
             way = Vector3D.Cross(b.Up, _view.At - b.At); // round the player
         double speed = Math.Min(top, Math.Max(1.2, (d - near) * 1.5));
@@ -474,10 +506,81 @@ public sealed partial class Zoo
         }
     }
 
-    /// <summary>Saddled: it stays by the player and looks after them.</summary>
+    /// <summary>The walking animals keep out of what is built (<see cref="ISurroundings.Yards"/>, each a box, with
+    /// room to spare round it): one that has stepped in is put back to the edge - so it slides along it - and one
+    /// that is well inside walks out the nearest way. A saddled one that stands inside the box itself (its rider
+    /// got off in a hangar) does not walk out through the walls: it waits there. Checked at the height of its
+    /// chest: what stands or flies above it is not in its way.</summary>
+    private void KeepOut(Beast b)
+    {
+        var yards = world.Yards;
+        if (yards.Count == 0 || b.State is "held" or "caught") return;
+        double margin = b.Kind == Species.Windmare ? 2.6 : 1.6;
+        var chest = b.Feet + b.Up * 1.2;
+        foreach (var y in yards)
+        {
+            var d = chest - y.Centre;
+            (double Deep, Vector3D Out)? best = null;
+            bool inside = true, within = true;
+            foreach (var (axis, half) in new[] { (y.X, y.Half.X), (y.Y, y.Half.Y), (y.Z, y.Half.Z) })
+            {
+                // A side that faces up or down is its roof or floor: a metre of room there, and no way out.
+                bool level = Math.Abs(Vector3D.Dot(axis, b.Up)) < .7;
+                double at = Vector3D.Dot(d, axis), deep = half + (level ? margin : 1) - Math.Abs(at);
+                // (Half a metre outside still counts as being at it: one that waits there knows why.)
+                if (deep <= (level ? -.5 : 0)) { inside = false; break; }
+                if (!level) continue;
+                if (deep <= margin) within = false;
+                var n = Level(at >= 0 ? axis : -axis, b.Up);
+                if (best == null || deep < best.Value.Deep) best = (deep, n);
+            }
+            if (!inside || best is not { } side) continue;
+            (b.Wall, b.WallTick, b.WallOf) = (side.Out, _tick, y);
+            if (within && b.Saddled) b.Penned = _tick;
+            if (side.Deep <= 0) continue;   // only near it: another may be nearer still
+            if (within && b.Saddled) return;
+            // A step's depth is put right at once; from deeper in it walks out.
+            double step = side.Deep < 1 ? side.Deep : Math.Min(side.Deep, 5 * Dt);
+            b.At = Foot(b, b.At + side.Out * step);
+            b.Up = UpAt(b.At);
+            if (side.Deep >= 1 && b.State == "")
+            {
+                b.Facing = Level(side.Out, b.Up) is var f && f.Length() > .5 ? f : b.Facing;
+                if (b.Kind == Species.Windmare) Keep(b, "walk", "mare_walk", 1, 1);
+            }
+            if (b.Speed > 4) b.Speed = 4;
+            return;
+        }
+    }
+
+    /// <summary>A place is inside that built thing's box (with so much room round it), whatever its height.</summary>
+    private static bool InYard(Yard y, Vector3D at, Vector3D up, double room)
+    {
+        var d = at - y.Centre;
+        foreach (var (axis, half) in new[] { (y.X, y.Half.X), (y.Y, y.Half.Y), (y.Z, y.Half.Z) })
+            if (Math.Abs(Vector3D.Dot(axis, up)) < .7 && Math.Abs(Vector3D.Dot(d, axis)) > half + room)
+                return false;
+        return true;
+    }
+
+    private bool _toldFollow, _toldWait;
+
+    /// <summary>Saddled: it stays by the player and looks after them - while they are on foot and not far. One that
+    /// was told to stay, stays; one whose rider flies or drives off waits where it is until they are back.</summary>
     private void Guard(Beast b)
     {
-        if (_player is not { } me || b.Hitched) { Gait(b, 0); return; }
+        if (_player is not { } me || b.Hitched || b.Penned >= _tick - 2) { b.Flag = false; Gait(b, 0); return; }
+        if (_view is not { OnFoot: true } || Flat(me.Feet, b.At, b.Up) > Tuning.WindmareFollowRange)
+        {
+            if (!_toldWait && Now > 5)
+            {
+                _toldWait = true;
+                Board.Notes.Enqueue("Your Windmare waits where it is until you are back on foot near it.");
+            }
+            b.Flag = false;
+            Gait(b, 0);
+            return;
+        }
         double top = Tuning.WindmareTopSpeed;
         // Hostile people first.
         Person? foe = null;

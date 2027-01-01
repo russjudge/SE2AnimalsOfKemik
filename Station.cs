@@ -108,7 +108,7 @@ public static class Stations
     /// armour, a walkway to a landing pad of 10 m by 10 m with four beacons, a mast. The north wall is breached and a
     /// third of the roof is gone; the way in is the missing west wall, off the walkway. Inside: the dissection table
     /// in the middle (two tables back to back, the specimen on them), the screen with its two buttons on the south
-    /// wall between the lockers, the container with the datapads in the north-west corner, the battery in the
+    /// wall between the lockers, the container in the north-west corner (the datapads are in it and in two of the lockers), the battery in the
     /// north-east one.
     /// </summary>
     public static Plan First()
@@ -145,10 +145,14 @@ public static class Stations
         p.Put("Locker200", 35, 1, 23, tag: "locker3");
         p.Put("Locker200", 40, 1, 23, tag: "locker4");
         p.Put("LCDWide300", 14, 4, 25, tag: "screen");
-        var prev = p.Put("Button25", 12, 6, 25, tag: "prev");
-        var next = p.Put("Button25", 27, 6, 25, tag: "next");
+        // The two buttons side by side, right of the screen; each is wired to a timer of its own, under the screen
+        // (Game\Works.cs: the button triggers the timer, the timer turns the page).
+        p.Put("Button25", 27, 6, 25, tag: "prev");
+        p.Put("Button25", 29, 6, 25, tag: "next");
+        p.Put("Timer50", 16, 1, 24, tag: "timer_prev");
+        p.Put("Timer50", 22, 1, 24, tag: "timer_next");
         p.Put("InteriorLight50", 19, 10, 25);
-        p.Put("CircuitBreaker", 30, 6, 25);
+        p.Put("CircuitBreaker", 9, 6, 25);
         // The dissection table, and what stands on it.
         p.Put("Table250", 16, 1, 10);
         p.Put("Table250", 16, 1, 13, Dir.Backward);
@@ -156,7 +160,7 @@ public static class Stations
         p.Put("TubeRack", 24, 5, 10);
         p.Put("TubeRack", 17, 5, 15);
         p.Put("Laptop", 23, 5, 14, Dir.Backward);
-        // North wall: the container with the datapads, crates, a sink under the windows, the battery.
+        // North wall: the container, crates, a sink under the windows, the battery.
         p.Put("CargoContainer150", -3, 1, -4, tag: "cargo");
         p.Put("Crate100", 4, 1, -4);
         p.Put("Sink100", 10, 1, -4, Dir.Backward);
@@ -186,16 +190,16 @@ public static class Stations
         // What the lockers and the container hold.
         p.Stocks.AddRange(
         [
-            new("locker1", Medkit, 4), new("locker1", Oxygen, 4),
+            // (The three datapads are not in one place: the container by the door, and a locker at each end of the south wall.)
+            new("locker1", Medkit, 4), new("locker1", Oxygen, 4), new("locker1", "Pad3", 1),
             new("locker2", SuitPower, 4), new("locker2", "Trap", 4),
             new("locker3", "Containment", 2), new("locker3", "Trap", 2),
-            new("locker4", Medkit, 2), new("locker4", Oxygen, 2), new("locker4", SuitPower, 2),
-            new("cargo", "Pad1", 1), new("cargo", "Pad2", 1), new("cargo", "Pad3", 1),
+            new("locker4", Medkit, 2), new("locker4", Oxygen, 2), new("locker4", SuitPower, 2), new("locker4", "Pad2", 1),
+            new("cargo", "Pad1", 1),
         ]);
         // (A button fills one cell, and that cell is not its own middle.)
-        p.Spots["prev"] = Plan.Metres(12, 6, 25);
-        p.Spots["next"] = Plan.Metres(27, 6, 25);
-        _ = (prev, next);
+        p.Spots["prev"] = Plan.Metres(27, 6, 25);
+        p.Spots["next"] = Plan.Metres(29, 6, 25);
         // On the tables' top (its upper face), in their middle.
         p.Spots["specimen"] = new Vector3D(20.5 * .25, 4 * .25 + .125, 12.5 * .25);
         return p;

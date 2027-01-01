@@ -83,6 +83,8 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
     public bool Raise(int site, Plan plan, Vector3D at, Vector3 forward, Vector3 up) => _works.Raise(site, plan, at, forward, up);
     public void Raze(int site) => _works.Raze(site);
     public bool Screen(int site, string text, string? picture) => _works.Screen(site, text, picture);
+    public int Wire(int site) => _works.Wire(site);
+    public int Pressed() => _works.Pressed();
 
     public bool Read()
     {

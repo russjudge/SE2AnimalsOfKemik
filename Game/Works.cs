@@ -1,4 +1,9 @@
+using System.Collections.Concurrent;
+using Keen.Game2.Simulation.GameSystems.Toolbars;
+using Keen.Game2.Simulation.GameSystems.Toolbars.Actions;
+using Keen.Game2.Simulation.StreamedUI.Terminal.ControlPanel.BlockDetails;
 using Keen.Game2.Simulation.Utils;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Toolbar;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Lcd;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Resources;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
@@ -157,8 +162,74 @@ internal sealed class Works(Session server)
         Log.Write(said.Count == 0 ? $"\"{plan.Name}\": its lockers and its container are filled{(tries > 0 ? $" (at try {tries + 1})" : "")}." : $"\"{plan.Name}\": not everything fitted or was found - {string.Join("; ", said)}.");
     }
 
+    /// <summary>The timers' firing, as the game tells it (on whatever thread it does): +1 next page, -1 the one before.</summary>
+    private readonly ConcurrentQueue<int> _pressed = new();
+    private readonly HashSet<Entity> _heard = new();
+    private int _wireTries;
+
+    /// <summary>The method a toolbar tile runs on a timer to trigger it now (the timer's own "Trigger" button).</summary>
+    internal static System.Reflection.MethodInfo? TimerTrigger => typeof(TimerBlockDetailModel).GetMethod("Trigger", Type.EmptyTypes);
+
+    /// <summary>+1 or -1 for each time a timer of the screen has fired since; 0: none.</summary>
+    public int Pressed() => _pressed.TryDequeue(out int which) ? which : 0;
+
+    /// <summary>The screen's two buttons: each gets the action "trigger now" of a timer of its own on its one tile -
+    /// so the game's own key for using a button works it - and the timer's firing is listened for. 1: done. 0: not
+    /// yet (its blocks are not there to be found). -1: this station has no timers (an older version put it up). -2: it
+    /// can't be done in this game build.</summary>
+    public int Wire(int site)
+    {
+        if (!Hooks.Buttons.On)
+            return -2;
+        if (Find(site) is not { } grid)
+            return 0;
+        try
+        {
+            var plan = PlanOf(site);
+            var blocks = grid.Get<CubeGridComponent>();
+            var pairs = new List<(Entity Button, Entity Timer, int Which)>();
+            foreach (var (button, timer, which) in new[] { ("next", "timer_next", 1), ("prev", "timer_prev", -1) })
+            {
+                var b = plan.Parts.FirstOrDefault(p => p.Tag == button);
+                var t = plan.Parts.FirstOrDefault(p => p.Tag == timer);
+                if (b.Block == null || t.Block == null)
+                    return -2;
+                if (blocks.GetBlock(b.Cell) is not { } bb || blocks.GetBlock(t.Cell) is not { } tb || tb.TryGet<TimerBlockServerComponent>() == null
+                    || BlockToolbarServerComponent.TryGetAt(bb, 0) == null)
+                {
+                    if (++_wireTries <= 4)
+                        return 0;
+                    // The first plan (no timers; its "next" button where "previous" is now, nothing where "next" is):
+                    // that one is renewed. Anything else - blocks ground off, shot off - is left as the player has it.
+                    var parts = plan.Parts;
+                    Entity? At(string tag) => parts.FirstOrDefault(p => p.Tag == tag) is { Block: not null } part ? blocks.GetBlock(part.Cell) : null;
+                    bool first = At("timer_next") == null && At("timer_prev") == null && At("next") == null && At("prev") is { } old && BlockToolbarServerComponent.TryGetAt(old, 0) != null;
+                    Log.Write(first ? $"\"{plan.Name}\" is of the first plan: no timers for its buttons." : $"\"{plan.Name}\": a button or its timer is missing; the buttons that are left are worked by looking at them and the key for using things.");
+                    return first ? -1 : -2;
+                }
+                pairs.Add((bb, tb, which));
+            }
+            if (TimerTrigger is not { } trigger)
+                return -2;
+            foreach (var (button, timer, which) in pairs)
+            {
+                BlockToolbarServerComponent.TryGetAt(button, 0)!.TrySetTile(new ToolbarSelection(0, 0), timer, new DetailModelButtonToolbarAction(trigger));
+                if (_heard.Add(timer))
+                    TimerBlockServerComponent.OnActivatedSignal.Subscribe(timer, (_, _) => _pressed.Enqueue(which));
+            }
+            Log.Write($"\"{plan.Name}\": each of the screen's two buttons triggers its timer, and the timers turn the screen's pages.");
+            return 1;
+        }
+        catch (Exception e)
+        {
+            Log.Write($"The screen's buttons can't be wired to their timers ({e.GetType().Name}: {e.Message}): they are worked by looking at them and the key for using things.");
+            return -2;
+        }
+    }
+
     public void Raze(int site)
     {
+        _wireTries = 0;
         if (Find(site) is { } grid)
         {
             server.MarkEntityForClose(grid);

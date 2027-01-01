@@ -67,6 +67,7 @@ internal static class Content
     public static bool Has(string name) => _entries.Any(e => e.File == name + ".vrm");
     public static Guid Model(string name) => _entries.First(e => e.File == name + ".vrm").Id;
     /// <summary>An animal's picture for a screen (Art\pictures.ps1), if there is one.</summary>
+    public static Guid[] Pictures => _entries.Where(e => e.File.EndsWith("Pic.dds", StringComparison.Ordinal)).Select(e => e.Id).ToArray();
     public static Guid? Picture(string name) => _entries.FirstOrDefault(e => e.File == name + "Pic.dds") is { File: not null } e ? e.Id : null;
 
     public static void Declare(Feature f)

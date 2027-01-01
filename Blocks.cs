@@ -42,5 +42,6 @@ public static class Blocks
         ["SurvivalKit250"] = new("SurvivalKit250", "5423f352-f93d-4368-8941-f20a07b40358", [[-2, -4, -2, 3, 5, 3]]),
         ["SlidingDoorNarrow250"] = new("SlidingDoorNarrow250", "2e420bd1-8a02-4680-901d-14655204c043", [[-4, 1, 0, 5, 10, 1]]),
         ["ArmorCubeLight50"] = new("ArmorCubeLight50", "632d7385-12b9-47a6-802a-a610d0cbd1e0", [[0, 0, 0, 1, 1, 1]]),
+        ["Timer50"] = new("Timer50", "598c333c-06f0-4df7-9874-27cf3c586ff5", [[0, 0, 0, 1, 1, 1]]),
     };
 }

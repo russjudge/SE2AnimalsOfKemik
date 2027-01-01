@@ -1,4 +1,10 @@
 using System;
+using Keen.Game2.Client.GameSystems.Missions;
+using Keen.Game2.Client.UI.HUD.Notification;
+using Keen.Game2.Client.UI.InGame;
+using Keen.VRage.Audio;
+using Keen.VRage.Library.Definitions;
+using Keen.VRage.Library.Utils;
 using Keen.Game2.Simulation.GameSystems.UserMessages;
 using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Extensions;
@@ -13,16 +19,57 @@ namespace SE2AnimalsOfKemik.Game;
 /// Short messages to the player ("You need a Windmare Saddle in your inventory"), shown with the game's own
 /// notification at the side of the screen. The animals' side puts them on <see cref="Board.Notes"/>; the client
 /// shows them. Each one goes into the log as well, so nothing is lost where the game can't show it.
+/// Two kinds are the contract's and are shown as the game shows a mission's: "[done]" - the game's own "objective
+/// completed" notice with its jingle; "[goal]" and a text - the new objective, with the jingle of an objective that
+/// changed (MissionObjectiveNotificationSessionComponent does the same for the game's missions).
 /// </summary>
 internal static class Notes
 {
-    private static bool _failed;
+    private static bool _failed, _plain, _saidObjective;
+    public const string Done = "[done]", Goal = "[goal]";
+
+    /// <summary>The game's notice for objectives. False: it can't be shown (then the plain message is).</summary>
+    private static bool Objective(Session client, bool done, string text, bool quiet)
+    {
+        if (_plain)
+            return false;
+        try
+        {
+            var cfg = Singleton<DefinitionManager>.Instance.GetConfiguration<MissionObjectiveNotificationConfiguration>();
+            var key = done ? cfg.ObjectiveCompletedKey : LocKey.FromString(Gear.Text("AnimalsOfKemik_Goal" + Stable(text), text));
+            client.Get<InGameUI>().ShowNotification(HudNotification.CreateTextNotification(cfg.ObjectiveNotificationIcon, key, NotificationPriority.High, done ? NotificationType.Success : NotificationType.Info));
+            if (!quiet && Voices.Manager is IAudioPlayer audio && (done ? cfg.OnObjectiveCompleteAudioEvent : cfg.OnObjectiveChangeAudioEvent) is { } jingle)
+                jingle.Play(audio, cfg.JingleAudioVolume);
+            if (!_saidObjective)
+                Log.Write($"The game's objective notice is shown ({(done ? "completed" : "new objective")}, jingle {(Voices.Manager is IAudioPlayer ? "played" : "not to be had")}).");
+            _saidObjective = true;
+            return true;
+        }
+        catch (Exception e)
+        {
+            _plain = true;
+            Log.Write($"The game's objective notice can't be shown ({e.GetType().Name}: {e.Message}): plain messages instead.");
+            return false;
+        }
+    }
 
     public static void Show(Session client)
     {
+        bool jingled = false;
         while (Board.Notes.TryDequeue(out var text))
         {
             Log.Write("To the player: " + text);
+            if (text.StartsWith(Done, StringComparison.Ordinal) || text.StartsWith(Goal, StringComparison.Ordinal))
+            {
+                bool done = text.StartsWith(Done, StringComparison.Ordinal);
+                text = done ? "Objective completed." : "New objective: " + text[Goal.Length..];
+                // (One jingle for a step: the completed one, not the new objective's on top of it.)
+                if (Objective(client, done, text, jingled))
+                {
+                    jingled = true;
+                    continue;
+                }
+            }
             if (_failed)
                 continue;
             try

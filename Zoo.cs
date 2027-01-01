@@ -22,6 +22,15 @@ public sealed class Beast(int id, Species kind)
     public bool Snap, Hidden, Saddled, Dead, Done, Flag, Hitched;
     /// <summary>The slope it stands on (zero: straight up), how sharply it turns, and where it is tied.</summary>
     public Vector3D Tilt, Post;
+    /// <summary>Something built is in its way: which way that wall faces, and in which tick it last met it.</summary>
+    public Vector3D Wall;
+    public int WallTick = -1000;
+    /// <summary>The built thing it met, and - while it goes round it - which way round (1 / -1) and until when it keeps to that.</summary>
+    public Yard WallOf;
+    public int Round;
+    public double RoundUntil;
+    /// <summary>A saddled one that stands inside something built (its rider got off there): the tick it was last seen so. It waits.</summary>
+    public int Penned = -1000;
     /// <summary>How far below the planet's own surface it stands (on the floor of a hole), and how fast it is falling
     /// there. Where it is, is At less this: all it does it does as if on the surface above.</summary>
     public double Sunk, Drop, Pit;
@@ -342,6 +351,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
                 case Species.Glimmerwing: Glimmerwing(b); break;
                 case Species.Leviathan: Leviathan(b); break;
             }
+            if (b.Kind is Species.Windmare or Species.Skrillhop && !b.Dead && !ReferenceEquals(b, Mount)) KeepOut(b);
         }
         Board.Drag = drag is { } d ? Tuple.Create(d) : null;
         foreach (var h in Beasts.Where(b => b.Herd != null).Select(b => b.Herd!).Distinct().ToList())
@@ -361,7 +371,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             Board.Hint = Hint();
         // (Every tick, and only a new one when it changes: the client compares it.)
         _saddleInHand = Mount == null && Carried == null && view.OnFoot && world.Holds("Saddle");
-        var aim = (Things.Count > 0 || _saddleInHand) && Aimed(view) is { } a ? new Aim(IdOf(a.On!), a.What) : null;
+        var aim = (Things.Count > 0 || _saddleInHand || Beasts.Exists(b => b.Saddled)) && Aimed(view) is { } a ? new Aim(IdOf(a.On!), a.What) : null;
         aim ??= AimElsewhere?.Invoke(view);
         if (aim != Board.Aimed)
             Board.Aimed = aim;

@@ -146,6 +146,8 @@ internal sealed class ServerSide : ISurroundings
             }
             Board.Live = true;
             LookAround(view);
+            if (_tick % 60 == 7)
+                LookForYards(view.At);
             Hooks.Rocks.Run(() => _woods.Tick(view.At));
             _holes.Tick(_planet, PlanetCentre, view.At);
             _zoo.Tuning = Tuning.Current;
@@ -173,6 +175,7 @@ internal sealed class ServerSide : ISurroundings
                 WriteDown(view);
             }
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            _zoo.NoSeats = !_saddle.Works;
             _zoo.Step(_people, view, _wasNear);
             double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             (_cost, _worst) = (_cost + ms, Math.Max(_worst, ms));
@@ -221,7 +224,7 @@ internal sealed class ServerSide : ISurroundings
         _contract.Step(_view, Zoo.Dt);
         if (_contract.Props.Count != Board.Props.Count || _contract.Props.Count > 0)
             Board.Props = _contract.Props.ToArray();
-        if (_contract.Mark != _questMark && _view != null)
+        if ((_contract.Mark != _questMark || _saddle.Fallen) && _view != null)
         {
             _questMark = _contract.Mark;
             WriteDown(_view);
@@ -455,6 +458,34 @@ internal sealed class ServerSide : ISurroundings
 
     /// <summary>Outside it is the air of Kemik. Sealed rooms come with the contract's bases.</summary>
     public Air AirAt(Vector3D at) => Rooms.AirAt?.Invoke(at) ?? Air.Kemik;
+
+    private Yard[] _yards = [];
+    public IReadOnlyList<Yard> Yards => _yards;
+
+    /// <summary>What is built within half a kilometre of the player, as boxes (once a second).</summary>
+    private void LookForYards(Vector3D from)
+    {
+        var found = new List<Yard>();
+        foreach (var e in _session.GetEntitiesOfType<CubeGridComponent>())
+        {
+            if (e.TryGet<CubeGridComponent>() is not { } grid || grid.DisplayName.RawText is Bodies.SaddleName or Bodies.BodyName or Bodies.VesselName
+                || grid.DisplayName.RawText?.StartsWith(Bodies.KeepName, StringComparison.Ordinal) == true
+                || BoundingBoxData.TryGetWorldOriented(e.Data) is not { } box)
+                continue;
+            if (Vector3D.Distance(box.Center, from) - box.HalfExtent.Length() > 500)
+                continue;
+            found.Add(new Yard(box.Center, Vector3D.Transform(Vector3D.Right, box.Orientation), Vector3D.Transform(Vector3D.Up, box.Orientation),
+                Vector3D.Transform(Vector3D.Backward, box.Orientation), box.HalfExtent));
+        }
+        if (found.Count != _yards.Length && !_saidYards)
+        {
+            _saidYards = true;
+            Log.Write($"{found.Count} built things near the player: the animals that walk keep out of them.");
+        }
+        _yards = [.. found];
+    }
+
+    private bool _saidYards;
 
     public Vector3D? Post(Vector3D at, double within)
     {

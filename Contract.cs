@@ -23,6 +23,11 @@ public interface IMission
     bool Screen(int site, string text, string? picture);
     /// <summary>A datapad of the first station has been opened since this was last asked.</summary>
     bool Read();
+    /// <summary>The screen's buttons are made to work with the game's own key (each triggers a timer). 1: done.
+    /// 0: not yet. -1: this station has no timers (an older version put it up). -2: this game build can't.</summary>
+    int Wire(int site);
+    /// <summary>A timer of the screen has fired since this was last asked: +1 the next page, -1 the one before; 0: none.</summary>
+    int Pressed();
 }
 
 /// <summary>What the player is sent to: the words of the objective and where its marker is.</summary>
@@ -47,7 +52,10 @@ public sealed class Contract(IMission world, Action<string> log)
 
     public const int Next = -900001, Prev = -900002, Specimen = -900010;
     private (Vector3D At, Vector3 Forward, Vector3 Up)? _pose;
-    private bool _screened, _told, _arrived, _failed;
+    private bool _screened, _told, _arrived, _failed, _renewed;
+    /// <summary>The station's buttons: 1 the game works them, -1 they are worked by looking at them (<see cref="Aim"/>), 0 not known yet.</summary>
+    private int _wired;
+    private double _wiredAt = -100;
     /// <summary>The research station was put up once (it is not put up again if the player takes it apart).</summary>
     public bool Built { get; private set; }
     private double _now, _checked = -100, _asked = -100;
@@ -84,7 +92,7 @@ public sealed class Contract(IMission world, Action<string> log)
     }
 
     /// <summary>The world is gone: nothing is remembered of where things stand in it.</summary>
-    public void Forget() => (_pose, _screened, _checked, _arrived) = (null, false, -100, false);
+    public void Forget() => (_pose, _screened, _checked, _arrived, _wired, _wiredAt) = (null, false, -100, false, 0, -100);
 
     /// <summary>Every tick of the server. view: the player, if there is one to look from.</summary>
     public void Step(PlayerView? view, double dt)
@@ -107,7 +115,8 @@ public sealed class Contract(IMission world, Action<string> log)
         if (Stage == 1 && read)
         {
             Stage = 2;
-            Board.Notes.Enqueue($"Objective: {Lore.Goal2}.");
+            Board.Notes.Enqueue("[done]");
+            Board.Notes.Enqueue("[goal]" + Lore.Goal2);
             log($"A datapad of the research station was read: the next objective is \"{Lore.Goal2}\".");
         }
         if (Site1 == null && world.Kemik)
@@ -125,9 +134,9 @@ public sealed class Contract(IMission world, Action<string> log)
         if (Site1 is not { } site || !world.Kemik)
             return;
         double far = Vector3D.Distance(site, view.At);
-        // The station is put up when the player comes near (its ground is there to stand on by then), and found
-        // again after loading.
-        if (far < 1500 && _now - _checked > 2)
+        // The station is put up as soon as its place is known - it is there to be seen from far off - and found
+        // again after loading. (The ground's height is the planet's own figure, the same at any distance.)
+        if (_pose == null && _now - _checked > 2)
         {
             _checked = _now;
             _pose = world.Standing(1);
@@ -136,6 +145,23 @@ public sealed class Contract(IMission world, Action<string> log)
         }
         if (_pose is not { } pose)
             return;
+        // The buttons: wired once the station's blocks are there; a timer that fired turns the page.
+        if (_wired == 0 && far < 300 && _now - _wiredAt > 1)
+        {
+            _wiredAt = _now;
+            _wired = world.Wire(1);
+            if (_wired == -1 && !_renewed && Built)
+            {
+                // A station of an older version (no timers, all datapads in one container): put up anew, once.
+                _renewed = true;
+                log("The research station is of an older plan (its buttons have no timers): it is taken down and put up anew.");
+                world.Raze(1);
+                (_pose, _screened, _checked, Built, _wired, _wiredAt) = (null, false, _now, false, 0, _now + 2);
+                return;
+            }
+        }
+        for (int press = world.Pressed(); press != 0; press = world.Pressed())
+            Turn(press > 0 ? Next : Prev);
         if (far < 300)
         {
             if (!_screened && _now - _asked > 1)
@@ -165,7 +191,8 @@ public sealed class Contract(IMission world, Action<string> log)
     /// <summary>A button of the screen the player looks at from up close, or null.</summary>
     public Aim? Aim(PlayerView view)
     {
-        if (_pose is not { } pose || !view.OnFoot || Vector3D.Distance(pose.At, view.At) > 40)
+        // (Where the game works the buttons itself, they are the game's to point at.)
+        if (_pose is not { } pose || _wired >= 0 || !view.OnFoot || Vector3D.Distance(pose.At, view.At) > 40)
             return null;
         var plan = _plan ??= Stations.First();
         foreach (var (name, id) in new[] { ("next", Next), ("prev", Prev) })
@@ -181,11 +208,16 @@ public sealed class Contract(IMission world, Action<string> log)
     /// <summary>The key for using things, on one of the contract's own.</summary>
     public void Use(int id)
     {
+        if (_wired < 0)
+            Turn(id);
+    }
+
+    private void Turn(int id)
+    {
         if (id != Next && id != Prev || _pose == null)
             return;
         Page = (Page + (id == Next ? 1 : Lore.Pages.Length - 1)) % Lore.Pages.Length;
         _screened = world.Screen(1, Lore.Screen(Page), Lore.Pages[Page].Picture);
-        Board.Events.Enqueue(new Event("hatch_close", Place(_pose.Value, (_plan ??= Stations.First()).Spots[id == Next ? "next" : "prev"]), .35));
     }
 
     /// <summary>The keys. Accept: at the terminal (or, "test", from anywhere). Next: the test key - the next step
@@ -204,13 +236,14 @@ public sealed class Contract(IMission world, Action<string> log)
             case Ask.ContractNext when Stage == 1:
                 log("Test key: as if a datapad had been read.");
                 Stage = 2;
-                Board.Notes.Enqueue($"Objective: {Lore.Goal2}.");
+                Board.Notes.Enqueue("[done]");
+                Board.Notes.Enqueue("[goal]" + Lore.Goal2);
                 break;
             case Ask.ContractNext:
                 log("Test key: the contract is as new again, the research station taken down.");
                 (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
                 world.Raze(1);
-                (_pose, _screened, _failed) = (null, false, false);
+                (_pose, _screened, _failed, _wired, _wiredAt) = (null, false, false, 0, -100);
                 Board.Notes.Enqueue($"Contract \"{Lore.Title}\": reset.");
                 break;
             case Ask.ContractNear when Stage >= 1 && world.Kemik:
@@ -222,7 +255,7 @@ public sealed class Contract(IMission world, Action<string> log)
                     if (Stage == 1)
                     {
                         world.Raze(1);
-                        (Site1, _pose, _screened, _checked, _failed, Built) = (near, null, false, -100, false, false);
+                        (Site1, _pose, _screened, _checked, _failed, Built, _wired, _wiredAt) = (near, null, false, _now, false, false, 0, -100);
                     }
                     else
                         (Site2, _arrived) = (near, false);
@@ -237,7 +270,7 @@ public sealed class Contract(IMission world, Action<string> log)
     {
         (Stage, Origin, Site1, Site2, Page, _arrived, _told, Built) = (1, from, null, null, 0, false, true, false);
         Board.Notes.Enqueue($"Contract accepted: {Lore.Title}. {Lore.Description}");
-        Board.Notes.Enqueue($"Objective: {Lore.Goal1}.");
+        Board.Notes.Enqueue("[goal]" + Lore.Goal1);
         log($"The contract \"{Lore.Title}\" is accepted at {P(from)}.");
     }
 
@@ -347,7 +380,7 @@ public sealed class Contract(IMission world, Action<string> log)
             log($"The research station's plan has blocks in each other's place, left out: {string.Join("; ", plan.Clashes)}");
         if (world.Raise(1, plan, at, (Vector3)forward, (Vector3)up))
         {
-            (_pose, _screened, Built) = ((at, (Vector3)forward, (Vector3)up), false, true);
+            (_pose, _screened, Built, _wired, _wiredAt) = ((at, (Vector3)forward, (Vector3)up), false, true, 0, _now);
             log($"The research station is put up: {plan.Parts.Count} blocks ({props} of them props under the floor), the ground under it {top - heights.Values.Min():0.0} m from highest to lowest.");
         }
         else

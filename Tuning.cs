@@ -51,6 +51,8 @@ public sealed record Tuning
     /// <summary>Chance that a herd is about, looked at every few minutes.</summary>
     public double WindmareChance { get; init; } = .35;
     public double WindmareTopSpeed { get; init; } = 40;
+    /// <summary>A saddled Windmare follows the player on foot within this many metres; further off it waits.</summary>
+    public double WindmareFollowRange { get; init; } = 120;
     public double WindmareStampedeMinutes { get; init; } = 20;
     public double WindmareBite { get; init; } = 100;
     public double WindmareHealth { get; init; } = 300;
@@ -122,7 +124,7 @@ public sealed record Tuning
             ("MaxAltitude", t.MaxAltitude, 1, any), ("GoneBeyond", t.GoneBeyond, 100, any), ("SoundVolume", t.SoundVolume, 0, any),
             ("TrichelipedPackMin", t.TrichelipedPackMin, 0, 40), ("TrichelipedPackMax", t.TrichelipedPackMax, t.TrichelipedPackMin, 40), ("TrichelipedBreakMinutes", t.TrichelipedBreakMinutes, 0, any),
             ("WindmareHerd", t.WindmareHerd, 1, 150), ("WindmareStampedeHerd", t.WindmareStampedeHerd, 1, 300), ("WindmareStampedeMinutes", t.WindmareStampedeMinutes, .1, any),
-            ("WindmareHealth", t.WindmareHealth, 1, any), ("WindmareThrowSpeed", t.WindmareThrowSpeed, 0, any), ("WindmareFallThrow", t.WindmareFallThrow, .1, any),
+            ("WindmareHealth", t.WindmareHealth, 1, any), ("WindmareFollowRange", t.WindmareFollowRange, 10, any), ("WindmareThrowSpeed", t.WindmareThrowSpeed, 0, any), ("WindmareFallThrow", t.WindmareFallThrow, .1, any),
             ("LeviathanBreachDistance", t.LeviathanBreachDistance, 0, 2000), ("LeviathanDistance", t.LeviathanDistance, 500, 20000), ("LeviathanAltitude", t.LeviathanAltitude, 200, 5000), ("LeviathanSpeed", t.LeviathanSpeed, .1, any),
             ("SkrillhopHerds", t.SkrillhopHerds, 0, 6), ("SkrillhopFlockMin", t.SkrillhopFlockMin, 1, 20), ("SkrillhopFlockMax", t.SkrillhopFlockMax, t.SkrillhopFlockMin, 20), ("SkrillhopMinutes", t.SkrillhopMinutes, 0, any), ("SkrillhopStayMinutes", t.SkrillhopStayMinutes, .1, any),
             ("Glimmerwings", t.Glimmerwings, 0, 40),

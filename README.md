@@ -19,7 +19,9 @@ save you care about first.
    other, or Numpad Decimal to let them live there by themselves.
 4. Trap, containment and saddle are items: make them in a Gear Forge (Tools tab), or press Numpad 4 and Numpad 9 to
    have some put into your inventory. Take one in the hands as you would a grenade; the left mouse button uses it.
-5. The contract (its first part): go to the contract terminal of Dustspire Junction and press Numpad 6 there, or
+5. Riding: put the saddle on a Windmare (saddle in the hands, F on the Windmare), look at the saddle and press F to
+   get on. On foot it follows you; look at its head and press F to have it stay.
+6. The contract (its first part): go to the contract terminal of Dustspire Junction and press Numpad 6 there, or
    press Control + Numpad Decimal anywhere to accept it for a test. See "The contract" below.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
@@ -33,7 +35,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
-| Contract "Animal Research Station" | first part built, not yet seen in the game: accepting it at Dustspire Junction, the objective marker, the first base ("Research Station KR-1") with its lockers, screen, datapads and specimen, and the second objective once a datapad is read. The second and third base, the ride, the finale and the reward: not started |
+| Contract "Animal Research Station" | first part in play-testing (2027-01-01: accepting it at Dustspire Junction, the marker, the first base "Research Station KR-1" with its lockers, screen, datapads and specimen, and the second objective once a datapad is read all worked). Changed since and not yet seen in the game: buttons worked by the game's own key through timers, the station put up at once, sharp pictures, the game's objective notice. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
 | Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
 | Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -125,18 +127,22 @@ it; the plugin runs the contract itself (see the known limits: it is not on the 
 2. **"Investigate research station."** An orange marker with that name is put on a place on Kemik at least 21 km
    from the terminal: of 36 places round about, the one with the most level ground. If you are not at Kemik when you
    accept, the place is chosen when you get there.
-3. **Research Station KR-1** is put up when you come within 1.5 km: 113 of the game's blocks in one grid that stands
-   still. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
+3. **Research Station KR-1** is put up as soon as its place is chosen, so it is there to be seen on the way in: 115
+   of the game's blocks in one grid that stands still. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
    hall of 12.5 m by 7.5 m with its west wall open, its north wall breached, its windows cracked and a third of its
    roof gone; an antenna mast. Inside:
    - four lockers on the south wall: medkits, suit power, oxygen, six animal traps, two animal containments;
-   - between them the screen, with a button to its left (previous) and right (next): aim at a button and press F.
-     Seven pages: how trap and containment work, then the six animals, each but the Leviathan with its picture;
+   - between them the screen, and right of it its two buttons side by side (left: previous page, right: next).
+     They are worked with the game's own key for buttons (F): each button triggers a timer block of its own (the two
+     stand under the screen), and the timer turns the page. Seven pages: how trap and containment work, then the six
+     animals, each but the Leviathan with its picture;
    - in the middle the dissection table, with a dead Tricheliped on it, laptops and tube racks;
-   - in the north-west corner the container with three datapads (Dr. R. Kellisburg, Dr. D. Malcom, J.S.);
+   - three datapads in three places: the container in the north-west corner (Dr. R. Kellisburg), the locker at the
+     east end of the south wall (Dr. D. Malcom) and the locker at its west end (J.S.);
    - in the north-east corner the battery that powers it all; a bed, a sink, a bin.
-4. **"Investigate containment center."** As soon as you open one of the three datapads, the marker moves to a place
-   at least 11 km further on and farther from Dustspire Junction. Nothing is built there yet: a note says so when you
+4. **"Investigate containment center."** As soon as you open one of the three datapads, the game's own "objective
+   completed" notice and jingle come, then the new objective, and the marker moves to a place at least 11 km further
+   on and farther from Dustspire Junction. Nothing is built there yet: a note says so when you
    arrive. The contract goes on from there in the next part.
 
 Test keys: Control + Numpad Decimal takes the contract one step on (accept; as if a datapad had been read; start
@@ -154,15 +160,15 @@ The contract's step and its places are in the saved game, and the station is a g
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Test: three animal traps into your inventory (where the items are left out: throws a trap) | `trap` |
 | Left mouse button | With a trap or a containment in the hand: hold to aim (the trap shows a line to where it lands), let go to throw. With the saddle in the hands: puts it on the Windmare before you. This is the game's own key for the tool in your hands. | the game's |
-| Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
+| Numpad 6 | Accept the contract at its terminal. Else, use what is near: pick up / put down a trap, dock a full trap to a containment, open / close a containment. (It no longer saddles, mounts or dismounts: that is all on F, at the Windmare.) | `use` |
 | 0 | Put down the full trap or the containment you carry. (It is the game's key for empty hands; the plugin only reads it while you carry something.) | `drop` |
-| Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
-| Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
+| F on a saddled Windmare's head and neck, or its hindquarters | "Stay here": it stays where it stands (nothing to tie it to is needed; it is kept in saved games). On one that stays: "Follow me". A prompt by the crosshair says which. On the saddle between them F is the game's own: it sits you down. | `interact` |
+| Control + F on a saddled Windmare's head or hindquarters | Take the saddle off: it is wild again, the saddle is back in your inventory | `unsaddle_with` (the key held with `interact`) |
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
 | F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. With the saddle in your hands, a Windmare without one: the saddle goes onto it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | Numpad 6 at the contract terminal of Dustspire Junction | Accept the contract "Animal Research Station" (a prompt by the crosshair shows while you stand within 6 m of the terminal and the contract is to be had) | `use` |
-| F on a button beside the research station's screen | Next / previous page | `interact` |
+| F on a button beside the research station's screen | Next / previous page. This is the game's own key for a button; the plugin does not read it there. | the game's |
 | Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the station is taken down) | `unsaddle_with` (the key held with `roam`) |
 | Shift + Numpad Decimal | Contract test: the current objective 300 m ahead of you (the research station is taken down and put up there) | `hitch_with` (the key held with `roam`) |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
@@ -172,6 +178,11 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 `interact` is meant to be the game's own key for using things (F). The plugin reads the key itself, so if you changed
 that key in the game's settings, change `interact` to match. What you carry is put down with 0 (`drop`; Numpad 6
 does it too).
+
+**Your Windmare.** Saddled, it follows you while you are on foot and within 120 m (`WindmareFollowRange`). If you fly
+or drive off, or go further, it waits where it is until you are back. It does not go into anything built - a base, a
+station, a landed ship: it stops at the edge, or goes round if you are on the other side. If you get off it inside a
+hangar it waits there. Look at its head and press F to have it stay.
 
 ## Tuning
 
@@ -211,7 +222,7 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   moment (frames of 0.1 to 0.2 s were measured).
 - Riding: a saddled Windmare near you carries a block of the plugin's own, a box that is never drawn and that is a
   seat of the game (a copy of the stock passenger seat). Look at the saddle and press the game's interaction key (F)
-  to get on, and the game's own key to get off; Numpad 6 still does both. `SeatUp` / `SeatForward` / `SeatRight` in
+  to get on, and the game's own key to get off. `SeatUp` / `SeatForward` / `SeatRight` in
   tuning move the seat. If the game refuses the blocks, the log says why and the rider is carried standing.
 - Bodies: the Windmares nearest to you are solid (`Bodies`, 10 at once, within `BodyRange`, 30 m; saddled ones within
   twice that): the same undrawn box, from belly to saddle top. Unsaddled ones that run faster than 9 m/s are not, so
@@ -254,16 +265,20 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   at the terminal. Its marker is a GPS marker of yours: if you delete it, it comes back when the objective changes
   or the world is loaded.
 - The contract pays nothing yet: the 10,000 credits, the thank-you datapad and the unlocking come with its last part.
-- The research station has not been seen in the game yet. What I could not check without the game: that all its
-  blocks hold together as one grid (offline they all touch), how the half-built blocks look, whether the battery
-  starts charged, how the screen lays out words and picture, and whether the game counts a datapad as read when you
-  open it from your inventory.
+- The research station was seen in the game on 2027-01-01 in its first plan (buttons, lockers, screen and datapads
+  worked). Not yet seen in the game: the buttons worked by the game's own key through their timers, the station being
+  put up from 20 km away, the sharp pictures, and the game's objective notice. A station of the first plan found in a
+  saved game is taken down and put up anew once, when you come within 300 m of it.
+- Animals keep out of what is built by the box it fills as a whole, with 2.6 m to spare: an L-shaped base keeps them
+  out of its empty corner too, and a Windmare does not come into a hall even through an open door. A Windmare you
+  ride is not held back by this - it stops at what is solid in front of it.
+- A button of the station makes the game's own click when pressed; the plugin adds no sound.
 - The station's floor is level and the ground is not: its floor is just above the highest ground under it, so on
   the low side there can be a step of a metre or more (up to two blocks are put under the floor where it would hang
   in the air). Use the jetpack. Its lamps and screen need the battery; nothing recharges it.
 - If you take the research station apart, it is not built again (except by the test keys).
 - The station's words are English in every language so far. The lore of the datapads and of the screen is the
-  author's, letter for letter.
+  author's, with its spelling corrected at his word (Prompt 19); Prompt 1 below is kept as it was written.
 - A containment's solid box (a one-block grid named
   "Containment body", never drawn, standing still, removed from a save on load) is 1.25 x 1.5 x 2 m; the open hatch
   is not solid. Windmares see it as they see a rock.
@@ -865,3 +880,69 @@ Yes, I want the new block animated.   I tested and all looks good, let's proceed
   current `TrapSeconds`, 120), where the first prompt said one; and the lore has spellings that may be unintended
   ("archealogical", "millenia", "suprise", "osterich", "monpod", "screetch", "at site", "The want") - kept as
   written until told otherwise.
+
+### Prompt 19
+
+Yes, correct my misspellings.
+
+When I went into Dustspire Junction to test the contract--my windmare followed me.  It got stuck on built blocks in a few places--destroyed a block on my base, and at Dustspire Junction, it ended up clipping through a wall, after making noises of block destruction.  The windmare should avoid trying to go through blocks.  If it cannot go through, it should simply stop or find away around.
+
+Numpad 6 is still mapped to mounting/dismounting windmare--that can be removed now.  
+
+Though the buttons change the screens at the mission site, they are not mapped to anything, so hitting "F", which would normally activate the button, instead brings up the control panel to set an action for it.  Fix that by having the button trigger a timer, and have the timer set the screen.  put the prev/next buttons together instead of on opposite sides of the screen.  Pressing those buttons are also using the sound from the containment.  it should not use any sound effect.
+
+The images of the animals are just blurry blobs.  If you can't fix that, don't use them at all. Scatter the datapads more--you had all of them in the same container.
+
+This first facility is pretty small--but that's okay for the first facility.  The next two need to be dramatically larger, even mult-level.
+
+Also--we need to work on the hitching of the windmare mechanic and having in a way that's easy to teach the player and is natural for the game.  I have forgotton how to hitch the winmare, so it followed me the full 21km after a bit, reached it, and is now destroying the base trying to stay close.  It can't be destroying bases, either--please work out that issue.
+
+When I competed the first objective, the mission object just changed with no other notification.  Normally, when an objective is completed, the game does some kind of notification in the upper left corner and makes a noise to give positive feedback..  If you cannot determine what that is exactly from the game files, I can provide a video if that will make things easier--let me know.  the notice is similar to what you did when reaching the second objective--it is possible you did it for that first objective and I simply didn't see it.
+
+Is it your intention to have that first research station built only when the player gets to 1.5km of it?  Is there a reason for not building when the player is farther away?
+
+### Response 19 (summary)
+
+- The logs of the test were read first. They showed a fault of mine that the player had not reported: the game had
+  put up its crash reporter at exit. The box that carries the saved game's line (a one-block grid 40 m under the
+  ground) touches no ground, so the game's rule "a standing grid with no ground under it becomes a loose one" turned
+  it loose; it fell to the middle of Kemik, which the game reports as an error. The same rule turned pieces of the
+  research station loose when the Windmare's box broke blocks off it. New feature "Own standing grids stay where
+  they are put": the game's test is skipped for the plugin's keep box and its stations, and only for those. A
+  fallen box found in a saved game is replaced (the new one first, then the old one is taken away).
+- Windmares and buildings. Walking animals (Windmares, Skrillhops) keep out of everything built: each grid within
+  500 m of the player is known as the box it fills, with 2.6 m to spare. One that follows you stops at the edge and
+  waits there; if you are on the other side it goes round. One you got off inside a hangar waits there instead of
+  walking out through the walls. The solid box of a Windmare nobody rides is hardly pushed any more (12 m/s at most,
+  was 80), and a wild one that met a wall has no box for two seconds, so nothing of theirs can ram a block. The
+  ridden one checks for walls with its shoulders too, not only its middle.
+- Staying and following, on the game's own key. Look at a saddled Windmare's head and neck (or its hindquarters) and
+  press F: "Stay here". It stays where it stands, with nothing to tie it to, and it is in the saved game. On one that
+  stays the prompt says "Follow me". Control + F there takes the saddle off. The saddle itself stays the game's seat.
+  A note the first time you get off says so. Besides: it follows only while you are on foot and within 120 m
+  (`WindmareFollowRange`); when you fly or drive off it waits where it is - no more 21 km treks.
+- Numpad 6 no longer saddles, mounts or dismounts (nor its Control and Shift forms). It accepts the contract and
+  uses a trap or containment near you. Only where the game's seat can't be had at all does it still mount.
+- The screen's buttons: side by side, right of the screen. Each has the action "trigger now" of a timer block of its
+  own on its tile (set by the plugin once you are there, as the game's control panel would), and the timer's firing
+  turns the page - so the game's own F works them and no panel opens. The plugin plays no sound for it; the game's
+  own click of a button remains. A station of the first plan is taken down and put up anew, once.
+- The pictures: the game keeps a picture that nothing asks for at its smallest size, which is the blur; its own
+  screen pictures are asked for ("pinned") at full size by the game. The plugin now does the same for its five.
+  If they are still blurred in the game, they go.
+- Datapads: one in the container, one in a locker at each end of the south wall.
+- Objective notice: found in the game's code (no video needed). Completing an objective now shows the game's own
+  "objective completed" notice with its jingle, and the new objective comes as a notice of the same kind; accepting
+  the contract shows the first objective that way too.
+- The station and the 1.5 km: that was caution only - I did not know whether a grid put up far from the player
+  would hold. The ground's height comes from the planet's own figures at any distance, so the station is now put up
+  as soon as its place is chosen and can be seen on the way in.
+- Spelling of the lore corrected (archaeological, archaeology, millennia, surprise, ostrich, monopod, screech, "at
+  sight", "They want", "burrows", "relocates", "he blurted out", "Dr. Kellisburg", a question mark). Prompt 1 above
+  stays as written.
+- Noted for the next parts: the second and third base are to be dramatically larger, with several levels.
+- Checked offline: 20 new checks for keeping out, waiting, going round, stay / follow and the aim at head and
+  hindquarters; the contract's checks (42 now, with the timers, the scattered datapads and the renewal of an old
+  station); the earlier tests; all 22 features find their hooks in the game's code. A code review found no blockers;
+  its findings were fixed (the saved line could be lost when loading away from Kemik; a station with a button ground
+  off would have been rebuilt; smaller ones). None of this round has been seen in the game yet.

@@ -76,9 +76,11 @@ internal static class ClientView
             Hooks.Camera.Run(RideCamera.Tick);
             var camera = See();
             // (No prompt while the player has no body to look from: on the death screen the aim is a stale one.)
-            Prompt.Show(client, Hooks.Hands.On && !Board.Riding && Board.Player != null ? Board.Aimed?.What ?? (Board.Offer ? "accept" : null) : null);
+            Prompt.Show(client, Hooks.Hands.On && !Board.Riding && Board.Player != null ? Aimed() ?? (Board.Offer ? "accept" : null) : null);
             if (Hooks.Marker.On)
                 Marks.Tick(client, now);
+            if (!_pinned && Content.Ready && Content.Pads)
+                Pin();
             Draw(dt, camera, now);
             // How the game keeps up with what is drawn: the answer to "how big can a herd be".
             (_frames, _slowest) = (_frames + 1, Math.Max(_slowest, now - _last0));
@@ -129,6 +131,31 @@ internal static class ClientView
     }
 
     private static readonly IReadOnlyList<Shown> Nothing = Array.Empty<Shown>();
+    /// <summary>What the prompt by the crosshair is for. (Not the Windmare's "stay" while the game's own prompt is on its saddle.)</summary>
+    private static string? Aimed() => Board.Aimed is { } a && !(a.What is "stay" or "follow" && Glow.Hovered != 0) ? a.What : null;
+
+    private static bool _pinned;
+    private static Keen.VRage.Render.Contracts.ResourcePin _pin;
+
+    /// <summary>The pictures of the station's screen are asked for whole. (A picture nothing asks for is kept at its
+    /// smallest, blurred to a blob - the game asks for its own screen pictures in the same way.)</summary>
+    private static void Pin()
+    {
+        _pinned = true;
+        try
+        {
+            var handles = Content.Pictures.Select(g => (ResourceHandle<Keen.VRage.Core.Render.TextureAsset>)new ResourceHandle(in g)).ToArray();
+            if (handles.Length == 0)
+                return;
+            _pin = RenderEngineComponent.Instance.RenderContracts.CreateTextureResourcePin(handles.ToBuffer(), Keen.VRage.Render.Contracts.ResourcePinType.IgnoreQuality,
+                Keen.VRage.Render.Contracts.TextureResourcePinDimension.Texture2D, "KemikScreenPictures");
+            Log.Write($"{handles.Length} pictures for the station's screen are kept whole.");
+        }
+        catch (Exception e)
+        {
+            Log.Write($"The screen's pictures can't be kept whole ({e.GetType().Name}: {e.Message}): they may be blurred.");
+        }
+    }
 
     private static void Draw(float dt, WorldTransform? camera, double now)
     {
@@ -464,6 +491,11 @@ internal static class ClientView
         Looks.Clear();
         Prompt.Clear();
         Marks.Clear();
+        if (_pinned)
+        {
+            try { _pin.Dispose(); } catch (Exception) { }
+            (_pinned, _pin) = (false, default);
+        }
         Hooks.Sounds.Run(Voices.Quiet);
         _client = null;
         _players = null;

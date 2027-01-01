@@ -25,6 +25,8 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Pits    - where the Leviathan dug, animals stop at the edge and fall if the ground goes from under them.
 ///   Hands   - a trap or containment the player aims at lights up and takes the key for using things.
 ///   Items   - trap, containment and saddle are items of the game: made in the Gear Forge, trap and containment thrown from the hand.
+///   Anchors - the box that carries the saved game's line, and the contract's stations, are not turned loose by the game.
+///   Buttons - a button of the station's screen triggers a timer (the game's own way), the timer turns the page.
 ///   Quest   - the contract "Animal Research Station": offered at Dustspire Junction, its stations put up on Kemik.
 ///   Pads    - opening one of the contract's datapads is noticed (without it only the test key moves the contract on).
 ///   Marker  - the contract's objective is a marker on the HUD.
@@ -32,7 +34,7 @@ namespace SE2AnimalsOfKemik.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!;
 
     public static void Declare()
     {
@@ -52,7 +54,9 @@ internal static class Hooks
         Items = Feature.Define("Trap, containment and saddle are items", Gear.Declare, Life);
         Relay = Feature.Define("Synapsis Inhibitor Relay is free to build", Relays.DeclareUnlock, Models);
         RelayLive = Feature.Define("Synapsis Inhibitor Relay: its lights move, and it hums", Relays.Declare, Models);
+        Anchors = Feature.Define("Own standing grids stay where they are put", Bodies.DeclareAnchor, Models);
         Quest = Feature.Define("Contract: Animal Research Station", _ => { }, Life);
+        Buttons = Feature.Define("The station's buttons work with the game's own key", f => f.Need("TimerBlockDetailModel.Trigger", () => Works.TimerTrigger != null), Quest);
         Pads = Feature.Define("Reading a datapad moves the contract on", Mission.Declare, Quest);
         Marker = Feature.Define("The contract's objective is marked", _ => { }, View, Quest);
     }
@@ -62,7 +66,7 @@ internal static class Hooks
         ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you (with Control: the Leviathan dives and comes up right in front of you)"),
         ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
         ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "three animal traps into your inventory (where they are not items: throws one)"),
-        ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
+        ("use", "Keyboard::Numpad6", Ask.Use, "accept the contract at its terminal; else use what is near: pick up / put down a trap, dock it to a containment, open / close the containment (riding, staying and the saddle are on the game's key for using things, at the Windmare)"),
         ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "an animal containment and a saddle into your inventory (where they are not items: puts a containment in front of you)"),
         ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off (with Control: the contract's next step, for testing; with Shift: the contract's objective 300 m ahead of you, for testing)"),
         ("drop", "Keyboard::D0", Ask.Drop, "put down the full trap or the containment you carry (the game's key for empty hands)"),
@@ -128,7 +132,6 @@ internal static class Hooks
                 else
                     Board.Orders.Enqueue(new Order(Asks[i].What switch
                     {
-                        Ask.Use => off ? Ask.Unsaddle : tie ? Ask.Hitch : Ask.Use,
                         Ask.Summon when off => Ask.Breach,
                         var what => what,
                     }));
@@ -137,8 +140,14 @@ internal static class Hooks
         }
         // The key for using things, on the trap or containment that is lit up (not while a screen has the keys).
         bool use = kb.GetDigitalState(Interact);
+        // (On a saddled Windmare's head or hindquarters: stay / follow, and with Control the saddle comes off. Not
+        // while the game's own prompt is on its saddle - that key sits the player down.)
         if (use && !_interactDown && Hands.On && Board.Aimed is { } aimed && !Board.Riding && !CursorShown())
-            Board.Orders.Enqueue(new Order(Ask.UseAimed, aimed.Id));
+        {
+            bool mare = aimed.What is "stay" or "follow";
+            if (!mare || Glow.Hovered == 0)
+                Board.Orders.Enqueue(new Order(mare && kb.GetDigitalState(Off) ? Ask.Unsaddle : Ask.UseAimed, aimed.Id));
+        }
         _interactDown = use;
         // A moment longer than the key is held: the game may swing the view back when it is let go.
         if (kb.GetDigitalState(Look)) _lookedAt = Environment.TickCount64;
