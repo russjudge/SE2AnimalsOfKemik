@@ -18,7 +18,7 @@ save you care about first.
 3. Load a world and stand on the ground of Kemik. Press Numpad 2 to call the animals one kind after the
    other, or Numpad Decimal to let them live there by themselves.
 4. Trap, containment and saddle are items: make them in a Gear Forge (Tools tab), or press Numpad 4 and Numpad 9 to
-   have some put into your inventory. Take a trap in the hand as you would a grenade.
+   have some put into your inventory. Take one in the hands as you would a grenade; the left mouse button uses it.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
 `-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
@@ -30,7 +30,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Models, movements, sounds converted for the game (`Art\build.ps1` -> `Content\Kemik`) | done |
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
-| The three items as real inventory items made in the Gear Forge | built; they load in the offline check of the game's definitions; first test in the game pending. Not locked behind the contract yet |
+| The three items as real inventory items made in the Gear Forge | in play-testing (throwing seen in the game; the models in the hand, dropping and the saddle in the hands reworked since). Not locked behind the contract yet |
 | Contract "Animal Research Station", its three bases, the ride, the finale | not started |
 | Synapsis Inhibitor Relay block | model converted; block not started |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -77,8 +77,15 @@ Tools tab, from steel plates, construction components and steel tubes.
   back into your inventory. F on a full one picks it up: that one you carry in front of you, to a containment.
 - **Animal Containment** - in the hand it is folded, a tenth of its size. "Thrown" the same way, with a throw so
   short that no line is drawn, it unfolds a few steps ahead of you (never nearer than 2.6 m), hatch towards you and
-  shut. It is solid. F opens and closes it; F with a full trap moves the animal in.
-- **Windmare Saddle** - saddling a Windmare takes one from your inventory; taking the saddle off gives it back.
+  shut. It is solid. Its hatch and the rest of it are two things to aim at, and the prompt by the crosshair says
+  which you have: F on the hatch opens and closes it; F on the rest takes it along - an empty one folds up into your
+  inventory, one with an animal in it can't be folded and is carried in front of you. F with a full trap, anywhere on
+  a shut and empty containment, moves the animal in.
+- **Windmare Saddle** - held in both hands (the game's hold for its hand drill). The left mouse button puts it on
+  the Windmare before you, within 6 m; taking the saddle off a Windmare gives it back.
+- **Carrying** - a full trap or a containment that you carry needs your hands: what you held is put away when you
+  pick it up. The key for empty hands (0) puts it down, and so does taking a tool into your hands, or getting into
+  a saddle or a seat.
 
 Neither can be destroyed, which is what the game does with a rifle that lies on the ground: bullets go through a
 dropped item and an explosion only pushes it.
@@ -98,19 +105,21 @@ which is gone) and Numpad 4 / Numpad 9 throw a trap and place a containment as b
 | Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m; any distance from 0), its back that far from you, on its way back to the sky. About 45 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Test: three animal traps into your inventory (where the items are left out: throws a trap) | `trap` |
-| Left mouse button | With a trap or a containment in the hand: hold to aim (the trap shows a line to where it lands), let go to throw. This is the game's own key for the tool in your hand. | the game's |
+| Left mouse button | With a trap or a containment in the hand: hold to aim (the trap shows a line to where it lands), let go to throw. With the saddle in the hands: puts it on the Windmare before you. This is the game's own key for the tool in your hands. | the game's |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
+| 0 | Put down the full trap or the containment you carry. (It is the game's key for empty hands; the plugin only reads it while you carry something.) | `drop` |
 | Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
-| F | Use the trap or the containment you aim at, within 5 m: it lights up. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). With a full trap in hand, a shut and empty containment: the animal goes into it. A containment otherwise: open / close its hatch (opening lets the animal out). | `interact` |
+| F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
 `interact` is meant to be the game's own key for using things (F). The plugin reads the key itself, so if you changed
-that key in the game's settings, change `interact` to match. Putting a carried trap down is still Numpad 6.
+that key in the game's settings, change `interact` to match. What you carry is put down with 0 (`drop`; Numpad 6
+does it too).
 
 ## Tuning
 
@@ -169,14 +178,18 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   A mount that has fallen into a tunnel walks out along its floor; if the fall was deep, you were thrown and both hurt.
 - The saddle lights up like any block of the game when you aim at the place to get on. It is the plugin's own saddle
   model that lights up (the seat itself is never drawn), in the colour of the game's highlight.
-- The items: not yet seen in the game (built and checked against the game's definitions without it). To be looked
-  at there: how the trap and the folded containment sit in the hand (they use the grenade's hold), their pictures
-  in the inventory and the Gear Forge, and the throw. The items are not locked behind the contract yet.
+- The items: throwing was seen in the game; not yet seen there are the models in the hand with their new materials,
+  an item dropped from the inventory, the saddle in the hands, the prompt by the crosshair and the plugin's
+  notifications. The items are not locked behind the contract yet.
+- The saddle in the hands uses the hold of the game's hand drill, the only way to have a two-handed hold without
+  animations of its own; where it sits against the hands is three numbers in `Art\itemdefs.py` (`offset`) and a
+  first guess. It is a metre wide, as on the Windmare.
+- A carried containment is 2.2 m ahead of you and a hand's width off the ground; it is as high as your eyes.
 - A trap that is thrown is the plugin's own from the moment it leaves the hand: it flies the path the game predicted
   (the line you saw) and stays where that ends; it does not bounce or roll. Where that is a wall, it drops to what is
   under it. A thrown trap or a placed containment is
   not in the save (as the animals are not); the items in your inventory are.
-- A containment that stands can't be folded up and taken along again. Its solid box (a one-block grid named
+- A containment's solid box (a one-block grid named
   "Containment body", never drawn, standing still, removed from a save on load) is 1.25 x 1.5 x 2 m; the open hatch
   is not solid. Windmares see it as they see a rock.
 - The items' names are English in every language so far.
@@ -651,3 +664,34 @@ Let's go, make them real items.
   stop every world from loading); the Gear Forge's Tools tab, the tool table and the dropped-item table hold the new
   entries; throw, flight, landing, pick-up, placing and the saddle item run in the offline simulation. Not yet seen
   in the game.
+
+### Prompt 14
+
+The trap in the player's hand is just a purple blob--it appears to be missing the mesh or something--same with the containment.  Throwing looks good, though.
+
+A good option for dropping the trap that is holding an animal is 0 instead of num-6, since 0 normally clears the hands anyhow.  And if the player is holding something else when he picks up the trap with an animal, clear the hands and don't let the player carry anything else.
+
+On the containment, have the door open/close interaction be just at the door, while the rest of the containment object can be used to pick back up the containment, even if an animal is inside. If there is an animal inside it, then block the player being able to put the containment in inventory--he can only carry it in front of him--so if he uses 0 or changes tools and an animal is in the containment, drop the containment.
+
+I would like the saddle also be something that can be held--can you have it held with two hands?
+
+I got a crash when I hit ctrl-right mouse with the trap select in inventory.  I was trying to drop the objects to see them as floating objects.
+
+### Response 14 (summary)
+
+- The crash (read from the game's log): a dropped item takes its size from a "pickup" box on its model, and the
+  plugin's item models had none - the game fell over making the dropped trap, and the saddle the second time. All
+  three have that box now. The offline check of the definitions looks for it from now on.
+- The purple blob: the item models used the materials of the animated models, which are drawn the way characters
+  are; on a model without bones that comes out purple. They have materials of their own now (the same textures,
+  drawn as the game's tools and blocks are).
+- 0 puts down what you carry (Numpad 6 still does). Picking up a full trap empties your hands; a tool taken up while
+  you carry puts the carried thing down.
+- Containment: the hatch opens and closes only at the hatch; the rest of it takes it along - empty into the
+  inventory, with an animal inside carried in front of you (never into the inventory), put down by 0, by a tool
+  taken into the hands or by sitting down. A prompt by the crosshair (the game's own) says which of the two you are
+  aiming at.
+- Saddle: a hand tool now, held in both hands with the game's hold for the hand drill; the left mouse button puts it
+  on the Windmare before you.
+- Checked without the game: the game's definitions load with all of it; hatch against body, folding, carrying,
+  putting down and the hands rule run in the offline simulation. Not yet seen in the game: everything above.

@@ -1,0 +1,17 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Client.WorldObjects.Tools.ThrowableToolArcDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50311",
+    "Throw": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310",
+    "MaxTime": 500000,
+    "LineMaterial": "8da30219-22f4-40bf-8ec9-05375316b5d6",
+    "LineWidth": 0.0,
+    "LineTextureLength": 2.2,
+    "HitDecal": "38777b47-4d86-475d-b189-00747295367b"
+  }
+}

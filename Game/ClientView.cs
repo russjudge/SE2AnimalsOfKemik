@@ -75,6 +75,8 @@ internal static class ClientView
             (_last, _step) = (now, dt);
             Hooks.Camera.Run(RideCamera.Tick);
             var camera = See();
+            // (No prompt while the player has no body to look from: on the death screen the aim is a stale one.)
+            Prompt.Show(client, Hooks.Hands.On && !Board.Riding && Board.Player != null ? Board.Aimed?.What : null);
             Draw(dt, camera);
             // How the game keeps up with what is drawn: the answer to "how big can a herd be".
             (_frames, _slowest) = (_frames + 1, Math.Max(_slowest, now - _last0));
@@ -112,6 +114,12 @@ internal static class ClientView
         {
             Board.Player = null;
             return null;
+        }
+        if (Board.Unhand)
+        {
+            // Something is carried before the player from now on: what is in their hands is put away.
+            Board.Unhand = false;
+            Hooks.Items.Run(() => Gear.Unhand(body));
         }
         var camera = eye.Data.GetWorldTransform();
         Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn, !FreeLook, Swing);
@@ -437,6 +445,7 @@ internal static class ClientView
         foreach (var l in Looks.Values)
             Remove(l);
         Looks.Clear();
+        Prompt.Clear();
         Hooks.Sounds.Run(Voices.Quiet);
         _client = null;
         _players = null;

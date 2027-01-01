@@ -1,0 +1,18 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "VRage:Keen.VRage.Game.Components.Models.ModelComponentDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030f",
+    "Model": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c50320",
+    "Dummies": [],
+    "SubpartColliderOffset": {
+      "X": 0,
+      "Y": 0,
+      "Z": 0
+    }
+  }
+}

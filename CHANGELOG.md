@@ -69,3 +69,9 @@
 - The containment's box is a static grid; the mount's look-ahead sees it. A throw that ends on a wall drops to the floor below; a falling trap lands on decks and rocks, not only on the planet's ground.
 - Taking the saddle off with a full inventory is refused (the saddle would have been lost).
 - `Art\items.ps1` rebuilds the item models, pictures and definitions; `VrmBuilder inspect` reads models without bones.
+- Fixed: dropping a trap, containment or saddle from the inventory crashed the game (their models had no pickup box; `Art\itemdefs.py` gives each one).
+- Fixed: trap and containment were a purple blob in the hand (the item models have still-model materials of their own: `*Item_Material.def`, `*Item_GlassMaterial.def`).
+- 0 (`drop`) puts down the full trap or containment that is carried; picking one up empties the hands, and a tool taken up, a saddle or a seat puts it down.
+- Containment: F on the hatch opens / closes, F on the rest takes it along (empty: into the inventory; with an animal: carried before the player). The game's prompt by the crosshair says what F does (`Game\Prompt.cs`).
+- Saddle: a hand tool held in both hands (`KemikSaddleTool*.def`, the hand drill's hold); the left mouse button saddles the Windmare before the player.
+- `Art\itemdefs.py` refuses to write a file that belongs to a model or a block.

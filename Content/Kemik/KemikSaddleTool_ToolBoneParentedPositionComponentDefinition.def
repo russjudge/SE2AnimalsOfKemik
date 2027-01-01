@@ -1,0 +1,18 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Client.WorldObjects.Tools.BoneParentedPositionComponentDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50313",
+    "RiggedAnimatorTag": "FirstPersonAwareRiggingAnimator",
+    "BoneName": "SE_RigR_Weapon_pin",
+    "Offset": {
+      "X": -0.18,
+      "Y": 0.05,
+      "Z": -0.2
+    }
+  }
+}

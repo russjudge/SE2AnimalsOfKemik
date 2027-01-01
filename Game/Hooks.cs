@@ -57,6 +57,7 @@ internal static class Hooks
         ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
         ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "an animal containment and a saddle into your inventory (where they are not items: puts a containment in front of you)"),
         ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off"),
+        ("drop", "Keyboard::D0", Ask.Drop, "put down the full trap or the containment you carry (the game's key for empty hands)"),
     ];
     private static readonly DigitalInput[] AskKeys = Asks.Select(a => PluginKeys.Get(a.Id, a.Default)).ToArray();
     private static readonly bool[] Down = new bool[Asks.Length];
@@ -104,7 +105,8 @@ internal static class Hooks
         for (int i = 0; i < Asks.Length; i++)
         {
             bool down = kb.GetDigitalState(AskKeys[i]);
-            if (down && !Down[i])
+            // (The key for empty hands is the plugin's only while something is carried, and not while a screen is open.)
+            if (down && !Down[i] && (Asks[i].What != Ask.Drop || Board.Carrying && !CursorShown()))
                 Board.Orders.Enqueue(new Order(Asks[i].What switch
                 {
                     Ask.Use => kb.GetDigitalState(Off) ? Ask.Unsaddle : kb.GetDigitalState(Tie) ? Ask.Hitch : Ask.Use,

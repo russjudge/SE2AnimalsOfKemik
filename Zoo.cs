@@ -345,6 +345,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         foreach (var t in Things)
             Move(t);
         Things.RemoveAll(t => t.Gone);
+        Hands(view);
         double far = Tuning.GoneBeyond;
         Beasts.RemoveAll(b =>
         {

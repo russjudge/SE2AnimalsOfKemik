@@ -47,6 +47,8 @@ public interface ISurroundings
     /// or these are not items here (then the things are free, as they were).</summary>
     /// <summary>Trap, containment and saddle are items of the game here (else the test keys make them).</summary>
     bool Items { get; }
+    /// <summary>The player has a tool in the hands, or is taking one out.</summary>
+    bool Holding { get; }
     bool Give(string item);
     /// <summary>One item out of the player's inventory. False: they have none. (Where these are not items: true.)</summary>
     bool Take(string item);
@@ -55,7 +57,7 @@ public interface ISurroundings
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed, Drop }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
@@ -106,6 +108,9 @@ public static class Board
     public static readonly ConcurrentQueue<string> Notes = new();
     /// <summary>The animals' side is running here (on Kemik, with a player): what is thrown has somewhere to go.</summary>
     public static volatile bool Live;
+    /// <summary>The player carries a full trap or a containment before them: their hands are to be empty. Carrying
+    /// is true for as long as they do; Unhand asks the client, once, to put away what is in the hands.</summary>
+    public static volatile bool Carrying, Unhand;
 
     /// <summary>The world is gone.</summary>
     public static void Clear()
@@ -119,6 +124,7 @@ public static class Board
         Drag = null;
         Hint = null;
         Live = false;
+        Carrying = Unhand = false;
         Throws.Clear();
         Notes.Clear();
         Aimed = null;

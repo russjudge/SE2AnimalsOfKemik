@@ -11,6 +11,11 @@ b3e51f70-6a2c-4c1d-8e0f-5d94a7c50301 | KemikSaddle_ItemDefinition.def | like f6b
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50302 | KemikSaddle_ItemRecipeDefinition.def | like c4c9a667-1e4c-4a80-bf50-0928352631d7
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50320 | SaddleItem.vrm | file
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50321 | SaddleIcon.png | file
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50122 | TrapItem_Material.def | like 55662330-1544-4f22-9a95-85007757f4eb
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50123 | TrapItem_GlassMaterial.def | like 8da30219-22f4-40bf-8ec9-05375316b5d6
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50222 | ContainmentItem_Material.def | like 55662330-1544-4f22-9a95-85007757f4eb
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50223 | ContainmentItem_GlassMaterial.def | like 8da30219-22f4-40bf-8ec9-05375316b5d6
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50322 | SaddleItem_Material.def | like 55662330-1544-4f22-9a95-85007757f4eb
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50108 | KemikTrapItem_FloatingObjectModelComponent.def | like 3518bd5f-f262-4527-bd04-e7cdaa7904a8
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50105 | KemikTrapItem_ServerComposition.def | 2140e55c-8ce1-4be8-8a94-3ae290ac3c35
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50104 | KemikTrapItem_Server.def | f71483d1-7d25-4d6f-b623-0cfd9c24e867
@@ -24,10 +29,10 @@ b3e51f70-6a2c-4c1d-8e0f-5d94a7c50207 | KemikContainmentItem_ClientComposition.de
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50206 | KemikContainmentItem_Client.def | 6e0a20ad-ab56-4c5d-a11b-6f55f20e34d5
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50203 | KemikContainmentItem.def | like 216e56fe-6609-4755-92dc-4bd3925c97a5
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50308 | KemikSaddleItem_FloatingObjectModelComponent.def | like 3518bd5f-f262-4527-bd04-e7cdaa7904a8
-b3e51f70-6a2c-4c1d-8e0f-5d94a7c50305 | KemikSaddleItem_ServerComposition.def | 9c9e2bf4-7d66-40e0-ac09-8fbbeac31c15
-b3e51f70-6a2c-4c1d-8e0f-5d94a7c50304 | KemikSaddleItem_Server.def | 151ad1c3-e0d8-4346-833c-91234cf09dc5
-b3e51f70-6a2c-4c1d-8e0f-5d94a7c50307 | KemikSaddleItem_ClientComposition.def | d72fc3a7-ceff-4a0e-843c-0fc25b8ea415
-b3e51f70-6a2c-4c1d-8e0f-5d94a7c50306 | KemikSaddleItem_Client.def | 86a4ef9c-5b6a-443e-aaad-bc4ebf977363
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50305 | KemikSaddleItem_ServerComposition.def | 2140e55c-8ce1-4be8-8a94-3ae290ac3c35
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50304 | KemikSaddleItem_Server.def | f71483d1-7d25-4d6f-b623-0cfd9c24e867
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50307 | KemikSaddleItem_ClientComposition.def | f3c7f0d4-bd45-478a-b041-dd1f589545de
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50306 | KemikSaddleItem_Client.def | 6e0a20ad-ab56-4c5d-a11b-6f55f20e34d5
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50303 | KemikSaddleItem.def | like 216e56fe-6609-4755-92dc-4bd3925c97a5
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c5010e | KemikTrap_ToolComponentDefinition.def | fb42cb9d-ffb9-49d8-ad28-079f05707828
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c5010f | KemikTrap_HandToolModelComponentDefinition.def | like 299f0473-21f3-4614-beb6-6a757c148167
@@ -49,6 +54,17 @@ b3e51f70-6a2c-4c1d-8e0f-5d94a7c5020d | KemikContainment_ClientComposition.def | 
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c5020c | KemikContainment_Client.def | ad5aa4ab-389d-4bd3-9b79-8724fa4584be
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50209 | KemikContainment.def | like 71f36aa5-9055-4cfa-80c2-ef6f02385f15
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50212 | KemikContainment_ToolTileDefinition.def | like 04900943-849e-4e2f-997c-81dabf556ff8
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030e | KemikSaddleTool_ToolComponentDefinition.def | fb42cb9d-ffb9-49d8-ad28-079f05707828
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50313 | KemikSaddleTool_ToolBoneParentedPositionComponentDefinition.def | like 0534f745-887c-4850-8aea-a908d9d80347
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030f | KemikSaddleTool_HandToolModelComponentDefinition.def | like 299f0473-21f3-4614-beb6-6a757c148167
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310 | KemikSaddleTool_ThrowableToolDefinition.def | like 23ffc668-9ecd-4e6a-938e-cc75f6afac3c
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50311 | KemikSaddleTool_ThrowableToolArcDefinition.def | like 1ac7f435-f2e2-44ba-8838-dd0f0d0bb350
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030b | KemikSaddleTool_ServerComposition.def | e045836d-89fc-4d4c-90fd-0010975fa4f1
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030a | KemikSaddleTool_Server.def | 0cfb4e77-fb98-4471-9586-51479ab4c09f
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030d | KemikSaddleTool_ClientComposition.def | cbf1be20-3eaf-4845-a5c1-0cdf2f302921
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c5030c | KemikSaddleTool_Client.def | ad5aa4ab-389d-4bd3-9b79-8724fa4584be
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50309 | KemikSaddleTool.def | like 71f36aa5-9055-4cfa-80c2-ef6f02385f15
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c50312 | KemikSaddleTool_ToolTileDefinition.def | like 04900943-849e-4e2f-997c-81dabf556ff8
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50001 | Kemik_ItemRecipes.def | like dcbbb116-e49f-4505-b6f2-f59c7cdd3b62
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50010 | Kemik_Gearforge_ItemConverterDefinition.def | override eef494a8-77e2-4bd9-874d-f61089a6a7a5
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c50011 | Kemik_Gearforge_InventoryOutDefinition.def | override e5ae1e13-4966-4d98-a0bb-4bf891c6dc86

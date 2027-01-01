@@ -40,7 +40,7 @@ internal static class Content
         VesselPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30302"), VesselBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30307");
     /// <summary>The three items (Art/itemdefs.py), and the two throws.</summary>
     public static readonly Guid TrapItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50101"), VesselItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50201"), SaddleItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50301"),
-        TrapThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50110"), VesselThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50210");
+        TrapThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50110"), VesselThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50210"), SaddleThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310");
     /// <summary>The world that is loading or loaded has those blocks.</summary>
     public static volatile bool Blocks;
     /// <summary>The world that is loading or loaded has the items.</summary>

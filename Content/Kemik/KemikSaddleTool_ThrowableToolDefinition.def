@@ -1,0 +1,35 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.Tools.ThrowableToolDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310",
+    "ThrowSpeed": 4.5,
+    "UpwardLift": 0.0,
+    "ThrowCooldown": 12000000,
+    "ReleaseDelay": 3500000,
+    "ArmTime": 0,
+    "ReleaseOffset": {
+      "X": 0.2,
+      "Y": -0.25,
+      "Z": -0.5
+    },
+    "NPCReleaseOffset": {
+      "X": 0.07,
+      "Y": 0.33,
+      "Z": -0.55
+    },
+    "FlightLayers": "213cc53c-f727-43f7-81a9-bb5f33ee99bb",
+    "FlightGravity": "c575aff2-f829-47d2-8315-c81029239ccf",
+    "RandomReleaseOrientation": true,
+    "MinFlipSpeed": 1.5,
+    "MaxFlipSpeed": 3.5,
+    "MinVerticalSpinSpeed": 1,
+    "MaxVerticalSpinSpeed": 3,
+    "MinRollSpeed": 1,
+    "MaxRollSpeed": 3
+  }
+}

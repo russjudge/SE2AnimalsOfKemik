@@ -64,7 +64,7 @@ public sealed partial class Zoo
                 if (world.Give("Containment"))
                 {
                     world.Give("Saddle");
-                    Board.Notes.Enqueue("An animal containment and a Windmare saddle are in your inventory.");
+                    Board.Notes.Enqueue("An animal containment and a Windmare saddle are in your inventory. Each is taken in the hands like a tool.");
                     log("Test key: a containment and a saddle into the inventory.");
                     break;
                 }
@@ -77,7 +77,12 @@ public sealed partial class Zoo
                 double near = 6;
                 foreach (var b in Beasts)
                     if (b.Kind == Species.Windmare && !b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) is var d && d < near) (mare, near) = (b, d);
-                if (mare == null) break;
+                if (mare == null)
+                {
+                    // (Asked with the saddle in the hands: said. Asked with the key for what is near: not.)
+                    if (o.Id == 1) Board.Notes.Enqueue("No Windmare within reach to put the saddle on.");
+                    break;
+                }
                 if (!world.Take("Saddle"))
                 {
                     Board.Notes.Enqueue("You need a Windmare Saddle in your inventory (made in a Gear Forge).");
@@ -97,6 +102,10 @@ public sealed partial class Zoo
                 // The game's own key for using things, on what the player aims at (and only if that is still so).
                 if (Aimed(view) is { } aimed && -((Thing)aimed.On!).Id == o.Id) Do(aimed, view, look);
                 break;
+            case Ask.Drop:
+                // The key that empties the hands: what is carried before the player is put down.
+                if (Carried != null) PutDown(view, look);
+                break;
             case Ask.Unsaddle: Unsaddle(view); break;
             case Ask.Dismount: Dismount(); break;
             case Ask.Mount:
@@ -114,9 +123,9 @@ public sealed partial class Zoo
         Thing? vessel = null;
         double near = 3.6;
         foreach (var t in Things)
-            if (t.Model == "Containment" && Vector3D.Distance(t.At, view.At) is var d && d < near) (vessel, near) = (t, d);
+            if (t.Model == "Containment" && !ReferenceEquals(t, Carried) && Vector3D.Distance(t.At, view.At) is var d && d < near) (vessel, near) = (t, d);
         if (Carried != null)
-            return vessel is { Captive: null, Open: false } && Carried.Captive != null ? ("dock", vessel) : ("drop", Carried);
+            return vessel is { Captive: null, Open: false } && Carried is { Model: "Trap", Captive: not null } ? ("dock", vessel) : ("drop", Carried);
         Thing? trap = null;
         double reach = 2.6;
         foreach (var t in Things)
@@ -138,21 +147,34 @@ public sealed partial class Zoo
         Vector3D eyes = view.Eyes, look = Vector3D.Normalize((Vector3D)view.Look);
         Thing? hit = null;
         double near = Reach;
+        bool door = false;
         foreach (var t in Things)
         {
-            double? far = null;
+            if (ReferenceEquals(t, Carried)) continue;
             if (t.Model == "Containment")
-                // (As wide and high as it is; as long as it is with its hatch open, to either end.)
-                far = Box(eyes, look, t, new Vector3D(.75, .78, 1.35), new Vector3D(0, .72, 0));
+            {
+                // Its hatch is one thing to aim at and the rest of it another. (Sizes: the model's own, Art\itemdefs;
+                // ahead is where the hatch is. Open, the hatch stands out to the right of the opening.)
+                double? body = Box(eyes, look, t, new Vector3D(.72, .75, .78), new Vector3D(0, .72, -.12));
+                double? hatch = Box(eyes, look, t, new Vector3D(.70, .70, .24), new Vector3D(0, .76, .90));
+                if (t.Open && Box(eyes, look, t, new Vector3D(.36, .68, .64), new Vector3D(.87, .76, 1.59)) is { } leaf && !(hatch < leaf)) hatch = leaf;
+                if (hatch is { } h && h < near && !(body < h)) (hit, near, door) = (t, h, true);
+                else if (body is { } bd && bd < near) (hit, near, door) = (t, bd, false);
+            }
             else if (t.Model == "Trap" && t.State is "idle" or "hold")
+            {
                 // (One that holds an animal has its field about it, a metre across.)
-                far = Ball(eyes, look, t.At + t.Up * (t.State == "hold" ? .5 : .15), t.State == "hold" ? .62 : .42);
-            if (far is { } d && d < near) (hit, near) = (t, d);
+                if (Ball(eyes, look, t.At + t.Up * (t.State == "hold" ? .5 : .15), t.State == "hold" ? .62 : .42) is { } d && d < near) (hit, near, door) = (t, d, false);
+            }
         }
         if (hit == null) return null;
         if (hit.Model == "Trap") return Carried == null ? ("pickup", hit) : null;
-        if (Carried is { Captive: not null } && hit is { Captive: null, Open: false }) return ("dock", hit);
-        return (hit.Open ? "close" : "open", hit);
+        // With a full trap in the hands, the whole of a shut and empty containment takes the animal.
+        if (Carried is { Model: "Trap", Captive: not null } && hit is { Captive: null, Open: false }) return ("dock", hit);
+        if (door) return (hit.Open ? "close" : "open", hit);
+        // The rest of it: taken along. Empty, it folds up into the inventory; with an animal in it, it is carried.
+        if (Carried != null) return null;
+        return (hit.Captive == null && world.Items ? "fold" : "carry", hit);
     }
 
     /// <summary>How far the player reaches with the game's key for using things, from their eyes, in metres.</summary>
@@ -224,7 +246,7 @@ public sealed partial class Zoo
     /// <summary>The containment vessels near the player, as boxes: the middle of the box is 0.6 m over the vessel's
     /// feet and 0.24 m before its middle (Art\blocks.py: the box is not even about the block's own middle).</summary>
     private IEnumerable<Solid> Vessels(PlayerView view) =>
-        Things.Where(t => t.Model == "Containment" && !t.Gone && Vector3D.Distance(t.At, view.At) < 60)
+        Things.Where(t => t.Model == "Containment" && !t.Gone && !ReferenceEquals(t, Carried) && Vector3D.Distance(t.At, view.At) < 60)
             .Select(t => new Solid(-t.Id, t.At + t.Up * .5975 + t.Facing * .2385, (Vector3)t.Up, (Vector3)t.Facing, false, false, true));
 
     private Solid Shape(Beast b) => new(b.Id, SeatOf(b), (Vector3)(b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up), (Vector3)b.Facing, b.Saddled, ReferenceEquals(b, Mount));
@@ -254,12 +276,30 @@ public sealed partial class Zoo
                 Carried = (Thing)u.On!;
                 Carried.State = Carried.State == "hold" ? "carried-full" : "carried";
                 Say("trap_dock", Carried.At, .6);
+                Taken();
+                break;
+            case "fold":
+                // An empty containment folds up and goes back into the inventory.
+                var folded = (Thing)u.On!;
+                if (!world.Give("Containment"))
+                {
+                    Board.Notes.Enqueue("No room in your inventory for the containment.");
+                    break;
+                }
+                folded.Gone = true;
+                Say("hatch_close", folded.At, 1);
+                log("A containment vessel is folded up and taken along.");
+                break;
+            case "carry":
+                // One with an animal in it can't be folded: it is carried before the player, hatch shut.
+                Carried = (Thing)u.On!;
+                Carried.State = "carried";
+                Say("thud", Carried.At, .5);
+                Taken();
+                log(Carried.Captive is { } inside ? $"A containment vessel with a {inside.Kind} in it is carried." : "A containment vessel is carried.");
                 break;
             case "drop":
-                Carried!.At = OnGround(view.At + look * 1.2);
-                Carried.State = Carried.Captive != null ? "hold" : "idle";
-                Carried.Until = Math.Max(Carried.Until, Now + 1);
-                Carried = null;
+                PutDown(view, look);
                 break;
             case "dock":
                 var vessel = (Thing)u.On!;
@@ -283,6 +323,61 @@ public sealed partial class Zoo
                     Free(freed, OnGround(v.At + v.Facing * 2.6));
                 }
                 break;
+        }
+    }
+
+    /// <summary>When what is carried was picked up, and whether the hands have been seen empty since.</summary>
+    private bool _handsEmptied;
+    private PlayerView? _stood;
+
+    /// <summary>Something is carried before the player from now on: nothing else is in their hands.</summary>
+    private void Taken()
+    {
+        (_handsEmptied, _stood) = (false, _view);
+        Board.Unhand = true;
+    }
+
+    /// <summary>What is carried is put down before the player's feet (a containment: a few steps ahead, as when it is thrown).</summary>
+    private void PutDown(PlayerView view, Vector3D look)
+    {
+        if (Carried is not { } t) return;
+        Carried = null;
+        if (t.Model == "Containment")
+        {
+            var up = UpAt(view.At);
+            (t.At, t.State, t.Facing) = (Floor(view.At + look * 2.6, up), t.Open ? "open" : "closed", -look);
+            t.Up = UpAt(t.At);
+            Say("thud", t.At, .8);
+            return;
+        }
+        t.At = OnGround(view.At + look * 1.2);
+        t.State = t.Captive != null ? "hold" : "idle";
+        t.Until = Math.Max(t.Until, Now + 1);
+    }
+
+    /// <summary>What is under a place: a floor, a rock, or the ground.</summary>
+    private Vector3D Floor(Vector3D at, Vector3D up) => world.Solid(at + up * 1.5, -up, 40) is { } floor ? at + up * (1.5 - floor.Far) : OnGround(at);
+
+    /// <summary>Each tick: with something carried, the hands are empty - a tool taken into them (or getting into a
+    /// saddle or a seat) puts down what is carried.</summary>
+    private void Hands(PlayerView? view)
+    {
+        Board.Carrying = Carried != null;
+        if (Carried == null || view == null) return;
+        // Put down where the player last stood: sitting down, their place is the seat's, and dead it is nowhere.
+        bool afoot = view.OnFoot && Mount == null && _player is not { Alive: false };
+        if (afoot) _stood = view;
+        else view = _stood ?? view;
+        bool holding = world.Holding;
+        if (!holding) _handsEmptied = true;
+        // (The tool that was in the hands when it was picked up takes a moment to be put away: only a tool taken up
+        // after the hands were empty counts.)
+        if (!afoot || holding && _handsEmptied)
+        {
+            var up = UpAt(view.At);
+            var look = Level((Vector3D)view.Look, up);
+            if (look.Length() < .5) look = Any(up);
+            PutDown(view, Vector3D.Normalize(look));
         }
     }
 
@@ -577,7 +672,7 @@ public sealed partial class Zoo
         double ahead = Vector3D.Dot(at - view.At, look);
         if (ahead < 2.6) at += look * (2.6 - ahead);
         else if (thrown.Lands) at -= look * Math.Min(.4, ahead - 2.6); // clear of the wall it may have ended on
-        at = world.Solid(at + up * 1.5, -up, 40) is { } floor ? at + up * (1.5 - floor.Far) : OnGround(at);
+        at = Floor(at, up);
         // (The model rests with its hatch open, the end of that movement: a new one is shut, the start of it.)
         Things.Add(new Thing(++_ids, "Containment") { At = at, Up = UpAt(at), Facing = -look, State = "closed", Clip = "open_hatch", Rate = 0 });
         Say("thud", at, .8);
@@ -597,6 +692,14 @@ public sealed partial class Zoo
     {
         if (t.Model == "Containment")
         {
+            if (ReferenceEquals(t, Carried) && _view is { } bearer)
+            {
+                // Carried: before the player, clear of the ground, its hatch towards them.
+                var up = UpAt(bearer.At);
+                var ahead = Level((Vector3D)bearer.Look, up);
+                ahead = ahead.Length() < .5 ? Any(up) : Vector3D.Normalize(ahead);
+                (t.At, t.Up, t.Facing) = (bearer.At + ahead * 2.2 + up * .3, up, -ahead);
+            }
             if (t.Captive is { } inside)
             {
                 (inside.At, inside.Up, inside.Facing, inside.Hidden) = (t.At + t.Up * .3, t.Up, t.Facing, false);

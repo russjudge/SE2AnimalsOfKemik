@@ -1,4 +1,5 @@
 using System.Reflection;
+using Keen.Game2.Simulation.WorldObjects.Characters;
 using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.Game2.Simulation.WorldObjects.Throwables;
 using Keen.Game2.Simulation.WorldObjects.Tools;
@@ -54,11 +55,34 @@ internal static class Gear
         f.Need("file Content\\Kemik\\items.txt", () => File.Exists(Path.Combine(Content.Folder, "items.txt")));
     }
 
+    /// <summary>The player has a tool in the hands, or is taking one out (server side).</summary>
+    public static bool Holding(Entity? player) =>
+        player?.CompositionData != null && player.TryGet<ToolsComponent>() is { } tools && (tools.CurrentTool != null || tools.IsEquipInProgress);
+
+    /// <summary>What the game's own key for empty hands does (client side, for the player's own body).</summary>
+    public static void Unhand(Entity body)
+    {
+        if (body.TryGet<ToolsComponent>() is { } tools)
+            _ = tools.RequestDequipTool();
+    }
+
     /// <summary>The hand lets go. False (nothing is thrown, and the item stays in the inventory) only for the plugin's
     /// own trap and containment where the animals' side isn't running: away from Kemik they would be lost.</summary>
     private static bool Released(ThrowableToolComponent __instance)
     {
-        if (Board.Live || _definition!.GetValue(__instance) is not ThrowableToolDefinition throwing || throwing.Guid != Content.TrapThrow && throwing.Guid != Content.VesselThrow)
+        if (_definition!.GetValue(__instance) is not ThrowableToolDefinition throwing)
+            return true;
+        if (throwing.Guid == Content.SaddleThrow)
+        {
+            // The saddle is never thrown: the button puts it on the Windmare before the player (which takes it from
+            // the inventory, and so from the hands).
+            if (Board.Live)
+                Board.Orders.Enqueue(new Order(Ask.Saddle, 1));
+            else
+                Board.Notes.Enqueue("There is no Windmare here to put the saddle on.");
+            return false;
+        }
+        if (Board.Live || throwing.Guid != Content.TrapThrow && throwing.Guid != Content.VesselThrow)
             return true;
         Board.Notes.Enqueue(throwing.Guid == Content.TrapThrow ? "The animal trap only works on the ground of Kemik." : "The animal containment only unfolds on the ground of Kemik.");
         return false;

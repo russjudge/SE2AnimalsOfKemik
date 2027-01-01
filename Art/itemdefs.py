@@ -3,10 +3,10 @@ Usage: itemdefs.py <Content/Kemik folder>
 
   Animal Trap         thrown as the game's frag grenade is: held in the hand, hold the button to see where it lands
   Animal Containment  the same with a throw so short that it needs no line: it unfolds a few steps ahead
-  Windmare Saddle     an item only, put on a Windmare
+  Windmare Saddle     held in both hands; the "throw" puts it on the Windmare before you
 
-Each is an item, a Gear Forge recipe and what lies on the ground when it is dropped; the two that are thrown are a hand
-tool as well, built from the frag grenade's parts. What a definition is, is said in items.txt:
+Each is an item, a Gear Forge recipe, what lies on the ground when it is dropped, and a hand tool built from the frag
+grenade's parts. What a definition is, is said in items.txt:
   <stock GUID>           a copy of that stock definition: only what the file names differs
   like <stock GUID>      a definition of its own, of the same kind as that stock one
   override <stock GUID>  changes that stock definition: only what the file names
@@ -20,6 +20,7 @@ V = {"Game2": "4.1.1.51", "System.Runtime": "1.0.0.0", "VRage": "4.1.1.51"}
 TOOL_BINDING, TOOL_SERVER, TOOL_SERVER_COMP = "71f36aa5-9055-4cfa-80c2-ef6f02385f15", "0cfb4e77-fb98-4471-9586-51479ab4c09f", "e045836d-89fc-4d4c-90fd-0010975fa4f1"
 TOOL_CLIENT, TOOL_CLIENT_COMP, TOOL_DEF = "ad5aa4ab-389d-4bd3-9b79-8724fa4584be", "cbf1be20-3eaf-4845-a5c1-0cdf2f302921", "fb42cb9d-ffb9-49d8-ad28-079f05707828"
 HAND_MODEL, THROW, ARC, TILE = "299f0473-21f3-4614-beb6-6a757c148167", "23ffc668-9ecd-4e6a-938e-cc75f6afac3c", "1ac7f435-f2e2-44ba-8838-dd0f0d0bb350", "04900943-849e-4e2f-997c-81dabf556ff8"
+HAND_PLACE = "0534f745-887c-4850-8aea-a908d9d80347"     # where a tool's model is: on a bone of the right hand
 TILE_GROUP = ("e4fe32d5-02f0-439b-80ac-5400a956684e", "2728efb4-4fc8-47f3-bf90-d371184c6d02")
 FLIGHT_LAYERS, FLIGHT_GRAVITY = "213cc53c-f727-43f7-81a9-bb5f33ee99bb", "c575aff2-f829-47d2-8315-c81029239ccf"
 ARC_LINE, ARC_DECAL = "8da30219-22f4-40bf-8ec9-05375316b5d6", "38777b47-4d86-475d-b189-00747295367b"
@@ -52,6 +53,14 @@ PLATE, TUBE, PARTS = "292eba9e-e5f8-4951-8038-e476a677b584", "b4216d5c-5c05-4788
 PREFAB, COMPOSITE = "VRage:Keen.VRage.Core.Game.Definitions.PrefabDefinitionObjectBuilder", "VRage:Keen.VRage.DCS.Definitions.EntityCompositeDefinitionObjectBuilder"
 BINDING, MODEL = "VRage:Keen.VRage.Multiplayer.Data.PrefabBindingDefinitionObjectBuilder", "VRage:Keen.VRage.Game.Components.Models.ModelComponentDefinitionObjectBuilder"
 SIM = "Game2:Keen.Game2.Simulation."
+MATERIAL = "VRage:Keen.VRage.Core.Render.Materials.Templates."
+# How a material is drawn: these two are what the game's blocks and hand tools use. (The animated models' materials use
+# the characters' - on a model without bones those come out as a purple blob.) And a stock material of either kind.
+STILL, STILL_GLASS = "28b46a4e-18ee-459f-a3b1-f268e7a20801", "84886702-d56d-4404-a343-7fc98c238db8"
+STOCK_MATERIAL, STOCK_GLASS = "55662330-1544-4f22-9a95-85007757f4eb", "8da30219-22f4-40bf-8ec9-05375316b5d6"
+# The place to aim at to pick a dropped item up. The game takes the item's size from it too: without one, dropping the
+# item crashes the game. (The stock items' are a metre each way as well.)
+PICKUP = "ec312376-e391-4426-8df3-1a894d5a305c"
 manifest = []
 ours = lambda n: "b3e51f70-6a2c-4c1d-8e0f-5d94a7c5%04x" % n
 key = lambda n: "b3e51f70-6a2c-4c1d-8e0f-5d94a7c6%04x" % n
@@ -62,7 +71,13 @@ more = lambda pairs: {"$DeltaEncoded": True, "RemovedKeys": [], "ModifiedKeys": 
 xyz = lambda x, y, z: {"X": x, "Y": y, "Z": z}
 
 
+# Files of the other two lists in the folder (the models' and the blocks'): none of them may be written over.
+TAKEN = {l.split("|")[1].strip() for n in ("manifest.txt", "blocks.txt") if os.path.exists(os.path.join(OUT, n))
+         for l in open(os.path.join(OUT, n), encoding="utf-8") if "|" in l and not l.startswith("#")}
+
+
 def write(guid, file, type_, value, origin):
+    assert file not in TAKEN, file + " belongs to a model or a block: choose another name"
     with open(os.path.join(OUT, file), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"$Bundles": V, "$Type": type_, "$Value": {"Guid": guid, **value}}, f, indent=2)
     manifest.append((guid, file, origin))
@@ -82,11 +97,26 @@ def item(base, stem, art, name, mass, seconds, needs, equip):
     return it, recipe, model
 
 
+def materials(base, art, number, glow, glass):
+    """The item model's own materials: the animated model's textures (Art/content.py: model number, then 02 to 04 and
+    07 to 09), drawn as a still model is. Art/items.ps1 gives their GUIDs to the model."""
+    tex = lambda k: ref("b3e51f70-6a2c-4c1d-8e0f-5d94a7c2%02d%02d" % (number, k))
+    write(ours(base + 0x22), f"{art}Item_Material.def", MATERIAL + "PBRMaterialDefinitionObjectBuilder", {
+        "DefaultState": STILL, "PinTextures": False, "CustomTexelDensity": None, "ColorMetalTexture": tex(2), "NormalRoughnessTexture": tex(3), "ExtensionsTexture": tex(4),
+        "EmissivityMultiplier": glow}, "like " + STOCK_MATERIAL)
+    if glass:
+        write(ours(base + 0x23), f"{art}Item_GlassMaterial.def", MATERIAL + "PBRTransparentMaterialDefinitionObjectBuilder", {
+            "DefaultState": STILL_GLASS, "PinTextures": False, "CustomTexelDensity": None, "ColorMetalTexture": tex(7), "NormalRoughnessTexture": tex(8), "ExtensionsTexture": tex(9),
+            "EmissivityMultiplier": 0, "SpecularBaseColor": {"PackedValue": 4294967295}, "FresnelTightness": 0.001}, "like " + STOCK_GLASS)
+
+
 def laid(base, stem, model, thrown):
     """What lies on the ground when the item is dropped. A thing that is thrown has to have the grenade's fuse, or the
     game refuses the throw; it gets that without the blast and the shrapnel. Returns the prefab."""
     binding, server, server_comp, client, client_comp, shape = (ours(base + i) for i in range(3, 9))
-    write(shape, f"{stem}Item_FloatingObjectModelComponent.def", MODEL, {"Model": ref(model)}, "like " + LAID_MODEL)
+    pickup = {"Name": "pickup", "Transform": {"Transform": {"Position": xyz(0, 0, 0), "Orientation": {"X": 0, "Y": 0, "Z": 0, "W": 1}}, "EulerHint": xyz(0, 0, 0)},
+              "Scale": xyz(1, 1, 1), "Type": PICKUP, "SupportingFracture": None, "HighlightSection": None}
+    write(shape, f"{stem}Item_FloatingObjectModelComponent.def", MODEL, {"Model": ref(model), "Dummies": [{"Key": key(base + 0x20), "Value": pickup}], "SubpartColliderOffset": xyz(0, 0, 0)}, "like " + LAID_MODEL)
     if thrown:
         write(server_comp, f"{stem}Item_ServerComposition.def", COMPOSITE, {
             "TagSlots": {"$DeltaEncoded": True, "RemovedKeys": ["ThrowableExplosionComponent", "ThrowableShrapnelComponent"], "ModifiedKeys": []},
@@ -103,10 +133,18 @@ def laid(base, stem, model, thrown):
     return server
 
 
-def tool(base, stem, name, model, picture, order, speed, lift, line):
-    """The hand tool: the frag grenade's, with its own name, model and throw. Returns the prefab."""
-    binding, server, server_comp, client, client_comp, what, hand, throw, arc, tile = (ours(base + i) for i in range(9, 0x13))
-    write(what, f"{stem}_ToolComponentDefinition.def", SIM + "WorldObjects.Tools.ToolComponentDefinitionObjectBuilder", {"DisplayName": name}, TOOL_DEF)
+def tool(base, stem, name, model, picture, order, speed, lift, line, hold=None, offset=None):
+    """The hand tool: the frag grenade's, with its own name, model and throw. Returns the prefab.
+    hold: how the character holds it, by the name of the stock tool that is held so (the character's animations choose
+    by it; without one: as a grenade, in one hand). offset: where the model is from the bone of the right hand that
+    tools hang on, in metres (right, up, back)."""
+    binding, server, server_comp, client, client_comp, what, hand, throw, arc, tile, place = (ours(base + i) for i in range(9, 0x14))
+    write(what, f"{stem}_ToolComponentDefinition.def", SIM + "WorldObjects.Tools.ToolComponentDefinitionObjectBuilder", {"DisplayName": name, **({"Name": hold} if hold else {})}, TOOL_DEF)
+    held = []
+    if offset:
+        write(place, f"{stem}_ToolBoneParentedPositionComponentDefinition.def", "Game2:Keen.Game2.Client.WorldObjects.Tools.BoneParentedPositionComponentDefinitionObjectBuilder",
+              {"RiggedAnimatorTag": "FirstPersonAwareRiggingAnimator", "BoneName": "SE_RigR_Weapon_pin", "Offset": xyz(*offset)}, "like " + HAND_PLACE)
+        held = [update(4, {"Definition": place})]
     write(hand, f"{stem}_HandToolModelComponentDefinition.def", MODEL, {"Model": ref(model), "Dummies": [], "SubpartColliderOffset": xyz(0, 0, 0)}, "like " + HAND_MODEL)
     write(throw, f"{stem}_ThrowableToolDefinition.def", SIM + "WorldObjects.Tools.ThrowableToolDefinitionObjectBuilder", {
         "ThrowSpeed": speed, "UpwardLift": lift, "ThrowCooldown": 12000000, "ReleaseDelay": 3500000, "ArmTime": 0, "ReleaseOffset": xyz(0.2, -0.25, -0.5),
@@ -119,7 +157,7 @@ def tool(base, stem, name, model, picture, order, speed, lift, line):
         "Components": delta(SERVER_KEYS, [update(2, {"Definition": what}), update(3, {"Definition": hand}), update(7, {"Definition": throw})], [])}, TOOL_SERVER_COMP)
     write(server, f"{stem}_Server.def", PREFAB, {"_entity": {"Definition": server_comp, "ObjectBuilders": delta(SERVER_KEYS, [], [])}}, TOOL_SERVER)
     write(client_comp, f"{stem}_ClientComposition.def", COMPOSITE, {
-        "Components": delta(CLIENT_KEYS, [update(2, {"Definition": what}), update(3, {"Definition": hand}), update(14, {"Definition": arc})], [])}, TOOL_CLIENT_COMP)
+        "Components": delta(CLIENT_KEYS, [update(2, {"Definition": what}), update(3, {"Definition": hand})] + held + [update(14, {"Definition": arc})], [])}, TOOL_CLIENT_COMP)
     write(client, f"{stem}_Client.def", PREFAB, {"_entity": {"Definition": client_comp, "ObjectBuilders": delta(CLIENT_KEYS, [], [])}}, TOOL_CLIENT)
     write(binding, f"{stem}.def", BINDING, {"ServerComposite": server_comp, "ClientPrefab": client}, "like " + TOOL_BINDING)
     write(tile, f"{stem}_ToolTileDefinition.def", SIM + "StreamedUI.Categories.ToolTileDefinitionObjectBuilder", {
@@ -131,9 +169,13 @@ def tool(base, stem, name, model, picture, order, speed, lift, line):
 trap, trap_recipe, trap_model = item(0x100, "KemikTrap", "Trap", "AnimalsOfKemik_Trap", 1.5, 5, [(PLATE, 1), (PARTS, 2), (TUBE, 1)], True)
 vessel, vessel_recipe, vessel_model = item(0x200, "KemikContainment", "Containment", "AnimalsOfKemik_Containment", 25, 15, [(PLATE, 6), (PARTS, 4), (TUBE, 4)], True)
 saddle, saddle_recipe, saddle_model = item(0x300, "KemikSaddle", "Saddle", "AnimalsOfKemik_Saddle", 8, 8, [(PLATE, 2), (PARTS, 2), (TUBE, 2)], False)
-trap_laid, vessel_laid, saddle_laid = laid(0x100, "KemikTrap", trap_model, True), laid(0x200, "KemikContainment", vessel_model, True), laid(0x300, "KemikSaddle", saddle_model, False)
+materials(0x100, "Trap", 8, 8, True); materials(0x200, "Containment", 9, 5, True); materials(0x300, "Saddle", 7, 5, False)
+trap_laid, vessel_laid, saddle_laid = laid(0x100, "KemikTrap", trap_model, True), laid(0x200, "KemikContainment", vessel_model, True), laid(0x300, "KemikSaddle", saddle_model, True)
 trap_tool = tool(0x100, "KemikTrap", "AnimalsOfKemik_Trap", trap_model, ours(0x121), 10, 16, 0.13962634, True)
 vessel_tool = tool(0x200, "KemikContainment", "AnimalsOfKemik_Containment", vessel_model, ours(0x221), 11, 4.5, 0.0, False)
+# The saddle is held in both hands, as the game's hand drill is. It is not thrown: "throwing" it puts it on the Windmare
+# before you (Game/Gear.cs takes the throw over), so it has the grenade's throw like the others, without a line.
+saddle_tool = tool(0x300, "KemikSaddleTool", "AnimalsOfKemik_Saddle", saddle_model, ours(0x321), 12, 4.5, 0.0, False, hold="HandDrill", offset=(-0.18, 0.05, -0.2))
 
 RECIPES = ours(1)
 write(RECIPES, "Kemik_ItemRecipes.def", SIM + "WorldObjects.CubeBlocks.Production.ItemConverters.ItemRecipesDefinitionObjectBuilder",
@@ -145,7 +187,7 @@ write(ours(0x11), "Kemik_Gearforge_InventoryOutDefinition.def", SIM + "WorldObje
       {"WhitelistedItems": {"$DeltaEncoded": True, "Removed": [], "Added": [trap, vessel, saddle]}}, "override " + FORGE_OUT)
 # Which item a hand tool is, and what an item is when it lies on the ground.
 write(ours(0x12), "Kemik_ToolsConfiguration.def", SIM + "WorldObjects.Characters.ToolsConfigurationObjectBuilder",
-      {"ItemPrefabs": more([(trap_tool, trap), (vessel_tool, vessel)])}, "override " + TOOLS)
+      {"ItemPrefabs": more([(trap_tool, trap), (vessel_tool, vessel), (saddle_tool, saddle)])}, "override " + TOOLS)
 write(ours(0x13), "Kemik_FloatingObjectPrefabsConfiguration.def", SIM + "WorldObjects.FloatingObjects.FloatingObjectPrefabsConfigurationObjectBuilder",
       {"ItemPrefabs": more([(trap, trap_laid), (vessel, vessel_laid), (saddle, saddle_laid)])}, "override " + LAID_TABLE)
 
