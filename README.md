@@ -26,8 +26,8 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Part | State |
 |---|---|
 | Models, movements, sounds converted for the game (`Art\build.ps1` -> `Content\Kemik`) | done |
-| The six animals and how they behave | written, first version - not yet seen in game |
-| Trap, containment, saddle, riding - on test keys, drawn by the plugin | written, first version - not yet seen in game |
+| The six animals and how they behave | in play-testing (several rounds of changes so far) |
+| Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | not started |
 | Contract "Animal Research Station", its three bases, the ride, the finale | not started |
 | Synapsis Inhibitor Relay block | model converted; block not started |
@@ -42,13 +42,18 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 - **Vorathorn** (the tree) - grows out of the ground, waits, grabs whoever comes within 15 m (people and animals,
   not its own kind), pulls them in and lets go; its catch then has a few seconds before any Vorathorn tries again.
   Only one of them goes for a target at a time. Hurt, it goes under and comes up again within 30 m of
-  the one who hurt it. Left alone, a grove grows one by one up to 10.
+  the one who hurt it. Left alone, a grove grows one by one up to 15 (`VorathornMost`).
 - **Windmare** - herds that graze, wander and now and then stampede (they go around you). Saddled, one follows
   you, crushes Trichelipeds (it stomps to call them up), bites hostile people and stands between you and
   a Vorathorn. It can be ridden.
 - **Skrillhop** (the one-legged bird) - small flocks (2 to 4; `SkrillhopFlockMin` / `SkrillhopFlockMax` in tuning) that hop about, shriek, and eat Trichelipeds out of the ground.
 - **Glimmerwing** (the six-winged dragonfly) - always flying, harmless; it fits in the trap.
-- **Kemik Leviathan** - one, far off in the sky; rarely it dives through the ground and leaves a tunnel.
+- **Kemik Leviathan** - one. While you are on Kemik it is always somewhere within `LeviathanDistance` (3000 m) of
+  you, straight overhead as well as far off; rarely it dives through the ground and leaves a tunnel. With roaming on
+  it is there within a second of a game being loaded.
+
+A killed Tricheliped lies on its back. A killed Windmare or Skrillhop keels over and a killed Glimmerwing tumbles to the
+ground; they lie there for 40 seconds, as the Tricheliped does. A Vorathorn goes back into the ground.
 
 The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere) for two minutes. It catches once:
 when it lets go, or when its catch has been moved into a containment, its field drops and the trap is gone.
@@ -66,8 +71,8 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
 | Numpad 9 | Put an animal containment in front of you | `containment` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
-| W S A D, mouse | While riding: faster, slower / back, left, right; the Windmare also goes where you look | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
-| Alt (held) | While riding: look about without steering. Where the view is when the key is let go counts as straight ahead from then on. Set it to the game's own free-look key if you changed that. | `free_look` |
+| W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare that far (`RideMouse` in tuning: radians per count of the mouse, 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
+| Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
 
@@ -76,6 +81,11 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 `tuning.json` next to the DLL is read again whenever it changes, e.g.
 `{"AnyPlanet": true, "WindmareHerd": 40, "VorathornSpawnRadius": 50}`. All names are in `Tuning.cs`.
 `AnyPlanet` lets the animals live on any planet, for testing away from Kemik.
+
+Riding: `RideMouse` (how far the mount turns per count of the mouse), `WindmareThrowSpeed` (ridden into another Windmare
+faster than this, 14 m/s, you are thrown; 0: never), and the third-person camera: `RideCameraBack` (7 m behind),
+`RideCameraHeight` (1.15 m above the seat's block: a little over the rider's head) and `RideCameraPitch` (-5 degrees: it
+looks down slightly). Height and distance follow the file at once; the pitch is read when you get on.
 
 ## Known limits
 
@@ -99,6 +109,10 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 - A save made while Windmares are near holds those grids, and with them blocks only this plugin knows: such a save
   may not load without the plugin. Getting into the saddle can set off the game's autosave, as getting into any
   cockpit does.
+- While you ride, only your mount is solid. Two of those boxes running into each other are two grids crashing, to
+  the game: that is what blew up and threw the rider. The boxes are now made so that nothing damages them, and what the
+  mount runs into is handled by the plugin: at a walk Windmares shove past each other, at speed you are thrown.
+- Roaming (and later: the contract being done) is not stored in the save yet; after loading, switch it on again.
 - NPCs do not see the animals yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
@@ -368,3 +382,44 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
 - Saddle: the seat is still needed (it is what makes the game seat the player), but it is now a block of the plugin's
   own that is never drawn, with the saddle as the place to get in (F). Seat 0.125 m further left, 0.2 m forward.
 - Bodies: the nearest Windmares are solid (see Known limits). Other animals and NPC sight: not yet.
+
+### Prompt 8
+
+> Review the logs.
+>
+> Placement on the windmare mount looks good, now.  However, when I switched to 3rd person, the camera needs to show up a little further back--behind the player and lower--just above the head of the player, so that the user can see his player.  Also, there were problems with right-left movements with mouse.  Keyboard seemed to work fine, but mouse either didn't work at all, or got stuck in one direction, stopping for some unknown reason.
+>
+> The solid body of the windmare seems good.  However, I collided with another windmare and that caused an explosion.  There should not be an explosion.  When the collision occurred and caused the explosion, the player was thrown from his mount (which is correct), but the player could not remount the windmare.
+>
+> This is the first time I tried killing animals.  I killed a Skrillhop, and they just despawned immediately.  Add a death animation, or at least ragdoll the model, and despawn based on what you do for the Tricheliped.  The death of the Tricheliped was perfect.
+>
+> The death of Vorathorn was good.  It was pretty tough to kill, which seems about right.  Also, I said to limit the max in a group to 10--make it 15, with no variation--start with one, but steadily increase as presently.
+>
+> The glimmerwing also just despawned upon being killed.  It needs to just ragdoll to the ground.
+>
+> I was finally able to kill a windmare--they are a bit too tough, but it's not bad.  However, when killed, they just vanished.  Either build a death animation or ragdoll them.
+>
+> Even though there is only one Leviathan, generally keep it within the player's viewing range at all times, but only while on Kemik.  However, it should be able to fly anywhere within that range, including directly overhead, as well as at maximum viewing range.  So, after the contract has been fulfilled it wil lhang around, but if the player loads from a save, the leviathan needs to spawn in quicky if the player is on Kemik.
+>
+> Finally--a correction for later--I had named Kemik station as the source where the contract will need to be and where you get your reward.  It needs to instead be at Dustspire Junction.
+
+### Response 8 (summary)
+
+- Logs: no errors from this plugin. Every time the rider was put out of the saddle the game had seated them first; the
+  game puts a rider out of a seat whose block is damaged, and the boxes had damaged each other in the collision. The
+  crash report the game sent when it was closed came from the Animals of Verdure plugin (it unsubscribes from a
+  character that is already being taken apart), not from this one.
+- Collision: the boxes can no longer be damaged (own fragility definition, no deformation, no destruction, and the
+  seat takes a rider whatever state its block is in); while riding only the mount is solid; riding into another
+  Windmare faster than 14 m/s throws the rider (`WindmareThrowSpeed`), slower than that the mount slows down. A box
+  the game damages all the same is replaced, and the log says so.
+- Mouse: the mount used to follow the camera's direction, and the seated third-person camera follows the mount, so the
+  two chased each other. Now the mouse's own sideways movement turns the mount (`RideMouse`).
+- Third-person camera while riding: behind the rider, just over their head (`RideCameraBack`, `RideCameraHeight`,
+  `RideCameraPitch`).
+- Deaths: Windmare and Skrillhop keel over, the Glimmerwing tumbles to the ground; they lie for 40 s like the
+  Tricheliped. Windmare health 400 -> 300 (`WindmareHealth`).
+- Vorathorn groves grow to 15.
+- Leviathan: flies from place to place anywhere within 3000 m of the player (`LeviathanDistance`), overhead
+  included; it is put back in range if the player is suddenly elsewhere; with roaming on it appears within a second.
+- Noted for the contract stage: the contract is offered and rewarded at Dustspire Junction, not Kemik Station.

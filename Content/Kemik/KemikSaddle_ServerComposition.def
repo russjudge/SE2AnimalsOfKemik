@@ -50,6 +50,13 @@
           "Value": {
             "Definition": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107"
           }
+        },
+        {
+          "Kind": "Update",
+          "Index": 4,
+          "Value": {
+            "Definition": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30021"
+          }
         }
       ],
       "Removed": [

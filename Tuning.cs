@@ -31,7 +31,7 @@ public sealed record Tuning
     public double VorathornGraceSeconds { get; init; } = 4;
     public double VorathornHealth { get; init; } = 600;
     public double VorathornJoinSeconds { get; init; } = 45;
-    public int VorathornMost { get; init; } = 10;
+    public int VorathornMost { get; init; } = 15;
     public double VorathornRelocateRadius { get; init; } = 30;
     /// <summary>How much faster than recorded (20 s) it grows the first time, and each time it moves.</summary>
     public double VorathornSproutRate { get; init; } = 1;
@@ -46,6 +46,16 @@ public sealed record Tuning
     public double WindmareTopSpeed { get; init; } = 40;
     public double WindmareStampedeMinutes { get; init; } = 6;
     public double WindmareBite { get; init; } = 100;
+    public double WindmareHealth { get; init; } = 300;
+    /// <summary>Ridden into another Windmare faster than this (m/s), the rider is thrown (0: never).</summary>
+    public double WindmareThrowSpeed { get; init; } = 14;
+    /// <summary>How far the mount turns for each count the mouse moves sideways, in radians (0: the mouse doesn't steer).</summary>
+    public double RideMouse { get; init; } = .0025;
+    /// <summary>The camera behind the rider (third person): metres behind, metres above the seat's block it looks at,
+    /// and how steeply it looks down (degrees, negative: from above; read when the rider gets on).</summary>
+    public double RideCameraBack { get; init; } = 7;
+    public double RideCameraHeight { get; init; } = 1.15;
+    public double RideCameraPitch { get; init; } = -5;
 
     // Skrillhop
     public int SkrillhopHerds { get; init; } = 2;
@@ -59,7 +69,8 @@ public sealed record Tuning
 
     // Leviathan
     public double LeviathanSpeed { get; init; } = 70;
-    public double LeviathanDistance { get; init; } = 2200;
+    /// <summary>The farthest it flies from the player: it is anywhere within this, overhead too.</summary>
+    public double LeviathanDistance { get; init; } = 3000;
     public double LeviathanAltitude { get; init; } = 900;
     public double LeviathanDiveMinutes { get; init; } = 12;
     public double LeviathanTunnelRadius { get; init; } = 28;
@@ -98,7 +109,7 @@ public sealed record Tuning
             }
             var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
             if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 0 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
-                  && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
+                  && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.WindmareHealth > 0 && t.WindmareThrowSpeed >= 0 && t.RideMouse is >= 0 and <= .05 && t.RideCameraBack is >= 1 and <= 60 && t.RideCameraHeight is >= -3 and <= 10 && t.RideCameraPitch is >= -85 and <= 75 && t.LeviathanDistance is >= 500 and <= 20000 && t.LeviathanAltitude is >= 200 and <= 5000 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
                 return "tuning.json holds a number that makes no sense; keeping the previous ones.";
             Current = t;
             return $"Tuning: {t}";

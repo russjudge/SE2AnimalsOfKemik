@@ -31,6 +31,8 @@ internal static class ClientView
         public float Time, TimeBefore, Mix = 1, Stretch = 1, StretchBefore = 1;
         public int Serial = -1;
         public bool Seen;
+        /// <summary>Dead and down: how far what stuck up has sunk (0 to 1).</summary>
+        public float Sag;
         public float[] Pose = [];
     }
 
@@ -39,12 +41,14 @@ internal static class ClientView
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
     private static Session? _client;
     private static ClientPlayersSessionComponent? _players;
-    private static double _last, _last0, _since, _slowest;
+    private static double _last, _last0, _since, _slowest, _step;
     private static int _frames;
     private static bool _exiting, _said;
     private static int _errors;
     /// <summary>Set by the keys: how the rider steers.</summary>
     public static volatile float Forward, Turn;
+    /// <summary>How far the mouse has gone sideways while riding, in radians of turning. Written by the keys' thread only.</summary>
+    public static volatile float Swing;
     /// <summary>The rider only looks about: the mount doesn't follow the view.</summary>
     public static volatile bool FreeLook;
 
@@ -62,7 +66,8 @@ internal static class ClientView
             }
             double now = Clock.Elapsed.TotalSeconds;
             float dt = (float)Math.Clamp(now - _last, 0, .1);
-            _last = now;
+            (_last, _step) = (now, dt);
+            Hooks.Camera.Run(RideCamera.Tick);
             var camera = See();
             Draw(dt, camera);
             // How the game keeps up with what is drawn: the answer to "how big can a herd be".
@@ -103,7 +108,7 @@ internal static class ClientView
             return null;
         }
         var camera = eye.Data.GetWorldTransform();
-        Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn, !FreeLook);
+        Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn, !FreeLook, Swing);
         return camera;
     }
 
@@ -237,6 +242,10 @@ internal static class ClientView
             Bend(l, s.Bend);
         if (l.Model == "Vorathorn" && MathF.Abs(l.Stretch - 1) > .01f && l.Now?.Name is "attack_extend" or "miss_retract")
             Reach(l);
+        if (s.Fall != 0)
+            Fell(l, s.Fall);
+        else
+            l.Sag = 0;
         // The Leviathan's clips were recorded for level flight: they pitch all of it (86 degrees nose down with the wings
         // folded). Here it goes where its path points, so that pitch is taken out again.
         int attitude = l.Model == "Leviathan" ? l.Rig.Bone("Flight Attitude") : -1;
@@ -297,6 +306,27 @@ internal static class ClientView
                 l.Pose[i * 10 + 2] = from + (l.Pose[i * 10 + 2] - from) * l.Stretch;
     }
 
+    /// <summary>Dead: all of it turns over onto its side about the line it stood on, and once it is down what still sticks
+    /// up sinks to the ground, so that it lies limp instead of stiff. (Called once a frame.)</summary>
+    private static void Fell(Look l, float fall)
+    {
+        // Half as wide as its body is: that much above the ground its middle lies.
+        float half = l.Model switch { "Windmare" => .55f, "Skrillhop" => .5f, _ => .12f };
+        float down = MathF.Abs(fall) > 1.45f ? 1 : 0;
+        l.Sag += (down - l.Sag) * Math.Min(1, (float)(_step * 2.5));
+        float lift = half * MathF.Abs(MathF.Sin(fall)) + (l.Model == "Glimmerwing" ? .07f * (1 - MathF.Cos(fall)) : 0), top = half * 1.3f;
+        var turn = new Quaternion(0, 0, MathF.Sin(fall / 2), MathF.Cos(fall / 2));
+        for (int o = 0; o < l.Pose.Length; o += 10)
+        {
+            var at = Rig.Turn(turn, new Vector3(l.Pose[o], l.Pose[o + 1], l.Pose[o + 2]));
+            at.Y += lift;
+            if (at.Y > top)
+                at.Y = top + (at.Y - top) * (1 - .85f * l.Sag);
+            var q = turn * new Quaternion(l.Pose[o + 3], l.Pose[o + 4], l.Pose[o + 5], l.Pose[o + 6]);
+            (l.Pose[o], l.Pose[o + 1], l.Pose[o + 2], l.Pose[o + 3], l.Pose[o + 4], l.Pose[o + 5], l.Pose[o + 6]) = (at.X, at.Y, at.Z, q.X, q.Y, q.Z, q.W);
+        }
+    }
+
     private static void Curl(Look l, string[] chain, float angle, int steps)
     {
         int first = l.Rig.Bone(chain[0]);
@@ -336,6 +366,7 @@ internal static class ClientView
         _client = null;
         _players = null;
         Board.Player = null;
+        RideCamera.Leave();
     }
 
     /// <summary>The game is about to quit: the renderer still listens now, soon it doesn't. Nothing is made after this.</summary>

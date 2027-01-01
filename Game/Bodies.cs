@@ -1,5 +1,6 @@
 using Keen.Game2.Simulation.GameSystems.GridPrefabs;
 using Keen.Game2.Simulation.Utils;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Pilotable;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
@@ -30,12 +31,13 @@ namespace SE2AnimalsOfKemik.Game;
 internal sealed class Bodies(Session server)
 {
     /// <summary>The names of the grids: those left over in a save are found by them and removed.</summary>
-    private const string SaddleName = "Windmare saddle", BodyName = "Windmare body";
+    internal const string SaddleName = "Windmare saddle", BodyName = "Windmare body";
 
     private sealed class One
     {
         public required Entity Grid;
         public SeatComponent? Seat;
+        public CubeBlockComponent? Block;
         public bool Saddled;
         public Vector3D Last;
         public Keen.VRage.Library.Threading.Task<bool>? Seating, Leaving;
@@ -47,6 +49,7 @@ internal sealed class Bodies(Session server)
     private readonly Dictionary<int, One> _all = new();
     private readonly List<One> _closing = new();
     private bool _swept, _said;
+    private int _hurt;
     /// <summary>The blocks can't be made here: nothing is solid, and the rider is carried the plain way instead.</summary>
     public bool Failed { get; private set; }
     public bool Works => Content.Blocks && !Failed;
@@ -111,7 +114,12 @@ internal sealed class Bodies(Session server)
             // Caught on something the animal went through: after two seconds it gets a new box where the animal is
             // (a rider is put back into it).
             one.Astray = Vector3D.Distance(one.Grid.Data.GetWorldTransform().Position, at) > 8 ? one.Astray + 1 : 0;
-            if (one.Astray > 120)
+            // The box is made not to take damage (its definition); should the game have hurt it all the same, it is
+            // replaced: the game puts a rider out of a damaged seat.
+            bool hurt = one.Block is { } block && block.Entity.CompositionData != null && (block.IsDestroyed || block.HealthIntegrity < .98f);
+            if (hurt && _hurt++ < 5)
+                Log.Write($"A Windmare's box was damaged ({one.Block!.HealthIntegrity:P0} left): replaced.");
+            if (one.Astray > 120 || hurt)
             {
                 _closing.Add(one);
                 _all.Remove(s.Id);
@@ -155,8 +163,9 @@ internal sealed class Bodies(Session server)
         }
         if (one.Sat)
         {
-            // Got up with the game's own key.
+            // Got up with the game's own key (or the game put them out: the line in the log tells which it may be).
             (one.Sat, one.GotUp) = (false, true);
+            Log.Write($"The rider left the saddle's seat (the seat works: {seat.IsFunctional}; its box is at {one.Block?.HealthIntegrity ?? -1:P0}).");
             Board.Orders.Enqueue(new Order(Ask.Dismount));
         }
         else if (one.GotUp || player?.CompositionData == null)
@@ -200,11 +209,14 @@ internal sealed class Bodies(Session server)
         root.AddDirectChild(block);
         root.OB<WorldTransformComponent, WorldTransformComponentObjectBuilder>().Transform = pose;
         var one = new One { Grid = server.Get<IEntitySpawner>().SpawnEntity(root), Saddled = s.Saddled };
+        foreach (var b in one.Grid.Get<CubeGridComponent>().CubeBlockStorage.GetAllCubeBlocks())
+        {
+            one.Block ??= b;
+            if (s.Saddled && b?.Entity.TryGet<SeatComponent>() is { } seat)
+                one.Seat = seat;
+        }
         if (s.Saddled)
         {
-            foreach (var b in one.Grid.Get<CubeGridComponent>().CubeBlockStorage.GetAllCubeBlocks())
-                if (b?.Entity.TryGet<SeatComponent>() is { } seat)
-                    one.Seat = seat;
             if (one.Seat == null)
             {
                 server.MarkEntityForClose(one.Grid);

@@ -22,6 +22,8 @@ public sealed class Beast(int id, Species kind)
     /// <summary>The slope it stands on (zero: straight up), how sharply it turns, and where it is tied.</summary>
     public Vector3D Tilt, Post;
     public double Bend;
+    /// <summary>Dead: how far it has keeled over, in radians (negative: to its left).</summary>
+    public double Fall;
     public object? Target;
     public Herd? Herd;
     /// <summary>The one that has caught or claimed it (a trap, a containment, a bird, a mount).</summary>
@@ -67,7 +69,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     private readonly Dictionary<object, double> _grace = new();
     private Vector3D _drop;
     private double _dropUntil;
-    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed;
+    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed, _skyAfter;
 
     // ------------------------------------------------------------------ small tools
 
@@ -174,6 +176,9 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
                     Damage(b, blast.Damage, null);
         if (Roam && near && _tick % 60 == 0)
             Populate();
+        // The Leviathan is there wherever on Kemik the player is, high up as well, and at once after a game is loaded.
+        if (Roam && _tick % 30 == 1 && Now >= _skyAfter && Count(Species.Leviathan) == 0)
+            Sky();
         Vector3D? drag = Now < _dropUntil ? _drop : null;
         if (_tick % 2 == 0) Spread();
         for (int i = 0; i < Beasts.Count; i++)
@@ -181,6 +186,11 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             var b = Beasts[i];
             if (b.Keeper is Thing)
                 continue; // in a trap or a vessel: that moves it
+            if (b.State == "dead" && b.Kind != Species.Tricheliped)
+            {
+                Lies(b);
+                continue;
+            }
             switch (b.Kind)
             {
                 case Species.Tricheliped: Tricheliped(b); break;
@@ -219,7 +229,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             var up = b.Dead && b.Kind == Species.Tricheliped ? -b.Up : b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up;
             bool quiet = b.Keeper is Thing; // caught: not a sound
             var at = b.Dead && b.Kind == Species.Tricheliped ? b.At + b.Up * .45 : b.At;
-            list.Add(new Shown(b.Id, b.Kind.ToString(), at, (Vector3)up, (Vector3)b.Facing, b.Clip, b.Serial, (float)(b.Age0 + (Now - b.ClipAt) * b.Rate), (float)b.Rate, b.Snap, (float)b.Stretch, quiet ? "" : b.Sound, (float)b.Loud, b.Saddled, (float)b.Bend));
+            list.Add(new Shown(b.Id, b.Kind.ToString(), at, (Vector3)up, (Vector3)b.Facing, b.Clip, b.Serial, (float)(b.Age0 + (Now - b.ClipAt) * b.Rate), (float)b.Rate, b.Snap, (float)b.Stretch, quiet ? "" : b.Sound, (float)b.Loud, b.Saddled, (float)b.Bend, (float)b.Fall));
         }
         foreach (var t in Things)
             list.Add(new Shown(-t.Id, t.Model, t.At, (Vector3)t.Up, (Vector3)t.Facing, t.Clip, t.Serial, (float)(t.Age0 + (Now - t.ClipAt) * t.Rate), (float)t.Rate, false, 1, t.Sound, (float)t.Loud, false));
@@ -233,11 +243,11 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         for (int i = 0; i < Beasts.Count; i++)
         {
             var a = Beasts[i];
-            if (a.Kind != Species.Windmare) continue;
+            if (a.Kind != Species.Windmare || a.Dead) continue;
             for (int j = i + 1; j < Beasts.Count; j++)
             {
                 var b = Beasts[j];
-                if (b.Kind != Species.Windmare) continue;
+                if (b.Kind != Species.Windmare || b.Dead) continue;
                 var d = b.At - a.At;
                 if (Math.Abs(d.X) > apart || Math.Abs(d.Y) > apart || Math.Abs(d.Z) > apart) continue;
                 var flat = d - a.Up * Vector3D.Dot(d, a.Up);
@@ -336,8 +346,61 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             b.Until = Now + 40;
             Play(b, "rest");
         }
+        else if (b.Kind is Species.Windmare or Species.Skrillhop or Species.Glimmerwing && b.Keeper is not Thing && !b.Hidden)
+        {
+            // It drops as it is, and lies there as long as a dead Tricheliped does.
+            b.Herd?.Members.Remove(b);
+            (b.Herd, b.Keeper, b.Target, b.State, b.Until, b.Next, b.Flag, b.Bend) = (null, null, null, "dead", Now + 40, Now, false, 0);
+            b.Tilt = default;
+            b.Slot = _r.NextDouble() < .5 ? -1 : 1; // the side it falls to
+            b.Vel = b.Facing * Math.Min(b.Speed, 25);
+            Play(b, b.Clip, "", 0, 0, b.Age0 + (Now - b.ClipAt) * b.Rate);
+        }
         else
             b.Done = true;
+    }
+
+    /// <summary>Dead: it keels over where it is (or drops out of the air), lies there, and is gone after a while.</summary>
+    private void Lies(Beast b)
+    {
+        if (Now > b.Until) { b.Done = true; return; }
+        double since = Now - b.Next;
+        if (b.Kind == Species.Glimmerwing)
+        {
+            if (b.Flag) return;
+            // It tumbles down.
+            b.Vel = b.Vel * (1 - .5 * Dt) - UpAt(b.At) * (9.8 * Dt);
+            b.At += b.Vel * Dt;
+            b.Fall = b.Slot * Math.Min(2.7, since * 6);
+            if (world.Ground(b.At, out var g) && Vector3D.Dot(b.At - g, UpAt(g)) <= .05)
+            {
+                (b.At, b.Up, b.Flag, b.Fall) = (g, UpAt(g), true, b.Slot * 2.7);
+                var flat = Level(b.Facing, b.Up);
+                b.Facing = flat.Length() > .5 ? flat : Any(b.Up);
+                Say("thud", g, .3);
+            }
+            return;
+        }
+        // What speed it had carries it on a little.
+        double speed = b.Vel.Length();
+        if (speed > .05)
+        {
+            var way = b.Vel / speed;
+            speed = Math.Max(0, speed - 18 * Dt);
+            b.At = OnGround(b.At + way * (speed * Dt));
+            b.Up = UpAt(b.At);
+            b.Vel = Level(way, b.Up) * speed;
+            var ahead = Level(b.Facing, b.Up);
+            if (ahead.Length() > .5) b.Facing = ahead;
+        }
+        if (b.Flag) return;
+        double k = Math.Min(1, since / (b.Kind == Species.Skrillhop ? 1.1 : .85));
+        b.Fall = b.Slot * (Math.PI / 2) * k * k;
+        if (k >= 1)
+        {
+            b.Flag = true;
+            Say("thud", b.At, b.Kind == Species.Windmare ? 1.4 : .9);
+        }
     }
 
     // ------------------------------------------------------------------ who lives where
@@ -354,7 +417,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             _nextGrove = Now + Tuning.VorathornMinutes * 60 * Rnd(.6, 1.4);
             Grove(Around(at, 22, Tuning.VorathornSpawnRadius));
         }
-        int birds = Beasts.Where(b => b.Kind == Species.Skrillhop).Select(b => b.Herd).Distinct().Count();
+        int birds = Beasts.Where(b => b.Kind == Species.Skrillhop && b.Herd != null).Select(b => b.Herd).Distinct().Count();
         if (birds < Tuning.SkrillhopHerds && _r.NextDouble() < .1)
             Flock(Around(at, 80, 250));
         if (Count(Species.Glimmerwing) < Tuning.Glimmerwings && _r.NextDouble() < .2)
@@ -365,8 +428,6 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             if (!Beasts.Any(b => b.Kind == Species.Windmare && !b.Saddled) && _r.NextDouble() < Tuning.WindmareChance)
                 Mares(Around(at, 200, 350), Tuning.WindmareHerd);
         }
-        if (Count(Species.Leviathan) == 0)
-            Sky();
     }
 
     public Beast Burrowed(Vector3D at)
@@ -420,7 +481,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         for (int i = 0; i < count; i++)
         {
             var b = Add(Species.Windmare, Around(at, 3, 8 + count * 1.2), h);
-            (b.Health, b.Slot, b.SlotFar, b.Next) = (400, _r.NextDouble() * Math.PI * 2, Rnd(4, 8 + count * 1.5), Now + Rnd(0, 8));
+            (b.Health, b.Slot, b.SlotFar, b.Next) = (Tuning.WindmareHealth, _r.NextDouble() * Math.PI * 2, Rnd(4, 8 + count * 1.5), Now + Rnd(0, 8));
             Play(b, "idle", "mare_idle", .5);
         }
         return h;
@@ -430,8 +491,10 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     {
         var c = _view!.At;
         var up = UpAt(c);
-        var b = Add(Species.Leviathan, c + Any(up) * Tuning.LeviathanDistance + up * Tuning.LeviathanAltitude);
-        (b.State, b.Goal) = ("cruise", c);
+        var b = Add(Species.Leviathan, c + Any(up) * (Tuning.LeviathanDistance * Rnd(.45, .8)) + up * Tuning.LeviathanAltitude);
+        (b.State, b.Goal, b.Next, b.Height) = ("cruise", c, 0, Tuning.LeviathanAltitude);
+        var to = Level(c - b.At, UpAt(b.At));
+        if (to.Length() > .5) b.Facing = to;
         _nextDive = Now + Tuning.LeviathanDiveMinutes * 60 * Rnd(.5, 1.5);
         Play(b, "fly", "lev_fly", 22);
         return b;

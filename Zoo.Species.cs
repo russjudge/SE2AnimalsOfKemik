@@ -675,26 +675,39 @@ public sealed partial class Zoo
         double v = Tuning.LeviathanSpeed;
         if (b.State == "cruise")
         {
-            // A wide circle round the player, far off.
+            // Anywhere within sight of the player: over their head as well as far off. It flies from one place to the next.
             var c = _view?.At ?? b.Goal;
-            b.Goal += (c - b.Goal) * (.02 * Dt);
-            if (b.Goal.Length() < 1) b.Goal = c;
-            var up = UpAt(b.Goal);
-            var from = Level(b.At - b.Goal, up);
-            if (from.Length() < .5) from = Any(up);
-            double dist = Flat(b.At, b.Goal, up), radius = Tuning.LeviathanDistance;
-            var tangent = Vector3D.Cross(up, from);
-            var way = Vector3D.Normalize(tangent + from * Math.Clamp((radius - dist) / 600, -.6, .6));
-            var ground = OnGround(b.At);
-            double high = (b.At - ground).Length() * Math.Sign(Vector3D.Dot(b.At - ground, up));
+            var up = UpAt(c);
+            double range = Tuning.LeviathanDistance, dist = Flat(b.At, c, up);
+            if (dist > range * 2.5)
+            {
+                // The player is somewhere else all at once (a loaded game, a jump): so is the Leviathan.
+                b.At = c + Any(up) * (range * .7) + up * Tuning.LeviathanAltitude;
+                var home = Level(c - b.At, UpAt(b.At));
+                if (home.Length() > .5) b.Facing = home;
+                (dist, b.Next) = (range * .7, 0);
+            }
+            bool astray = dist > range * 1.05;
+            if (Now > b.Next || Flat(b.At, b.Goal, up) < 350 || Flat(b.Goal, c, up) > range || astray && !b.Flag)
+            {
+                b.Goal = c + Any(up) * (astray ? range * Rnd(0, .5) : range * Math.Sqrt(_r.NextDouble()));
+                b.Height = Tuning.LeviathanAltitude * Rnd(.55, 1.45);
+                b.Next = Now + 240;
+            }
+            b.Flag = astray;
             var bu = UpAt(b.At);
-            way = Vector3D.Normalize(Level(way, bu) + bu * Math.Clamp((Tuning.LeviathanAltitude - high) / 800, -.25, .25));
-            b.Facing = Vector3D.Normalize(b.Facing + (way - b.Facing) * (.5 * Dt));
+            var way = Level(b.Goal - b.At, bu);
+            if (way.Length() < .5) way = Level(b.Facing, bu);
+            var ground = OnGround(b.At);
+            double high = (b.At - ground).Length() * Math.Sign(Vector3D.Dot(b.At - ground, bu));
+            way = Vector3D.Normalize(way + bu * Math.Clamp((b.Height - high) / 800, -.25, .25));
+            var turned = b.Facing + (way - b.Facing) * (.5 * Dt);
+            if (turned.Length() > 1e-3) b.Facing = Vector3D.Normalize(turned);
             b.At += b.Facing * (v * Dt);
             b.Up = Vector3D.Normalize(bu - b.Facing * Vector3D.Dot(bu, b.Facing));
             if (Now - b.ClipAt > 2.25 && b.Hits == 0) { b.Hits = 1; Say("lev_thump", b.At, 22); }
             if (Now - b.ClipAt > 8) { b.ClipAt += 8; b.Hits = 0; }
-            if (Roam && Now > _nextDive && dist < radius * 1.3)
+            if (Roam && Now > _nextDive && !astray)
             {
                 _nextDive = Now + Tuning.LeviathanDiveMinutes * 60 * Rnd(.5, 1.5);
                 Dive(b);

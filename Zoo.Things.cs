@@ -16,6 +16,7 @@ public sealed partial class Zoo
         {
             case Ask.Clear:
                 Clear();
+                _skyAfter = Now + 30; // the Leviathan too, for half a minute
                 log("All animals and things removed.");
                 break;
             case Ask.Roam:
@@ -108,7 +109,7 @@ public sealed partial class Zoo
         Mount = b;
         b.State = "";
         b.Hitched = false;
-        (_mountSpeed, _lookAside, _lookRest) = (0, 0, 0);
+        (_mountSpeed, _turnOwed, _swingKnown) = (0, 0, false);
         log(said);
     }
 
@@ -116,7 +117,9 @@ public sealed partial class Zoo
     /// that go slowly (a herd in full flight stays without bodies, so that it can't run the player down).</summary>
     private Solid[] SolidNow(PlayerView? view)
     {
-        if (view == null || Tuning.Bodies <= 0) return Mount is { } m ? [Shape(m)] : [];
+        // While riding only the mount is solid: the boxes of two Windmares that run into each other are two grids
+        // crashing to the game (what the rider meets is seen to in Collides).
+        if (view == null || Tuning.Bodies <= 0 || Mount != null) return Mount is { } m ? [Shape(m)] : [];
         var near = new List<(double D, Beast B)>();
         foreach (var b in Beasts)
         {
@@ -200,42 +203,35 @@ public sealed partial class Zoo
     /// <summary>Where the rider is on its back: the saddle's own place on the model.</summary>
     private static Vector3D SeatOf(Beast b) { var up = b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up; return b.At + up * 1.0 + b.Facing * .45; }
 
-    /// <summary>The angle between where the rider looks and where the mount goes that means "straight ahead".</summary>
-    private double _lookAside, _lookRest, _lookWait;
+    /// <summary>How far the mouse had gone when it was last looked at, and how much of that the mount has still to turn.</summary>
+    private double _swing, _turnOwed;
+    private bool _swingKnown;
 
     private void Ride(Beast b)
     {
         var view = _view!;
         double top = Tuning.WindmareTopSpeed, want = view.Forward > 0 ? top * view.Forward : view.Forward < 0 ? -2.5 : 0;
         _mountSpeed += Math.Clamp(want - _mountSpeed, -16 * Dt, (want < _mountSpeed ? 16 : 7) * Dt);
-        // It goes where the rider looks; A and D turn it further.
+        // The mouse turns it, as far as the mouse goes to the side and as fast as it can turn; A and D turn it too.
+        // While the rider only looks about (the free-look key) the mouse is the view's alone.
         double agile = 2.4 - 1.5 * Math.Min(1, Math.Abs(_mountSpeed) / top);
-        var look = Level((Vector3D)view.Look, b.Up);
-        if (look.Length() > .5)
+        double swung = _swingKnown ? view.Swing - _swing : 0;
+        (_swing, _swingKnown) = (view.Swing, true);
+        if (!view.Steer) _turnOwed = 0;
+        else if (Math.Abs(swung) < 3) _turnOwed = Math.Clamp(_turnOwed + swung, -1.6, 1.6);
+        double rate = agile * view.Turn * Dt;
+        if (Math.Abs(_turnOwed) > 1e-5)
         {
-            var side0 = Vector3D.Cross(b.Up, b.Facing);
-            double off = Math.Atan2(-Vector3D.Dot(look, side0), Vector3D.Dot(look, b.Facing));
-            // While the rider only looks about (the free-look key), it keeps its way; wherever the view is left
-            // when the key is let go counts as straight ahead from then on.
-            // (The game may swing the view back then: it waits until the view has come to rest, two seconds at most.)
-            if (!view.Steer) (_lookAside, _lookRest, _lookWait) = (off, .25, 2);
-            else if (_lookRest > 0 && _lookWait > 0)
-            {
-                _lookRest = Math.Abs(off - _lookAside) > .004 ? .25 : _lookRest - Dt;
-                (_lookAside, _lookWait) = (off, _lookWait - Dt);
-            }
-            else if (Math.Abs(off - _lookAside) > .03)
-            {
-                double c = Math.Cos(-_lookAside), s = Math.Sin(-_lookAside);
-                Turn(b, look * c - Vector3D.Cross(b.Up, look) * s, agile);
-            }
+            double step = Math.Clamp(_turnOwed, -agile * 1.5 * Dt, agile * 1.5 * Dt);
+            _turnOwed -= step;
+            rate += step;
         }
-        if (Math.Abs(view.Turn) > .05)
+        if (Math.Abs(rate) > 1e-7)
         {
-            double rate = agile * view.Turn * Dt;
             var side = Vector3D.Cross(b.Up, b.Facing);
             b.Facing = Vector3D.Normalize(b.Facing * Math.Cos(rate) - side * Math.Sin(rate));
         }
+        if (Collides(b)) return;
         if (_mountSpeed >= 0) Gait(b, _mountSpeed);
         else
         {
@@ -252,6 +248,36 @@ public sealed partial class Zoo
     {
         GoTo(b, goal, speed, 3);
         Board.Seat = Tuple.Create(SeatOf(b), (Vector3)b.Up, (Vector3)b.Facing);
+    }
+
+    /// <summary>Ridden into another Windmare: at a walk they shove past each other, at speed the rider is thrown.</summary>
+    private bool Collides(Beast b)
+    {
+        if (_mountSpeed < 2) return false;
+        foreach (var o in Beasts)
+        {
+            if (o.Kind != Species.Windmare || o.Dead || ReferenceEquals(o, b)) continue;
+            var d = o.At - b.At;
+            if (Math.Abs(d.X) > 3 || Math.Abs(d.Y) > 3 || Math.Abs(d.Z) > 3) continue;
+            var flat = d - b.Up * Vector3D.Dot(d, b.Up);
+            double far = flat.Length();
+            if (far > 2 || far < 1e-3 || Vector3D.Dot(flat, b.Facing) < 0) continue;
+            double closing = Vector3D.Dot(b.Facing * _mountSpeed - o.Facing * o.Speed, flat / far);
+            if (Tuning.WindmareThrowSpeed > 0 && closing > Tuning.WindmareThrowSpeed)
+            {
+                var (ahead, side, speed) = (b.Facing, Vector3D.Cross(b.Facing, b.Up), _mountSpeed);
+                Say("thud", b.Middle, 1.4);
+                Say("hit", o.Middle, .8);
+                log($"Thrown: the Windmare ran into another at {closing:0} m/s.");
+                Dismount();
+                // Off over its shoulder, the way it was going.
+                (_drop, _dropUntil, _mountSpeed) = (OnGround(b.At + ahead * Math.Min(5, speed * .2) - side * 1.8) + b.Up * .1, Now + .7, 0);
+                (b.Speed, o.Speed) = (0, 0);
+                return true;
+            }
+            if (closing > 1) _mountSpeed = Math.Max(2, _mountSpeed - 60 * Dt); // it won't run one down
+        }
+        return false;
     }
 
     public void Dismount()

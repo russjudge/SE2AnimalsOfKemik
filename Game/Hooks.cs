@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Input;
 using Keen.VRage.DCS.Scenes;
@@ -17,11 +18,12 @@ namespace SE2AnimalsOfKemik.Game;
 ///   View    - the client tick that draws them.
 ///   Sounds  - their voices.
 ///   Keys    - keys for testing, and for riding.
+///   Camera  - where the third-person camera is while riding.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!;
 
     public static void Declare()
     {
@@ -32,6 +34,7 @@ internal static class Hooks
         Sounds = Feature.Define("Animal sounds", Voices.Declare, Life);
         View = Feature.Define("Animals are drawn", f => f.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(SceneTickPostfix)), Life);
         Keys = Feature.Define("Test and riding keys", _ => { }, Life);
+        Camera = Feature.Define("The view behind the rider", RideCamera.Declare, View);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
@@ -99,7 +102,23 @@ internal static class Hooks
         ClientView.FreeLook = Environment.TickCount64 - _lookedAt < 400;
         ClientView.Forward = (kb.GetDigitalState(Ahead) ? 1 : 0) - (kb.GetDigitalState(Back) ? 1 : 0);
         ClientView.Turn = (kb.GetDigitalState(Right) ? 1 : 0) - (kb.GetDigitalState(Left) ? 1 : 0);
+        // How far the mouse went sideways: that steers the mount (not while the rider only looks about).
+        // (Not while a screen of the game has the mouse: the cursor is shown then.)
+        if (Board.Riding && !ClientView.FreeLook && devices.Mouse is { } mouse && !CursorShown())
+            ClientView.Swing += mouse.GetPointerState(MouseInputs.Position, PointerStateKind.Relative).X * (float)Tuning.Current.RideMouse;
     });
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorInfo(ref CursorInfo info);
+
+    private static bool CursorShown()
+    {
+        var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+        return GetCursorInfo(ref info) && (info.Flags & 1) != 0;
+    }
 
     /// <summary>The game's own announcement that it quits, before it takes anything apart. Must never stop it from quitting.</summary>
     private static void OnExit()

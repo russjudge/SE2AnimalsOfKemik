@@ -11,6 +11,9 @@
       "Name": "Windmare Body",
       "Icon": "{G}7216f233-b816-41f3-8e44-97d8c1573f51"
     },
-    "BlockKind": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30001"
+    "BlockKind": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30001",
+    "Fragility": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30020",
+    "DeformationResistance": 1.0,
+    "DestructionThreshold": 0.0
   }
 }

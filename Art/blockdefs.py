@@ -52,7 +52,14 @@ def dummy(name, type_, at, scale, section):
             "Scale": scale, "Type": type_, "SupportingFracture": None, "HighlightSection": {"Id": section} if section else None}
 
 
-KIND, BOX = ours(1), ours(0x10)
+KIND, BOX, TOUGH, SEAT_RULES = ours(1), ours(0x10), ours(0x20), ours(0x21)
+# Nothing hurts the box: its health is out of reach of any crash, shot or blast, it doesn't deform and it is never
+# destroyed. (A hurt seat puts its rider out, and a destroyed one goes up in an explosion.) And the seat takes a rider
+# whatever state the game thinks the box is in.
+STOCK_FRAGILITY, STOCK_SEAT_RULES = "ae20d24e-432d-43cf-b443-43f3029c7e57", "ed490151-d0bd-482e-b5d8-d942fe467f4f"
+none = {"FlatDamageReduction": 1000000, "DamageMultiplier": 0}
+write(TOUGH, "Kemik_Fragility.def", BLOCKS + "CubeBlockFragilityDefinitionObjectBuilder", {"MaxHPMassMultiplier": 1000000, "ProjectileDamage": none, "ExplosionDamage": none}, STOCK_FRAGILITY)
+write(SEAT_RULES, "Kemik_SeatComponentDefinition.def", BLOCKS + "Pilotable.SeatComponentDefinitionObjectBuilder", {"RequireFunctional": False}, STOCK_SEAT_RULES)
 PART = "PaintedMetalColorable"     # the box's one mesh part, by its material's name in blocks.py
 hidden = lambda n: {"Key": key(n), "Value": {"MeshPart": PART, "ShowPart": False, "SetMaterial": None, "ResetToSkinMaterial": False, "ApplyOnlyWhenDamaged": False}}
 # Where the rider sits is the stock seat's own place, so the rider sits in it as in that seat. The place to get in is the
@@ -70,13 +77,14 @@ for base, stem, title, dummies in ((0x100, "KemikSaddle", "Windmare Saddle", del
     write(server, f"{stem}_Server.def", PREFAB, {"_entity": {"Definition": server_comp, "ObjectBuilders": delta(SERVER_KEYS, [], [BREAKABLE, HURTS])}}, SEAT_SERVER)
     write(client, f"{stem}_Client.def", PREFAB, {"_entity": {"Definition": client_comp, "ObjectBuilders": delta(CLIENT_PREFAB_KEYS, [], [BREAKABLE])}}, SEAT_CLIENT)
     write(server_comp, f"{stem}_ServerComposition.def", COMPOSITE, {"TagSlots": tags,
-          "Components": delta(SERVER_KEYS, [update(2, {"Definition": model}), update(3, {"Definition": block})], [BREAKABLE, HURTS])}, SEAT_SERVER_COMP)
+          "Components": delta(SERVER_KEYS, [update(2, {"Definition": model}), update(3, {"Definition": block}), update(4, {"Definition": SEAT_RULES})], [BREAKABLE, HURTS])}, SEAT_SERVER_COMP)
     write(client_comp, f"{stem}_ClientComposition.def", COMPOSITE, {"TagSlots": client_tags,
           "Components": delta(CLIENT_KEYS, [update(3, {"Definition": model}), update(6, {"Definition": block})], [BREAKABLE])}, SEAT_CLIENT_COMP)
     stage = lambda n, ratio: {"Key": key(base + n), "Value": {"BuildRatioLowerBound": ratio, "Model": ref(BOX), "PartChanges": {"_data": [hidden(base + 0x10 + n)]}}}
     write(model, f"{stem}_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
           "Model": ref(BOX), "Dummies": dummies, "FractureModel": ref(BOX), "DamagedModel": ref(BOX), "BuildProgressModels": [stage(0, 0), stage(1, 1)]}, SEAT_MODEL)
-    write(block, f"{stem}_BlockDefinition.def", BLOCKS + "PowerableBlockDefinitionObjectBuilder", {"UIData": {"Name": title, "Icon": ref(SEAT_ICON)}, "BlockKind": KIND}, SEAT_BLOCK)
+    write(block, f"{stem}_BlockDefinition.def", BLOCKS + "PowerableBlockDefinitionObjectBuilder", {"UIData": {"Name": title, "Icon": ref(SEAT_ICON)}, "BlockKind": KIND,
+          "Fragility": TOUGH, "DeformationResistance": 1.0, "DestructionThreshold": 0.0}, SEAT_BLOCK)
 
 write(KIND, "Kemik_BlockKindDefinition.def", MENU + "BlockKindDefinitionObjectBuilder",
       {"Name": "Windmare Saddle", "Description": "Part of a Windmare. Not for building.", "OrderingPriority": 0, "BlockGroups": []}, "kind")

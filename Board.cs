@@ -47,10 +47,12 @@ public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam,
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
 public sealed record Solid(int Id, Vector3D Seat, Vector3 Up, Vector3 Facing, bool Saddled, bool Ridden);
-public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn, bool Steer = true);
+/// <summary>Swing: how far the mouse has gone sideways since the world began, in radians of turning (right is more).
+/// Steer: the rider steers with it (false: they only look about).</summary>
+public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn, bool Steer = true, float Swing = 0);
 
 /// <summary>One model as the client draws it: an animal, or a thing (trap, containment, saddle).</summary>
-public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 Up, Vector3 Facing, string Clip, int Serial, float Age, float Rate, bool Snap, float Stretch, string Sound, float Loud, bool Saddled, float Bend = 0);
+public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 Up, Vector3 Facing, string Clip, int Serial, float Age, float Rate, bool Snap, float Stretch, string Sound, float Loud, bool Saddled, float Bend = 0, float Fall = 0);
 
 /// <summary>Something to hear once.</summary>
 public readonly record struct Event(string Sound, Vector3D At, double Loud);

@@ -28,3 +28,10 @@
 - Own blocks (`Art\blocks.ps1`, `blocks.py`, `BlockBuilder`, `blockdefs.py`, `Content\Kemik\blocks.txt`): "Windmare Saddle" and "Windmare Body", copies of the stock passenger seat's definitions with a box that is never drawn; not in the building menu.
 - `Game\Bodies.cs` replaces `Game\Saddle.cs`: the Windmares nearest to the player are solid (`Bodies`, `BodyRange`); a saddled one's box is a seat that the game's interaction key gets you into (the area of the saddle) and out of; the chair is no longer seen.
 - Seat: `SeatRight` (default -0.125), `SeatForward` default 0.2.
+- The Windmare's boxes can't be damaged any more: own fragility definition (`Kemik_Fragility.def`), `DeformationResistance` 1, `DestructionThreshold` 0, and an own seat definition with `RequireFunctional` false. A box that is damaged all the same is replaced (logged). While riding only the mount is solid.
+- Riding into another Windmare: above `WindmareThrowSpeed` (14 m/s) the rider is thrown, below it the mount slows down.
+- Riding: the mouse's sideways movement turns the mount (`RideMouse`); it no longer follows the camera's direction.
+- New feature "The view behind the rider" (`Game\RideCamera.cs`): the third-person camera while riding is behind the rider, a little over their head (`RideCameraBack`, `RideCameraHeight`, `RideCameraPitch`).
+- Killed Windmares and Skrillhops keel over and killed Glimmerwings tumble to the ground; they lie for 40 s. `WindmareHealth` 300 (was 400).
+- `VorathornMost` 15.
+- Leviathan: flies between places anywhere within `LeviathanDistance` (now 3000 m, the farthest it goes) of the player, overhead included; spawns within a second when roaming is on, wherever on Kemik the player is.

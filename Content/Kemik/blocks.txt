@@ -1,4 +1,6 @@
 # GUID | file | the stock definition it is a copy of (or kind, file). Written by Art/blockdefs.py.
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30020 | Kemik_Fragility.def | ae20d24e-432d-43cf-b443-43f3029c7e57
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30021 | Kemik_SeatComponentDefinition.def | ed490151-d0bd-482e-b5d8-d942fe467f4f
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c30101 | KemikSaddle.def | 310ff4f9-6f4f-4e87-a8d8-8bc39a74fa57
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c30102 | KemikSaddle_Server.def | 1df65476-693e-4cfe-87cf-563cab9bad2b
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c30103 | KemikSaddle_Client.def | cff45eec-20db-4f4a-9683-77b96bbb69d1
