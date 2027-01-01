@@ -81,8 +81,11 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 - The animals have no body in the game's physics: you can walk through them, and the game's NPCs don't see them.
 - Riding moves your character with the Windmare; the game still thinks you are on foot.
 - **Not to be published as it is: the Skrillhop's sounds are to be replaced** with new files from the author.
-- The Windmare's recorded steps are short (walk 0.54 m/s, trot 1.25 m/s, gallop 3.8 m/s). Its legs keep pace with the
-  ground up to about 10 m/s; faster than that, the hooves slide. A gallop recorded with a longer stride would mend it.
+- The Windmare's recorded steps are short (walk 0.54 m/s, trot 1.25 m/s, gallop 3.8 m/s). `Art\stride.py` doubles
+  the gallop's stride (each leg turned further about its hip); with that its legs keep pace with the ground up to
+  about 24 m/s. From there to its top speed of 40 m/s the hooves still slide somewhat.
+- The Leviathan's tunnel is cut out of the planet for good (it is in the save), and each cut stalls the game for a
+  moment (frames of 0.1 to 0.2 s were measured).
 - Riding: the rider is carried standing in the saddle; being seated as in a cockpit is in work.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
@@ -276,3 +279,22 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   holds two minutes, catches once and is gone; the Windmare goes where the rider looks, bends neck and tail in turns;
   dismount to its left; saddle off (Control + Numpad 6); tie up (Shift + Numpad 6).
 - In work: bodies for the animals, NPCs seeing them, and the rider seated as in a cockpit.
+
+### Prompt 4
+
+> I've added this to github.  We are not yet publishing this for public release, however, each time you make changes, finish up by committing the changes and pushing--after you have finished giving your entire response.  Once we publish, this will revert to where I will be the one committing.
+>
+> Can you fix the animation of the windmare gallop for that longer stride?
+>
+> When the Vorathorn pulls in its prey, the vine needs to pull in with it.
+>
+> I went crazy adding animals and I did not notice an issue.  Check the logs
+
+### Response 4 (summary)
+
+- Gallop: stride doubled by `Art\stride.py` (0.9 m to about 1.75 m), step rate up to 3.2 times the recording.
+- Vorathorn: the vine is made as long as its prey is far, and draws in together with its catch.
+- Log of the big test: 318 Windmares among 391 models still averaged 60 frames a second; the animals took 4 to 5 ms of
+  each tick; single frames of 0.1 to 0.2 s came with the Leviathan's tunnel. 40 Windmares cost 0.5 ms a tick.
+  Suggested: herds up to about 40 in normal play, 100 to 150 for the cinematic ride, 300 if short stalls are accepted.
+- Changes are committed and pushed after each round until the prototype is published.

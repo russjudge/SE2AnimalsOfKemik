@@ -233,6 +233,8 @@ internal static class ClientView
         var bones = Keen.VRage.Library.Memory.Buffer.CreateCleared<Matrix>(n, Allocator.Pool);
         if (l.Model == "Windmare" && MathF.Abs(s.Bend) > .02f)
             Bend(l, s.Bend);
+        if (l.Model == "Vorathorn" && MathF.Abs(l.Stretch - 1) > .01f && l.Now?.Name is "attack_extend" or "miss_retract")
+            Reach(l);
         for (int i = 0; i < n; i++)
             bones[i] = Rig.Whole(l.Pose, i);
         l.Body.SetBoneTransformations(bones);
@@ -267,6 +269,19 @@ internal static class ClientView
         float angle = Math.Clamp(turn * .35f, -.6f, .6f);
         Curl(l, NeckBones, angle, 4);
         Curl(l, TailBones, -angle * 1.3f, 8);
+    }
+
+    /// <summary>The vine is as long as its prey is far: every piece of it that much further out from where it starts.</summary>
+    private static void Reach(Look l)
+    {
+        var rig = l.Rig;
+        int root = rig.Bone("Vine_Base");
+        if (root < 0)
+            return;
+        float from = l.Pose[root * 10 + 2];
+        for (int i = 0; i < rig.Bones.Length; i++)
+            if (rig.Bones[i].StartsWith("Vine_", StringComparison.Ordinal))
+                l.Pose[i * 10 + 2] = from + (l.Pose[i * 10 + 2] - from) * l.Stretch;
     }
 
     private static void Curl(Look l, string[] chain, float angle, int steps)

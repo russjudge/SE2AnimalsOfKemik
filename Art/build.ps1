@@ -14,6 +14,8 @@ $audio = Join-Path $preview 'audio'
 Expand-Archive ..\assets\alien-bird-audio-kit.zip (Join-Path $audio 'bird') -Force
 Expand-Archive ..\assets\mount-audio-pack.zip (Join-Path $audio 'mount') -Force
 python content.py $audio; if ($LASTEXITCODE) { throw 'content.py failed' }
+# The Windmare's gallop gets a longer stride (see stride.py).
+python stride.py build\Windmare.anim ..\Content\Kemik\Windmare.anim; if ($LASTEXITCODE) { throw 'stride.py failed' }
 $bpy = (Get-ChildItem (Split-Path $Blender) -Filter python.exe -Recurse | Select-Object -First 1).FullName
 & $bpy sounds.py ..\Content\Kemik\Sounds; if ($LASTEXITCODE) { throw 'sounds.py failed' }
 dotnet build VrmBuilder -v q -nologo; if ($LASTEXITCODE) { throw 'VrmBuilder does not compile' }

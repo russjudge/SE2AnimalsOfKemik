@@ -14,3 +14,6 @@
 - Skrillhop flocks are 2 to 4 (`SkrillhopFlockMin`, `SkrillhopFlockMax`).
 - Trap: holds 120 s, catches once; when it lets go or has been emptied into a containment its field drops and it is gone. Caught and contained animals make no sound.
 - Saddled Windmares only attack people hostile to the player.
+- Windmare gallop: stride doubled (`Art\stride.py`, run by `Art\build.ps1`); the gallop's step rate may go up to 3.2 times the recording, so hooves keep pace with the ground up to about 24 m/s.
+- Vorathorn: the vine stretches to where its prey is and draws in together with its catch (the prey stays at the vine's tip).
+- Far Windmares (over 250 m from the player) no longer measure the slope under them; near ones do it every third tick.

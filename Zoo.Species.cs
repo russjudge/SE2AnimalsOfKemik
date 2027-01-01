@@ -178,6 +178,9 @@ public sealed partial class Zoo
         return best;
     }
 
+    /// <summary>How far the recorded vine reaches from the trunk, and how long its recorded drawing-in takes.</summary>
+    private const double VineReach = 15.07, VineSeconds = .95;
+
     /// <summary>Where it pulls the player to, while it does.</summary>
     private Vector3D? Vorathorn(Beast b)
     {
@@ -192,7 +195,8 @@ public sealed partial class Zoo
                 {
                     (b.State, b.Target, b.Until) = ("grab", v, Now + .9);
                     b.Facing = Level(where - b.At, b.Up) is var f && f.Length() > .5 ? f : b.Facing;
-                    Play(b, "attack_extend", "vor_attack", 1.5);
+                    // The vine is recorded 15 m long; it is made as long as its prey is far.
+                    Play(b, "attack_extend", "vor_attack", 1.5, 1, 0, false, Math.Clamp(Flat(where, b.At, b.Up) / VineReach, .2, 3));
                 }
                 break;
             case "grab":
@@ -206,12 +210,16 @@ public sealed partial class Zoo
                     break;
                 }
                 (b.State, b.Until, b.Goal) = ("pull", Now + t.VorathornPullSeconds, from);
+                b.Facing = Level(from - b.At, b.Up) is var aim && aim.Length() > .5 ? aim : b.Facing;
+                // The vine comes back in with its catch: the recorded drawing-in, as slow as the pull is.
+                Play(b, "miss_retract", "vor_retract", 1, VineSeconds / t.VorathornPullSeconds, 0, false, Math.Clamp(Flat(from, b.At, b.Up) / VineReach, .2, 3));
                 Say("squelch", from, 1);
                 break;
             case "pull":
                 double k = 1 - Math.Clamp((b.Until - Now) / t.VorathornPullSeconds, 0, 1);
-                var to = b.At + Level(b.Goal - b.At, b.Up) * 2.2 + b.Up * .3;
-                var at = b.Goal + (to - b.Goal) * (k * k * (3 - 2 * k));
+                // The catch stays at the vine's tip (which draws in like this) until it is at the trunk.
+                double far = Flat(b.Goal, b.At, b.Up), tip = Math.Max(2.2, far * (1 - k * k * (3 - 2 * k)));
+                var at = b.At + Level(b.Goal - b.At, b.Up) * Math.Min(tip, far) + b.Up * (Vector3D.Dot(b.Goal - b.At, b.Up) * (1 - k) + .3 * k);
                 double bite = t.VorathornDamage * 6 * Dt / t.VorathornPullSeconds;
                 Vector3D? drag = null;
                 if (b.Target is Person who && who.Alive)
@@ -228,8 +236,8 @@ public sealed partial class Zoo
                 {
                     // Let go; whoever it was has a few seconds before any of them tries again.
                     if (b.Target != null) _grace[b.Target] = Now + t.VorathornGraceSeconds;
-                    (b.State, b.Until, b.Next, b.Target) = ("retract", Now + 1.1, Now + t.VorathornGraceSeconds, null);
-                    Play(b, "miss_retract", "vor_retract", 1);
+                    (b.State, b.Next, b.Target) = ("idle", Now + t.VorathornGraceSeconds, null);
+                    Play(b, "idle", "vor_idle", .6);
                 }
                 return drag;
             case "retract":
@@ -318,17 +326,17 @@ public sealed partial class Zoo
     // ------------------------------------------------------------------ Windmare
 
     /// <summary>The ground speed at which each recorded gait's hooves don't slide (measured from the recordings).</summary>
-    private static readonly (string Clip, double Speed)[] Gaits = [("walk", .54), ("trot", 1.25), ("gallop", 3.8)];
+    private static readonly (string Clip, double Speed)[] Gaits = [("walk", .54), ("trot", 1.25), ("gallop", 7.6)]; // the gallop as lengthened by Art\stride.py
 
     /// <summary>Runs or walks the way it faces and shows the gait for it.</summary>
     private void Gait(Beast b, double speed)
     {
         Walk(b, speed);
-        if ((_tick + b.Id) % 2 == 0) Slope(b);
+        if ((_tick + b.Id) % 3 == 0 && (_view == null || Vector3D.DistanceSquared(b.At, _view.At) < 250 * 250)) Slope(b);
         if (speed < .1) { Keep(b, "idle", "mare_idle", .5); return; }
         // The steps keep pace with the ground as far as legs can: beyond two and a half times the recorded pace they can't.
-        var g = speed < (b.Clip == "walk" ? 1.05 : .9) ? Gaits[0] : speed < (b.Clip == "gallop" ? 2.5 : 3) ? Gaits[1] : Gaits[2];
-        Keep(b, g.Clip, "mare_" + g.Clip, g.Clip == "gallop" ? 2 : 1.2, Math.Clamp(speed / g.Speed, .5, 2.6));
+        var g = speed < (b.Clip == "walk" ? 1.05 : .9) ? Gaits[0] : speed < (b.Clip == "gallop" ? 2.8 : 3.4) ? Gaits[1] : Gaits[2];
+        Keep(b, g.Clip, "mare_" + g.Clip, g.Clip == "gallop" ? 2 : 1.2, Math.Clamp(speed / g.Speed, .45, g.Clip == "gallop" ? 3.2 : 2.8));
         if (g.Clip == "gallop" && _tick % 30 == 0) Noise(b.At, 40);
     }
 
