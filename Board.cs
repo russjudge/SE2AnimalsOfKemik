@@ -42,7 +42,7 @@ public interface ISurroundings
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What);
 public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn);

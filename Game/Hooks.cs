@@ -36,7 +36,7 @@ internal static class Hooks
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
     [
-        ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you"),
+        ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you (with Control: the Leviathan dives and comes up right in front of you)"),
         ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
         ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "throw an animal trap"),
         ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
@@ -84,7 +84,12 @@ internal static class Hooks
         {
             bool down = kb.GetDigitalState(AskKeys[i]);
             if (down && !Down[i])
-                Board.Orders.Enqueue(new Order(Asks[i].What != Ask.Use ? Asks[i].What : kb.GetDigitalState(Off) ? Ask.Unsaddle : kb.GetDigitalState(Tie) ? Ask.Hitch : Ask.Use));
+                Board.Orders.Enqueue(new Order(Asks[i].What switch
+                {
+                    Ask.Use => kb.GetDigitalState(Off) ? Ask.Unsaddle : kb.GetDigitalState(Tie) ? Ask.Hitch : Ask.Use,
+                    Ask.Summon when kb.GetDigitalState(Off) => Ask.Breach,
+                    var what => what,
+                }));
             Down[i] = down;
         }
         ClientView.Forward = (kb.GetDigitalState(Ahead) ? 1 : 0) - (kb.GetDigitalState(Back) ? 1 : 0);

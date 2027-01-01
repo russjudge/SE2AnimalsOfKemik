@@ -39,6 +39,9 @@ public sealed partial class Zoo
                 }
                 log($"Summoned: {kind}.");
                 break;
+            case Ask.Breach:
+                Breach(Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) ?? Sky(), view);
+                break;
             case Ask.Dive:
                 if (Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) is { State: "cruise" } lev) Dive(lev);
                 break;
@@ -68,6 +71,7 @@ public sealed partial class Zoo
                 Use(view, up, look);
                 break;
             case Ask.Unsaddle: Unsaddle(view); break;
+            case Ask.Dismount: Dismount(); break;
             case Ask.Hitch: Hitch(view); break;
         }
     }

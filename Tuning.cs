@@ -38,7 +38,9 @@ public sealed record Tuning
     public double VorathornResproutRate { get; init; } = 4;
 
     // Windmare
-    public int WindmareHerd { get; init; } = 12;
+    public int WindmareHerd { get; init; } = 40;
+    /// <summary>The herd of the contract's ride.</summary>
+    public int WindmareStampedeHerd { get; init; } = 150;
     /// <summary>Chance that a herd is about, looked at every few minutes.</summary>
     public double WindmareChance { get; init; } = .35;
     public double WindmareTopSpeed { get; init; } = 40;
@@ -61,6 +63,12 @@ public sealed record Tuning
     public double LeviathanAltitude { get; init; } = 900;
     public double LeviathanDiveMinutes { get; init; } = 30;
     public double LeviathanTunnelRadius { get; init; } = 28;
+    /// <summary>The test run (Control + summon key): how far in front of the player it comes up.</summary>
+    public double LeviathanBreachDistance { get; init; } = 150;
+
+    /// <summary>Where the rider's seat is, from the saddle: metres up and forward.</summary>
+    public double SeatUp { get; init; } = .75;
+    public double SeatForward { get; init; } = 0;
 
     // Trap
     public double TrapSeconds { get; init; } = 120;
@@ -84,7 +92,7 @@ public sealed record Tuning
                 return "tuning.json is gone; back to the built-in numbers.";
             }
             var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
-            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 80 && t.SkrillhopHerds is >= 0 and <= 6
+            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 20 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
                   && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
                 return "tuning.json holds a number that makes no sense; keeping the previous ones.";
             Current = t;

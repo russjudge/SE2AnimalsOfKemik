@@ -48,11 +48,13 @@ internal sealed class ServerSide : ISurroundings
     private PlayerView? _view;
     private double _cost, _worst;
     private Vector3D _lastSeat;
+    private readonly Saddle _saddle;
     private bool _carried;
 
     private ServerSide(Session server)
     {
         _session = server;
+        _saddle = new Saddle(server);
         _zoo = new Zoo(this, Environment.TickCount, Log.Write);
         _relations = server.SessionComponents.Components.OfType<IRelations>().FirstOrDefault();
         _planets = server.SessionComponents.Components.OfType<PlanetTrackerSessionComponent>().FirstOrDefault();
@@ -105,6 +107,7 @@ internal sealed class ServerSide : ISurroundings
                 {
                     _zoo.Clear();
                     Board.Things = _zoo.Snapshot();
+                    _saddle.Close();
                 }
                 Board.Shots.Clear();
                 Board.Gunfire.Clear();
@@ -267,6 +270,13 @@ internal sealed class ServerSide : ISurroundings
     private void Carry()
     {
         var seat = Board.Seat;
+        if (_saddle.Tick(_player, seat))
+            Board.Orders.Enqueue(new Order(Ask.Dismount));
+        if (seat != null && !_saddle.Failed)
+        {
+            _carried = _saddle.Seated; // the seat carries the rider
+            return;
+        }
         Vector3D? want = seat?.Item1 ?? Board.Drag?.Item1;
         if (want is not { } to || _player?.CompositionData == null || !Living(_player) || !_player.Data.Has<RigidBodyData>())
         {

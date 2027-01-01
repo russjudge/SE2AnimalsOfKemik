@@ -17,3 +17,6 @@
 - Windmare gallop: stride doubled (`Art\stride.py`, run by `Art\build.ps1`); the gallop's step rate may go up to 3.2 times the recording, so hooves keep pace with the ground up to about 24 m/s.
 - Vorathorn: the vine stretches to where its prey is and draws in together with its catch (the prey stays at the vine's tip).
 - Far Windmares (over 250 m from the player) no longer measure the slope under them; near ones do it every third tick.
+- Herd sizes: `WindmareHerd` 40 by default, `WindmareStampedeHerd` 150 for the contract's ride.
+- Control + Numpad 2: test run in which the Leviathan dives and comes up in front of the player (`LeviathanBreachDistance`). The Leviathan keeps its back steady when it goes straight up or down.
+- Riding: the player is seated in a stock passenger seat kept on the Windmare's back (`Game\Saddle.cs`, `SeatUp`, `SeatForward`); getting up with the game's own key dismounts; a seat left in a save is removed on load. Falls back to being carried if the game refuses.

@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "asset": "alien-bird-v4.glb",
+  "sample_rate_hz": 48000,
+  "channels": 1,
+  "encoding": "PCM 24-bit little-endian WAV",
+  "time_reference": "Seconds from the start of each named animation. Offsets are launch times, including each WAV\u2019s short natural attack.",
+  "source": "Original procedural synthesis and mixing; no stock recordings.",
+  "usage": {
+    "full_mix": "Play once from animation time zero, or loop Hop_Loop with the animation.",
+    "individual_cues": "Use events instead of the full mix, never both. If animation speed changes, dispatch cues from normalized clip progress and keep one-shots at natural pitch.",
+    "spatial": "Head or prey socket for vocalization and feeding. Foot and ground contact cues are dry-soil defaults. No baked reverb.",
+    "repeat": "Choose one hop landing from three alternatives, never stack. Pitch variation around \u00b13% is optional."
+  },
+  "clips": {
+    "Hop_Loop": {
+      "mix": "mixes/Hop_Loop.wav",
+      "duration_s": 1.2,
+      "loop": true,
+      "events": [
+        {
+          "cue": "hop_preload",
+          "time_s": 0.088,
+          "normalized_time": 0.073333,
+          "emitter": "body",
+          "file": "cues/hop_preload.wav"
+        },
+        {
+          "cue": "hop_push",
+          "time_s": 0.278,
+          "normalized_time": 0.231667,
+          "emitter": "foot",
+          "file": "cues/hop_push.wav"
+        },
+        {
+          "cue": "hop_air",
+          "time_s": 0.395,
+          "normalized_time": 0.329167,
+          "emitter": "body",
+          "file": "cues/hop_air.wav"
+        },
+        {
+          "cue": "hop_land_01",
+          "time_s": 0.8,
+          "normalized_time": 0.666667,
+          "emitter": "foot",
+          "file": "cues/hop_land_01.wav",
+          "variants": [
+            "cues/hop_land_01.wav",
+            "cues/hop_land_02.wav",
+            "cues/hop_land_03.wav"
+          ]
+        }
+      ],
+      "measured": {
+        "duration_s": 1.2,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -25.26,
+        "first_sound_above_minus_54_dbfs_s": 0.1037,
+        "last_sound_above_minus_54_dbfs_s": 1.0768,
+        "clipped_samples": 0
+      }
+    },
+    "Shriek": {
+      "mix": "mixes/Shriek.wav",
+      "duration_s": 1.6,
+      "loop": false,
+      "events": [
+        {
+          "cue": "shriek_inhale",
+          "time_s": 0.114,
+          "normalized_time": 0.07125,
+          "emitter": "head",
+          "file": "cues/shriek_inhale.wav"
+        },
+        {
+          "cue": "shriek_main",
+          "time_s": 0.344,
+          "normalized_time": 0.215,
+          "emitter": "head",
+          "file": "cues/shriek_main.wav"
+        },
+        {
+          "cue": "shriek_release",
+          "time_s": 1.275,
+          "normalized_time": 0.796875,
+          "emitter": "head",
+          "file": "cues/shriek_release.wav"
+        }
+      ],
+      "measured": {
+        "duration_s": 1.6,
+        "sample_peak_dbfs": -3.4,
+        "rms_dbfs": -14.92,
+        "first_sound_above_minus_54_dbfs_s": 0.1279,
+        "last_sound_above_minus_54_dbfs_s": 1.5567,
+        "clipped_samples": 0
+      }
+    },
+    "Burrow_And_Eat": {
+      "mix": "mixes/Burrow_And_Eat.wav",
+      "duration_s": 4.2,
+      "loop": false,
+      "events": [
+        {
+          "cue": "burrow_lunge",
+          "time_s": 0.442,
+          "normalized_time": 0.105238,
+          "emitter": "head",
+          "file": "cues/burrow_lunge.wav"
+        },
+        {
+          "cue": "burrow_impact",
+          "time_s": 0.74,
+          "normalized_time": 0.17619,
+          "emitter": "ground",
+          "file": "cues/burrow_impact.wav"
+        },
+        {
+          "cue": "burrow_rummage",
+          "time_s": 0.906,
+          "normalized_time": 0.215714,
+          "emitter": "ground",
+          "file": "cues/burrow_rummage.wav"
+        },
+        {
+          "cue": "burrow_soil_release",
+          "time_s": 1.888,
+          "normalized_time": 0.449524,
+          "emitter": "ground",
+          "file": "cues/burrow_soil_release.wav"
+        },
+        {
+          "cue": "prey_claw_struggle",
+          "time_s": 1.985,
+          "normalized_time": 0.472619,
+          "emitter": "prey_socket",
+          "file": "cues/prey_claw_struggle.wav"
+        },
+        {
+          "cue": "shell_crunch_01",
+          "time_s": 2.557,
+          "normalized_time": 0.60881,
+          "emitter": "head",
+          "file": "cues/shell_crunch_01.wav"
+        },
+        {
+          "cue": "shell_crunch_02",
+          "time_s": 2.787,
+          "normalized_time": 0.663571,
+          "emitter": "head",
+          "file": "cues/shell_crunch_02.wav"
+        },
+        {
+          "cue": "shell_crunch_03",
+          "time_s": 3.057,
+          "normalized_time": 0.727857,
+          "emitter": "head",
+          "file": "cues/shell_crunch_03.wav"
+        },
+        {
+          "cue": "bird_swallow",
+          "time_s": 3.282,
+          "normalized_time": 0.781429,
+          "emitter": "head",
+          "file": "cues/bird_swallow.wav"
+        },
+        {
+          "cue": "bird_settle",
+          "time_s": 3.648,
+          "normalized_time": 0.868571,
+          "emitter": "body",
+          "file": "cues/bird_settle.wav"
+        }
+      ],
+      "measured": {
+        "duration_s": 4.2,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -27.69,
+        "first_sound_above_minus_54_dbfs_s": 0.4548,
+        "last_sound_above_minus_54_dbfs_s": 3.8961,
+        "clipped_samples": 0
+      }
+    }
+  },
+  "cues": {
+    "hop_preload": {
+      "file": "cues/hop_preload.wav",
+      "measured": {
+        "duration_s": 0.23,
+        "sample_peak_dbfs": -27.0,
+        "rms_dbfs": -41.22,
+        "first_sound_above_minus_54_dbfs_s": 0.0157,
+        "last_sound_above_minus_54_dbfs_s": 0.2097,
+        "clipped_samples": 0
+      }
+    },
+    "hop_push": {
+      "file": "cues/hop_push.wav",
+      "measured": {
+        "duration_s": 0.2,
+        "sample_peak_dbfs": -16.0,
+        "rms_dbfs": -28.66,
+        "first_sound_above_minus_54_dbfs_s": 0.0004,
+        "last_sound_above_minus_54_dbfs_s": 0.1903,
+        "clipped_samples": 0
+      }
+    },
+    "hop_air": {
+      "file": "cues/hop_air.wav",
+      "measured": {
+        "duration_s": 0.4,
+        "sample_peak_dbfs": -23.0,
+        "rms_dbfs": -36.61,
+        "first_sound_above_minus_54_dbfs_s": 0.014,
+        "last_sound_above_minus_54_dbfs_s": 0.3714,
+        "clipped_samples": 0
+      }
+    },
+    "hop_land_01": {
+      "file": "cues/hop_land_01.wav",
+      "measured": {
+        "duration_s": 0.3,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -19.72,
+        "first_sound_above_minus_54_dbfs_s": 0.0001,
+        "last_sound_above_minus_54_dbfs_s": 0.2768,
+        "clipped_samples": 0
+      }
+    },
+    "hop_land_02": {
+      "file": "cues/hop_land_02.wav",
+      "measured": {
+        "duration_s": 0.3,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -18.82,
+        "first_sound_above_minus_54_dbfs_s": 0.0001,
+        "last_sound_above_minus_54_dbfs_s": 0.2759,
+        "clipped_samples": 0
+      }
+    },
+    "hop_land_03": {
+      "file": "cues/hop_land_03.wav",
+      "measured": {
+        "duration_s": 0.3,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -18.81,
+        "first_sound_above_minus_54_dbfs_s": 0.0001,
+        "last_sound_above_minus_54_dbfs_s": 0.2736,
+        "clipped_samples": 0
+      }
+    },
+    "shriek_inhale": {
+      "file": "cues/shriek_inhale.wav",
+      "measured": {
+        "duration_s": 0.245,
+        "sample_peak_dbfs": -21.5,
+        "rms_dbfs": -33.7,
+        "first_sound_above_minus_54_dbfs_s": 0.0139,
+        "last_sound_above_minus_54_dbfs_s": 0.2352,
+        "clipped_samples": 0
+      }
+    },
+    "shriek_main": {
+      "file": "cues/shriek_main.wav",
+      "measured": {
+        "duration_s": 1.03,
+        "sample_peak_dbfs": -3.4,
+        "rms_dbfs": -13.04,
+        "first_sound_above_minus_54_dbfs_s": 0.0018,
+        "last_sound_above_minus_54_dbfs_s": 1.0205,
+        "clipped_samples": 0
+      }
+    },
+    "shriek_release": {
+      "file": "cues/shriek_release.wav",
+      "measured": {
+        "duration_s": 0.3,
+        "sample_peak_dbfs": -19.0,
+        "rms_dbfs": -31.31,
+        "first_sound_above_minus_54_dbfs_s": 0.0018,
+        "last_sound_above_minus_54_dbfs_s": 0.2817,
+        "clipped_samples": 0
+      }
+    },
+    "burrow_lunge": {
+      "file": "cues/burrow_lunge.wav",
+      "measured": {
+        "duration_s": 0.34,
+        "sample_peak_dbfs": -21.0,
+        "rms_dbfs": -35.7,
+        "first_sound_above_minus_54_dbfs_s": 0.0128,
+        "last_sound_above_minus_54_dbfs_s": 0.3192,
+        "clipped_samples": 0
+      }
+    },
+    "burrow_impact": {
+      "file": "cues/burrow_impact.wav",
+      "measured": {
+        "duration_s": 0.28,
+        "sample_peak_dbfs": -8.0,
+        "rms_dbfs": -23.78,
+        "first_sound_above_minus_54_dbfs_s": 0.0001,
+        "last_sound_above_minus_54_dbfs_s": 0.2644,
+        "clipped_samples": 0
+      }
+    },
+    "burrow_rummage": {
+      "file": "cues/burrow_rummage.wav",
+      "measured": {
+        "duration_s": 0.98,
+        "sample_peak_dbfs": -18.0,
+        "rms_dbfs": -33.57,
+        "first_sound_above_minus_54_dbfs_s": 0.0074,
+        "last_sound_above_minus_54_dbfs_s": 0.9622,
+        "clipped_samples": 0
+      }
+    },
+    "burrow_soil_release": {
+      "file": "cues/burrow_soil_release.wav",
+      "measured": {
+        "duration_s": 0.38,
+        "sample_peak_dbfs": -13.0,
+        "rms_dbfs": -29.53,
+        "first_sound_above_minus_54_dbfs_s": 0.0093,
+        "last_sound_above_minus_54_dbfs_s": 0.358,
+        "clipped_samples": 0
+      }
+    },
+    "prey_claw_struggle": {
+      "file": "cues/prey_claw_struggle.wav",
+      "measured": {
+        "duration_s": 0.77,
+        "sample_peak_dbfs": -13.6,
+        "rms_dbfs": -33.75,
+        "first_sound_above_minus_54_dbfs_s": 0.0275,
+        "last_sound_above_minus_54_dbfs_s": 0.7332,
+        "clipped_samples": 0
+      }
+    },
+    "shell_crunch_01": {
+      "file": "cues/shell_crunch_01.wav",
+      "measured": {
+        "duration_s": 0.22,
+        "sample_peak_dbfs": -6.9,
+        "rms_dbfs": -22.79,
+        "first_sound_above_minus_54_dbfs_s": 0.0,
+        "last_sound_above_minus_54_dbfs_s": 0.205,
+        "clipped_samples": 0
+      }
+    },
+    "shell_crunch_02": {
+      "file": "cues/shell_crunch_02.wav",
+      "measured": {
+        "duration_s": 0.22,
+        "sample_peak_dbfs": -6.0,
+        "rms_dbfs": -22.12,
+        "first_sound_above_minus_54_dbfs_s": 0.0,
+        "last_sound_above_minus_54_dbfs_s": 0.2023,
+        "clipped_samples": 0
+      }
+    },
+    "shell_crunch_03": {
+      "file": "cues/shell_crunch_03.wav",
+      "measured": {
+        "duration_s": 0.22,
+        "sample_peak_dbfs": -7.5,
+        "rms_dbfs": -23.82,
+        "first_sound_above_minus_54_dbfs_s": 0.0,
+        "last_sound_above_minus_54_dbfs_s": 0.2003,
+        "clipped_samples": 0
+      }
+    },
+    "bird_swallow": {
+      "file": "cues/bird_swallow.wav",
+      "measured": {
+        "duration_s": 0.43,
+        "sample_peak_dbfs": -12.0,
+        "rms_dbfs": -25.25,
+        "first_sound_above_minus_54_dbfs_s": 0.0057,
+        "last_sound_above_minus_54_dbfs_s": 0.4059,
+        "clipped_samples": 0
+      }
+    },
+    "bird_settle": {
+      "file": "cues/bird_settle.wav",
+      "measured": {
+        "duration_s": 0.27,
+        "sample_peak_dbfs": -28.0,
+        "rms_dbfs": -42.1,
+        "first_sound_above_minus_54_dbfs_s": 0.0138,
+        "last_sound_above_minus_54_dbfs_s": 0.2481,
+        "clipped_samples": 0
+      }
+    }
+  }
+}

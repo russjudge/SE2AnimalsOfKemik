@@ -58,6 +58,7 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Default | What it does | id |
 |---|---|---|
 | Numpad 2 | The next kind of animal, ahead of you (Tricheliped, Vorathorn, Windmare herd, Skrillhop flock, Glimmerwings, Leviathan; with a Leviathan in the sky: it dives) | `summon` |
+| Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m), on its way back to the sky. About 40 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Throw an animal trap | `trap` |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
@@ -86,7 +87,10 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
   about 24 m/s. From there to its top speed of 40 m/s the hooves still slide somewhat.
 - The Leviathan's tunnel is cut out of the planet for good (it is in the save), and each cut stalls the game for a
   moment (frames of 0.1 to 0.2 s were measured).
-- Riding: the rider is carried standing in the saddle; being seated as in a cockpit is in work.
+- Riding: a stock passenger seat (a one-block grid named "Windmare saddle") is kept on the Windmare's back and the
+  player is seated in it by the game itself. The chair can be seen. `SeatUp` / `SeatForward` in tuning move it. If the
+  game refuses, the log says why and the rider is carried standing as before.
+- Bodies for the animals and NPCs seeing them: not yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
 ## Logs
@@ -298,3 +302,18 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   each tick; single frames of 0.1 to 0.2 s came with the Leviathan's tunnel. 40 Windmares cost 0.5 ms a tick.
   Suggested: herds up to about 40 in normal play, 100 to 150 for the cinematic ride, 300 if short stalls are accepted.
 - Changes are committed and pushed after each round until the prototype is published.
+
+### Prompt 5
+
+> Okay.  We will probably never exceed 150.  keep to about 40 in normal play, and for the cinematic run, let's go all the way to 150.   I'm not concerned about possible sliding above 24 m/s.  That's probably fine.
+>
+> Can you set me up for a special test run to get the leviathan to do a dive into the ground, then comes back up close to and in front of the player as it head back into the sky?  I want to see how that works out and looks.
+>
+> Go ahead and work on the open items (bodies, NPC site, and cockpit seating) from last round as well.
+
+### Response 5 (summary)
+
+- Herds: 40 by default (`WindmareHerd`), 150 for the contract's ride (`WindmareStampedeHerd`).
+- Control + Numpad 2: the Leviathan's dive-and-breach test run.
+- Seating: first version with a real seat of the game on the Windmare's back (see Known limits). Bodies and NPC sight
+  are to follow by the same means (a small grid per animal) once this one is proven in the game.

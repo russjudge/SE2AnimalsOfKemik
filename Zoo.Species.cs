@@ -623,17 +623,43 @@ public sealed partial class Zoo
         var eu = UpAt(entry);
         _path.Clear();
         Vector3D p0 = b.At, p1 = entry + eu * 80 - ahead * 250, p2 = entry - eu * 260 + ahead * 350, p3 = exit - UpAt(exit) * 260 - ahead * 350, p4 = exit + UpAt(exit) * 150 + ahead * 300, p5 = exit + UpAt(exit) * Tuning.LeviathanAltitude + ahead * 2200;
-        var knots = new[] { p0, p0, p1, p2, p3, p4, p5, p5 };
-        for (int i = 1; i < knots.Length - 2; i++)
+        Along(b, [p0, p1, p2, p3, p4, p5]);
+        log("The Leviathan dives.");
+    }
+
+    /// <summary>For trying it out: it goes into the ground off to one side and comes up right in front of the player, on its way back to the sky.</summary>
+    public void Breach(Beast b, PlayerView view)
+    {
+        var up = UpAt(view.At);
+        var look = Level((Vector3D)view.Look, up);
+        if (look.Length() < .5) look = Any(up);
+        var side = Vector3D.Cross(look, up);
+        var exit = OnGround(view.At + look * Tuning.LeviathanBreachDistance);
+        var entry = OnGround(exit + side * 1300 + look * 300);
+        Vector3D eu = UpAt(entry), xu = UpAt(exit);
+        // It starts high, a kilometre beyond where it goes in; under the ground it turns towards the player and comes up steeply.
+        b.At = entry + side * 900 + eu * 650;
+        b.Facing = -side;
+        b.Up = eu;
+        Along(b, [b.At, entry + side * 250 + eu * 90, entry - side * 350 - eu * 280, exit + side * 350 - xu * 330 - look * 60, exit - xu * 120, exit + xu * 260 + look * 40, exit + xu * 800 + look * 500, exit + xu * Tuning.LeviathanAltitude + look * 2600]);
+        log($"The Leviathan dives; it comes up {Tuning.LeviathanBreachDistance:0} m in front of you in about {(900 + 1700) / Tuning.LeviathanSpeed:0} seconds.");
+    }
+
+    private void Along(Beast b, Vector3D[] points)
+    {
+        _path.Clear();
+        var knots = new List<Vector3D> { points[0] };
+        knots.AddRange(points);
+        knots.Add(points[^1]);
+        for (int i = 1; i < knots.Count - 2; i++)
             for (int k = 0; k < 24; k++)
             {
                 double t = k / 24.0, t2 = t * t, t3 = t2 * t;
                 _path.Add((knots[i] * 2 + (knots[i + 1] - knots[i - 1]) * t + (knots[i - 1] * 2 - knots[i] * 5 + knots[i + 1] * 4 - knots[i + 2]) * t2 + (knots[i] * 3 - knots[i - 1] - knots[i + 1] * 3 + knots[i + 2]) * t3) * .5);
             }
-        _path.Add(p5);
+        _path.Add(points[^1]);
         (_along, _dug, b.State, b.Flag, b.Hits) = (0, 0, "dive", false, 0);
         Play(b, "dive", "lev_dive_air", 22);
-        log("The Leviathan dives.");
     }
 
     private void Leviathan(Beast b)
@@ -683,7 +709,10 @@ public sealed partial class Zoo
         var dir = Vector3D.Normalize(_path[i + 1] - _path[i]);
         b.Facing = Vector3D.Normalize(b.Facing + (dir - b.Facing) * (2 * Dt));
         var pu = UpAt(at);
-        b.Up = Vector3D.Normalize(pu - b.Facing * Vector3D.Dot(pu, b.Facing));
+        // Its back is to the sky; going straight up or down it keeps the back it had.
+        var back = pu - b.Facing * Vector3D.Dot(pu, b.Facing);
+        if (back.Length() < .3) back = b.Up - b.Facing * Vector3D.Dot(b.Up, b.Facing);
+        if (back.Length() > 1e-3) b.Up = Vector3D.Normalize(back);
         b.At = at;
         var head = at + b.Facing * 150;
         bool under = world.Ground(head, out var surface) && Vector3D.Dot(head - surface, UpAt(surface)) < 0;
