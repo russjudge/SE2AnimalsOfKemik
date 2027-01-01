@@ -32,6 +32,8 @@ internal sealed class Bodies(Session server)
 {
     /// <summary>The names of the grids: those left over in a save are found by them and removed.</summary>
     internal const string SaddleName = "Windmare saddle", BodyName = "Windmare body";
+    /// <summary>Where the rider sits, from the block's middle (its "Seat" dummy, see Art\blockdefs.py): up and ahead.</summary>
+    internal const double SeatHigh = .24, SeatAhead = .216;
 
     private sealed class One
     {
@@ -122,7 +124,16 @@ internal sealed class Bodies(Session server)
         {
             Vector3D up = s.Up, ahead = s.Facing;
             var at = s.Seat + up * t.SeatUp + ahead * t.SeatForward + (Vector3D)Vector3.Cross(s.Facing, s.Up) * t.SeatRight;
-            var pose = new WorldTransform(at, Rig.Facing(s.Facing, s.Up));
+            Vector3 front = s.Facing, top = s.Up;
+            if (s.Ridden && t.RideLean > 0)
+            {
+                // The rider leans forward: the seat's box is tipped about the point the rider sits on, which stays.
+                double lean = t.RideLean * Math.PI / 180, c = Math.Cos(lean), sn = Math.Sin(lean);
+                Vector3D f = ahead * c - up * sn, u = up * c + ahead * sn;
+                at += up * SeatHigh + ahead * SeatAhead - u * SeatHigh - f * SeatAhead;
+                (front, top) = ((Vector3)f, (Vector3)u);
+            }
+            var pose = new WorldTransform(at, Rig.Facing(front, top));
             if (!_all.TryGetValue(s.Id, out var one))
             {
                 // A few a tick; the one that is ridden first.
@@ -320,6 +331,10 @@ internal sealed class Bodies(Session server)
             {
                 if (one.Grid.CompositionData != null)
                     server.MarkEntityForClose(one.Grid);
+            }
+            catch (Exception) when (Sessions.Server == null)
+            {
+                // The world is gone already, and everything in it. (One that was saved with it goes when it is loaded.)
             }
             catch (Exception e)
             {

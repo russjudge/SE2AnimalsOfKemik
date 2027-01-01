@@ -4,6 +4,7 @@ using Keen.Game2.Client.GameSystems.CameraSystems.Modes;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Data;
+using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Mathematics;
 using SE2Core;
 
@@ -18,6 +19,7 @@ internal static class RideCamera
 {
     private static FieldInfo? _adapter;
     private static CubeGridThirdPersonAdapterComponent? _ours;
+    private static Entity? _oursGrid;
     private static ThirdPersonCameraComponent? _camera;
     private static double _back;
     private static bool _said;
@@ -35,7 +37,7 @@ internal static class RideCamera
     {
         if (!Saddle(__instance))
             return;
-        _ours = __instance;
+        (_ours, _oursGrid) = (__instance, __instance.ObservedEntityRootInHierarchy);
         __instance.RelativeTransform = Focus();
         if (!_said)
         {
@@ -63,10 +65,18 @@ internal static class RideCamera
 
     private static bool Saddle(CubeGridThirdPersonAdapterComponent adapter)
     {
+        // Known already - as long as it still watches the grid it was known by (a ship's camera is never touched).
         if (ReferenceEquals(adapter, _ours))
-            return true;
+        {
+            if (_oursGrid != null && ReferenceEquals(adapter.ObservedEntityRootInHierarchy, _oursGrid) && _oursGrid.CompositionData != null)
+                return true;
+            (_ours, _oursGrid, _camera) = (null, null, null);
+        }
         var grid = adapter.ObservedEntityRootInHierarchy?.TryGet<CubeGridComponent>();
         if (grid == null)
+            return false;
+        // Only a grid of one block can be a saddle: a ship's blocks are not gone through every frame.
+        if (grid.CubeBlockStorage.CubeBlockCount > 1)
             return false;
         if (grid.DisplayName.RawText == Bodies.SaddleName)
             return true;
@@ -77,13 +87,32 @@ internal static class RideCamera
     }
 
     /// <summary>What the camera looks at, from the seat's block: a little over the rider's head.</summary>
-    private static RelativeTransform Focus() => new(new Vector3(.125f, (float)Tuning.Current.RideCameraHeight, -.2f), Quaternion.Identity);
+    /// <remarks>The seat's block is tipped forward with the rider (RideLean), about the point the rider sits on. The
+    /// camera hangs on that block: the point it looks at and the level it turns about are tipped back here, so that
+    /// the view from behind stays as it is. (The game: camera = focus point * (angle, distance).)</remarks>
+    private static RelativeTransform Focus()
+    {
+        var t = Tuning.Current;
+        float x = .125f, up = (float)t.RideCameraHeight, ahead = .2f;
+        if (!Board.Riding || t.RideLean <= 0)
+            return new(new Vector3(x, up, -ahead), Quaternion.Identity);
+        float lean = (float)(t.RideLean * Math.PI / 180), c = MathF.Cos(lean), s = MathF.Sin(lean);
+        // From the seat's point, in the upright frame, then as the tipped block sees it.
+        float du = up - (float)Bodies.SeatHigh, da = ahead - (float)Bodies.SeatAhead;
+        return new(new Vector3(x, (float)Bodies.SeatHigh + du * c + da * s, -((float)Bodies.SeatAhead + da * c - du * s)), Quaternion.CreateFromYawPitchRoll(0, lean, 0));
+    }
 
     /// <summary>Every frame: height and distance follow tuning.json while the game runs.</summary>
     public static void Tick()
     {
         if (_ours is not { } adapter)
             return;
+        if (!Board.Riding || _oursGrid?.CompositionData == null || !ReferenceEquals(adapter.ObservedEntityRootInHierarchy, _oursGrid))
+        {
+            if (_oursGrid?.CompositionData == null)
+                (_ours, _oursGrid, _camera) = (null, null, null);
+            return;
+        }
         adapter.RelativeTransform = Focus();
         if (_camera is { } camera && _back != Tuning.Current.RideCameraBack)
         {
@@ -95,5 +124,5 @@ internal static class RideCamera
         }
     }
 
-    public static void Leave() => (_ours, _camera) = (null, null);
+    public static void Leave() => (_ours, _oursGrid, _camera) = (null, null, null);
 }

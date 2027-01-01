@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace SE2AnimalsOfKemik;
 
@@ -68,7 +69,10 @@ public sealed record Tuning
     public double RideCameraPitch { get; init; } = -5;
     /// <summary>Seen through the rider's own eyes the mount carries its head so much (m) higher, so that it is in
     /// view and not under it. 0: as it is.</summary>
-    public double RideHeadLift { get; init; } = .45;
+    public double RideHeadLift { get; init; } = .7;
+    /// <summary>The rider leans forward by so many degrees (the seat stays where it is): what is seen through their
+    /// eyes is turned down by as much, onto the mount's neck and head. 0: upright.</summary>
+    public double RideLean { get; init; } = 12;
 
     // Skrillhop
     public int SkrillhopHerds { get; init; } = 1;
@@ -109,6 +113,31 @@ public sealed record Tuning
     public static volatile Tuning Current = new();
     private static DateTime _read;
 
+    /// <summary>The first number that can't be (with the range it may be in), or null.</summary>
+    private static (string Name, string Why)? Wrong(Tuning t)
+    {
+        const double any = double.MaxValue;
+        (string Name, double Is, double From, double To)[] all =
+        [
+            ("MaxAltitude", t.MaxAltitude, 1, any), ("GoneBeyond", t.GoneBeyond, 100, any), ("SoundVolume", t.SoundVolume, 0, any),
+            ("TrichelipedPackMin", t.TrichelipedPackMin, 0, 40), ("TrichelipedPackMax", t.TrichelipedPackMax, t.TrichelipedPackMin, 40), ("TrichelipedBreakMinutes", t.TrichelipedBreakMinutes, 0, any),
+            ("WindmareHerd", t.WindmareHerd, 1, 150), ("WindmareStampedeHerd", t.WindmareStampedeHerd, 1, 300), ("WindmareStampedeMinutes", t.WindmareStampedeMinutes, .1, any),
+            ("WindmareHealth", t.WindmareHealth, 1, any), ("WindmareThrowSpeed", t.WindmareThrowSpeed, 0, any), ("WindmareFallThrow", t.WindmareFallThrow, .1, any),
+            ("LeviathanBreachDistance", t.LeviathanBreachDistance, 0, 2000), ("LeviathanDistance", t.LeviathanDistance, 500, 20000), ("LeviathanAltitude", t.LeviathanAltitude, 200, 5000), ("LeviathanSpeed", t.LeviathanSpeed, .1, any),
+            ("SkrillhopHerds", t.SkrillhopHerds, 0, 6), ("SkrillhopFlockMin", t.SkrillhopFlockMin, 1, 20), ("SkrillhopFlockMax", t.SkrillhopFlockMax, t.SkrillhopFlockMin, 20), ("SkrillhopMinutes", t.SkrillhopMinutes, 0, any), ("SkrillhopStayMinutes", t.SkrillhopStayMinutes, .1, any),
+            ("Glimmerwings", t.Glimmerwings, 0, 40),
+            ("VorathornMost", t.VorathornMost, 1, 60), ("VorathornSpreadMin", t.VorathornSpreadMin, 2, any), ("VorathornSpreadMax", t.VorathornSpreadMax, t.VorathornSpreadMin, any),
+            ("VorathornSproutRate", t.VorathornSproutRate, .01, any), ("VorathornResproutRate", t.VorathornResproutRate, .01, any), ("VorathornPullSeconds", t.VorathornPullSeconds, .2, any),
+            ("RideMouse", t.RideMouse, 0, .05), ("RideCameraBack", t.RideCameraBack, 1, 60), ("RideCameraHeight", t.RideCameraHeight, -3, 10), ("RideCameraPitch", t.RideCameraPitch, -85, 75),
+            ("RideHeadLift", t.RideHeadLift, 0, 3), ("RideLean", t.RideLean, 0, 40),
+            ("TrapSeconds", t.TrapSeconds, .1, any),
+        ];
+        foreach (var (name, value, from, to) in all)
+            if (!(value >= from && value <= to)) // (not a number fails too)
+                return (name, $"{name} is {value:0.####}, but has to be {(to == any ? $"{from:0.####} or more" : $"from {from:0.####} to {to:0.####}")}");
+        return null;
+    }
+
     /// <summary>What to log, if the file changed.</summary>
     public static string? Refresh(string file)
     {
@@ -123,14 +152,33 @@ public sealed record Tuning
                 Current = new Tuning();
                 return "tuning.json is gone; back to the built-in numbers.";
             }
-            var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
-            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.TrichelipedPackMin >= 0 && t.TrichelipedPackMax >= t.TrichelipedPackMin && t.TrichelipedPackMax <= 40 && t.TrichelipedBreakMinutes >= 0 && t.WindmareFallThrow > 0 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 0 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
-                  && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 60 && t.VorathornSpreadMin >= 2 && t.VorathornSpreadMax >= t.VorathornSpreadMin && t.SkrillhopMinutes >= 0 && t.SkrillhopStayMinutes > 0 && t.WindmareStampedeMinutes > 0 && t.RideHeadLift is >= 0 and <= 1 && t.WindmareHealth > 0 && t.WindmareThrowSpeed >= 0 && t.RideMouse is >= 0 and <= .05 && t.RideCameraBack is >= 1 and <= 60 && t.RideCameraHeight is >= -3 and <= 10 && t.RideCameraPitch is >= -85 and <= 75 && t.LeviathanDistance is >= 500 and <= 20000 && t.LeviathanAltitude is >= 200 and <= 5000 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
-                return "tuning.json holds a number that makes no sense; keeping the previous ones.";
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+            string text = File.ReadAllText(file);
+            var t = JsonSerializer.Deserialize<Tuning>(text, options) ?? new Tuning();
+            // A number that can't be: that one is left out (the built-in one counts), the rest of the file is used.
+            List<string>? left = null;
+            for (int i = 0; i < 12 && Wrong(t) is var (name, why); i++)
+            {
+                var all = JsonNode.Parse(text, null, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
+                string? Key(string? called) => called == null ? null : all?.Select(p => p.Key).FirstOrDefault(k => string.Equals(k, called, StringComparison.OrdinalIgnoreCase));
+                // (A most that is under its least, and only the least is in the file: then the least is the one.)
+                string? key = Key(name) ?? Key(name switch { "TrichelipedPackMax" => "TrichelipedPackMin", "SkrillhopFlockMax" => "SkrillhopFlockMin", "VorathornSpreadMax" => "VorathornSpreadMin", _ => null });
+                if (all == null || key == null)
+                    return $"tuning.json: {why}; keeping the previous numbers (all of them).";
+                all.Remove(key);
+                text = all.ToJsonString();
+                t = JsonSerializer.Deserialize<Tuning>(text, options) ?? new Tuning();
+                (left ??= []).Add(why);
+            }
+            if (Wrong(t) is var (_, still))
+                return $"tuning.json: {still}; keeping the previous numbers (all of them).";
             Current = t;
+            if (left != null)
+                return $"tuning.json: {string.Join("; ", left)}. Left out (the built-in number counts instead), the rest is used. Tuning: {t}";
             return $"Tuning: {t}";
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        // (ArgumentException: a name written twice, found when a number is taken out.)
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             return $"tuning.json can't be read, keeping the previous numbers: {e.Message}";
         }

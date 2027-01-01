@@ -301,19 +301,38 @@ internal static class ClientView
     /// tail are bent here, each bone a little more than the one before.</summary>
     /// <summary>Where the camera is, this frame.</summary>
     private static Vector3D? _eye;
+    private static bool _sightSaid;
+    private static float _sightFor;
 
     /// <summary>Seen through the rider's own eyes, the mount's head is under the view: the rider sits above it and the
     /// game's view is not as tall as a person's. So the mount then carries its neck steeper and its head higher.</summary>
     private static void Carriage(Look l)
     {
         float want = 0;
-        if (Board.Riding && Board.Seat is { } seat && _eye is { } eye && Vector3D.DistanceSquared(seat.Item1, l.At) < 4 && Vector3D.DistanceSquared(seat.Item1, eye) < 9)
+        // (The rider's own mount, and the camera in their head: not the view from behind.)
+        bool own = Board.Riding && Board.Seat is { } seat && _eye is { } eye && Vector3D.DistanceSquared(seat.Item1, l.At) < 4 && Vector3D.DistanceSquared(seat.Item1, eye) < 9;
+        if (own)
             want = (float)Tuning.Current.RideHeadLift;
         l.Lift += (want - l.Lift) * Math.Min(1, (float)(_step * 4));
-        if (l.Lift < .005f)
-            return;
+        if (!Board.Riding)
+            (_sightSaid, _sightFor) = (false, 0);
+        else if (own)
+            _sightFor += (float)_step;
         int first = l.Rig.Bone("Neck.01"), head = l.Rig.Bone("Head");
         if (first < 0 || head < 0)
+            return;
+        // Once a ride, in numbers: where the eyes are, and how far under their level the mount's head is.
+        // (Two seconds in: seated, leaning, the head where it will be.)
+        if (own && !_sightSaid && _sightFor > 2 && MathF.Abs(want - l.Lift) < .01f)
+        {
+            _sightSaid = true;
+            var d = _eye!.Value - l.At;
+            double high = Vector3D.Dot(d, (Vector3D)l.Up), ahead = Vector3D.Dot(d, (Vector3D)l.Facing);
+            double headHigh = l.Pose[head * 10 + 1] + l.Lift, headAhead = -l.Pose[head * 10 + 2];
+            double under = Math.Atan2(high - headHigh, Math.Max(.05, headAhead - ahead)) * 180 / Math.PI;
+            Log.Write($"Through the rider's eyes: they are {high:0.00} m up and {ahead:0.00} m ahead of the Windmare's feet; its head ({headHigh:0.00} m up, {headAhead:0.00} m ahead, carried {l.Lift:0.00} m higher) is {under:0} degrees under their level, and the rider leans {Tuning.Current.RideLean:0.#} degrees forward (tuning.json: RideLean, RideHeadLift).");
+        }
+        if (l.Lift < .005f)
             return;
         // The further along the neck, the more: the head by all of it.
         float from = l.Pose[first * 10 + 2], length = Math.Max(.3f, from - l.Pose[head * 10 + 2]);

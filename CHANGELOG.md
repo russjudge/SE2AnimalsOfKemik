@@ -49,3 +49,8 @@
 - Vorathorn: `VorathornMost` 30; a new one comes up `VorathornSpreadMin` to `VorathornSpreadMax` (5 to 14 m) from another.
 - Saddled Windmares keep standing on the physics' ground at their real place (so that they follow the rider into a tunnel or onto a deck); wild ones use the hole depth.
 - The Skrillhop's remaining sounds stay as they are (the author's decision); the note against publishing is gone.
+- Riding in first person: the rider leans 12 degrees forward (`RideLean`; the seat stays where it is), the mount carries its head 0.7 m higher (`RideHeadLift`, was 0.45; now 0 to 3). The view from behind is not tipped.
+- `tuning.json`: a number that can't be is left out and named in the log with what it may be; the rest of the file is used (before, the whole file was dropped).
+- The log says once a ride where the rider's eyes are and how far under their level the Windmare's head is.
+- The riding camera only ever changes the saddle's own camera (never a remembered one that now looks at something else, never a grid of more than one block).
+- No more "A Windmare's body couldn't be taken away" on leaving a world.

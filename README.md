@@ -85,10 +85,13 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 `tuning.json` next to the DLL is read again whenever it changes, e.g.
 `{"AnyPlanet": true, "WindmareHerd": 40, "VorathornSpawnRadius": 50}`. All names are in `Tuning.cs`.
 `AnyPlanet` lets the animals live on any planet, for testing away from Kemik.
+A number that can't be (say `"RideHeadLift": 20`, which may be 0 to 3) is left out and the built-in one counts in its
+place; the rest of the file is used, and the plugin's log names the number and what it may be.
 
 Riding: `RideMouse` (how far the mount turns per count of the mouse), `WindmareThrowSpeed` (ridden into another Windmare
 faster than this, 14 m/s, you are thrown; 0: never), `WindmareJump` (false: the mount only goes round or stops, it
-doesn't jump), `RideHeadLift` (how much higher the mount carries its head when you look through the rider's eyes),
+doesn't jump), `RideLean` (the rider leans forward by 12 degrees, so that their own eyes look down onto the mount; 0 to 40),
+`RideHeadLift` (how much higher the mount carries its head when you look through the rider's eyes: 0.7 m; 0 to 3),
 `WindmareFallThrow` (coming down faster than this, 16 m/s - a fall of 13 m - throws you and hurts you
 both), and the third-person camera: `RideCameraBack` (7 m behind),
 `RideCameraHeight` (1.15 m above the seat's block: a little over the rider's head) and `RideCameraPitch` (-5 degrees: it
@@ -104,8 +107,10 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   under it falls (a long fall hurts or kills it; a Vorathorn goes under and comes up elsewhere). The plugin asks the
   planet's rock for this, only within 330 m of you and a little each tick, so an animal may take a moment to notice
   a hole that has only just been dug. A hole less than 2 m deep doesn't count.
-- Riding in first person: the mount carries its head 0.45 m higher than it otherwise does (`RideHeadLift`, 0: off),
-  because the rider sits above it and it would be under the view.
+- Riding in first person: the rider leans 12 degrees forward (`RideLean`; the seat stays where it is, its invisible
+  box is tipped about the point the rider sits on) and the mount carries its head 0.7 m higher than it otherwise does
+  (`RideHeadLift`, 0: off), because the rider sits above its head and it would be under the view. The view from behind
+  is not tipped. Once a ride the log says where the eyes are and how far under their level the head is.
 - The Windmare's recorded steps are short (walk 0.54 m/s, trot 1.25 m/s, gallop 3.8 m/s). `Art\stride.py` doubles
   the gallop's stride (each leg turned further about its hip); with that its legs keep pace with the ground up to
   about 24 m/s. From there to its top speed of 40 m/s the hooves still slide somewhat.
@@ -512,3 +517,33 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   24 s, was 20 to 40), so a herd is not out of sight after each.
 - Vorathorn: up to 30 in a grove (`VorathornMost`), each new one 5 to 14 m from another (was 4 to 6;
   `VorathornSpreadMin`, `VorathornSpreadMax`).
+
+### Prompt 11
+
+> I think the view of the windmare's head to the player in first person will show better if the player is leaned forward into a different angle--leave the seat position the same, but pitch the player forward a little so the windmare is more apparent in the player's vision.  However, it also seemed to work about right when I set the "RideHeadLift" to 20.
+>
+> I rode a windmare, then switched to flying a grid, and when flying the grid I encountered issues with the mouse--it kept pulling to the left on steering the ship, but was fine when I left the ship.  Event exiting the game and reloading did not fix the issue.
+
+### Response 11 (summary)
+
+- The rider now leans forward: 12 degrees (`RideLean`, 0 to 40, read again while the game runs). The seat stays where
+  it is; its invisible box is tipped about the point the rider sits on, and the rider and their view with it. The
+  camera behind the rider is tipped back by as much, so that view is as before.
+- `RideHeadLift` 20 was never used: it was outside what the plugin took (0 to 1), and one such number made it drop
+  the whole file ("tuning.json holds a number that makes no sense"). What was seen in that session was 1 (the number
+  before it), and after 09:56 it was 0. So "about right" was a head carried 1 m higher. The built-in number is now 0.7,
+  which with the lean comes to about the same picture; it may now be up to 3.
+- `tuning.json`: one number that can't be no longer costs the whole file. It is left out, the rest is used, and the
+  log says which number and what it may be.
+- The log now says once a ride where the rider's eyes are and how far under their level the Windmare's head is, so
+  the next adjustment is made from a measurement.
+- The ship pulling to the left: not the Windmare. In the session after the restart no animal was ever called, and
+  nothing of this plugin is in a ship's steering. The Joystick plugin is: it flew the ship at that time ("Flying with
+  the joysticks (target-based gyro)"). Read just now, both Sol-R sticks give the middle value, 32767, for every axis:
+  they send nothing until they are first moved. The right stick's twist is calibrated to rest at 55500, so 32767
+  reads as the twist held about 78 % to the left, and the ship turns left as long as you sit in it. Fixed in
+  `SE2Joystick` (`Joy\JoyDevices.cs`): a stick counts only once it has sent a position of its own. That change is
+  deployed but not committed (that repository is committed by its owner).
+- The riding camera can no longer take a ship's camera for its own: what it once knew as the saddle's is only trusted
+  while it still looks at that same saddle, and a grid of more than one block is never a saddle.
+- The line "A Windmare's body couldn't be taken away" on leaving a world is gone: the world was gone already.
