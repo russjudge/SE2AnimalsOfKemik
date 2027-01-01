@@ -231,13 +231,19 @@ internal static class Voices
         }
         RESULT last = RESULT.OK;
         // Recordings, as .wav or .mp3 (the songs, music_*.mp3, are played from their files instead).
-        foreach (var file in Directory.GetFiles(folder).Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("music_", StringComparison.OrdinalIgnoreCase)))
+        foreach (var file in Directory.GetFiles(folder).Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("music_", StringComparison.OrdinalIgnoreCase))
+                     // of two with one name the .mp3 is the one that counts (a build folder may still hold the .wav it replaced)
+                     .OrderBy(f => f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)))
         {
             var data = File.ReadAllBytes(file);
             var info = new CREATESOUNDEXINFO { cbsize = Marshal.SizeOf<CREATESOUNDEXINFO>(), length = (uint)data.Length };
             var result = system.createSound(data, MODE.OPENMEMORY | MODE.CREATESAMPLE | MODE._2D | MODE.LOOP_OFF, ref info, out var sound);
             if (result == RESULT.OK)
+            {
+                if (Sounds.Remove(Path.GetFileNameWithoutExtension(file), out var old))
+                    old.release();
                 Sounds[Path.GetFileNameWithoutExtension(file)] = sound;
+            }
             else
                 last = result;
         }
