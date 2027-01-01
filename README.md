@@ -40,16 +40,18 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   shots, a Skrillhop landing and a Windmare's stomp, comes up where it last heard something, walks slowly and
   leaps at people. One strong hit or two hits kill it. After a kill it digs in and is gone.
 - **Vorathorn** (the tree) - grows out of the ground, waits, grabs whoever comes within 15 m (people and animals,
-  not its own kind) and holds them about 5 seconds. Hurt, it goes under and comes up again within 30 m of
+  not its own kind), pulls them in and lets go; its catch then has a few seconds before any Vorathorn tries again.
+  Only one of them goes for a target at a time. Hurt, it goes under and comes up again within 30 m of
   the one who hurt it. Left alone, a grove grows one by one up to 10.
 - **Windmare** - herds that graze, wander and now and then stampede (they go around you). Saddled, one follows
   you, crushes Trichelipeds (it stomps to call them up), bites hostile people and stands between you and
   a Vorathorn. It can be ridden.
-- **Skrillhop** (the one-legged bird) - flocks of 3 to 9 that hop about, shriek, and eat Trichelipeds out of the ground.
+- **Skrillhop** (the one-legged bird) - small flocks (2 to 4; `SkrillhopFlockMin` / `SkrillhopFlockMax` in tuning) that hop about, shriek, and eat Trichelipeds out of the ground.
 - **Glimmerwing** (the six-winged dragonfly) - always flying, harmless; it fits in the trap.
 - **Kemik Leviathan** - one, far off in the sky; rarely it dives through the ground and leaves a tunnel.
 
-The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere) for a minute.
+The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere) for two minutes. It catches once:
+when it lets go, or when its catch has been moved into a containment, its field drops and the trap is gone.
 
 ## Keys
 
@@ -59,9 +61,11 @@ The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere)
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Throw an animal trap | `trap` |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
+| Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
+| Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
 | Numpad 9 | Put an animal containment in front of you | `containment` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
-| W S A D | While riding: faster, slower / back, left, right | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
+| W S A D, mouse | While riding: faster, slower / back, left, right; the Windmare also goes where you look | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
 
@@ -76,8 +80,10 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 - Prototype: single player only.
 - The animals have no body in the game's physics: you can walk through them, and the game's NPCs don't see them.
 - Riding moves your character with the Windmare; the game still thinks you are on foot.
-- `sprout.wav` and `ungrow.wav`, named in the Vorathorn's cue sheet, were not among the assets: both sounds are
-  stand-ins made by `Art\sounds.py`. Put the real files into `assets\alien-tree-audio-v2` and run `Art\build.ps1`.
+- **Not to be published as it is: the Skrillhop's sounds are to be replaced** with new files from the author.
+- The Windmare's recorded steps are short (walk 0.54 m/s, trot 1.25 m/s, gallop 3.8 m/s). Its legs keep pace with the
+  ground up to about 10 m/s; faster than that, the hooves slide. A gallop recorded with a longer stride would mend it.
+- Riding: the rider is carried standing in the saddle; being seated as in a cockpit is in work.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
 ## Logs
@@ -241,3 +247,32 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
 ### Response 2 (summary)
 
 - Added `SE2AnimalsOfKemik.dll` to `F:\Development\SE2Plugins\launch.cmd`, so it loads together with the other plugins (Air Vent among them).
+
+### Prompt 3
+
+> I added the missing audio files, go ahead and add those in.  On the Vorathorn, allow only one to attack a target at a time.  When multiple had grown, all would try to attack me.  Also, instead of hold the target (like the player) in place, when the vine successfully captures its target, have it pull it in, and then give it a few seconds of grace before the target can be attacked again.  The windmares hoofs would clip through the ground while walking, plus multiple windmares were clipping through each other.
+>
+> Too many Skrillhop  spawned in together--they need to be few.  Also, I need to redo the Skrillhop  sound design--it is atrocious--I will give you new files--don't let this go to publish without getting those all changed.
+>
+> When I captured a Tricheliped, it continued to make walking sound--the animal should cease making sounds when trapped or in containment.
+>
+> When the trap releases an animal--have it's bubble drop, and despawn--but set capture time to twice as long (it can only capture once).
+>
+> When the windmare were walking, they looked like they were sliding--they were moving at a different rate than the legs were.
+>
+> When the player mounted onto the saddle on the windmare, the player is inside the windmare--the player needs to be seated in the saddle.  In 3rd person, player looks like he is floating above.  When I switched back to 1st person the player was then in the too-high position like in 3rd person.  Treat the saddle as if it were a cockpit and seat the player like he would be seated in the chair of a cockpit or control station.  Also, mouse right/left is turning the player while not turning the horse.  have mouse right or left guide horse right or left.  Can you add turning animations to the windmare, too?  A dismount dropped the player straight down, clipping the windmare.  Have the player instead drop to the left side of the windmare so as to not clip it.
+>
+> Also, add a way to remove the saddle, which returns the windmare to its wild state.  I found that it tends to follow pretty close, and I might not always want that.   Make it possible to hitch the windmare to a stationary grid.
+>
+> Go ahead and give all animals a body.  Allow the NPCs to see them.
+>
+> What do you mean "and may hitch"?
+
+### Response 3 (summary)
+
+- "May hitch" = the game may stutter for a moment while the Leviathan's tunnel is cut out of the planet.
+- Done: the real sprout / ungrow sounds; one Vorathorn per target, pull-in and grace; Windmares stand on the slope under
+  them and keep apart; gaits matched to the recorded steps; small Skrillhop flocks; caught animals are silent; the trap
+  holds two minutes, catches once and is gone; the Windmare goes where the rider looks, bends neck and tail in turns;
+  dismount to its left; saddle off (Control + Numpad 6); tie up (Shift + Numpad 6).
+- In work: bodies for the animals, NPCs seeing them, and the rider seated as in a cockpit.

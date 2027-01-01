@@ -39,7 +39,7 @@ internal static class Hooks
         ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you"),
         ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
         ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "throw an animal trap"),
-        ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment"),
+        ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
         ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "put an animal containment in front of you"),
         ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off"),
     ];
@@ -47,6 +47,7 @@ internal static class Hooks
     private static readonly bool[] Down = new bool[Asks.Length];
     private static readonly DigitalInput Ahead = PluginKeys.Get("ride_forward", "Keyboard::W"), Back = PluginKeys.Get("ride_back", "Keyboard::S"),
         Left = PluginKeys.Get("ride_left", "Keyboard::A"), Right = PluginKeys.Get("ride_right", "Keyboard::D");
+    private static readonly DigitalInput Off = PluginKeys.Get("unsaddle_with", "Keyboard::Control"), Tie = PluginKeys.Get("hitch_with", "Keyboard::Shift");
     private static bool _watchingExit, _watchingKeys;
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
@@ -83,7 +84,7 @@ internal static class Hooks
         {
             bool down = kb.GetDigitalState(AskKeys[i]);
             if (down && !Down[i])
-                Board.Orders.Enqueue(new Order(Asks[i].What));
+                Board.Orders.Enqueue(new Order(Asks[i].What != Ask.Use ? Asks[i].What : kb.GetDigitalState(Off) ? Ask.Unsaddle : kb.GetDigitalState(Tie) ? Ask.Hitch : Ask.Use));
             Down[i] = down;
         }
         ClientView.Forward = (kb.GetDigitalState(Ahead) ? 1 : 0) - (kb.GetDigitalState(Back) ? 1 : 0);

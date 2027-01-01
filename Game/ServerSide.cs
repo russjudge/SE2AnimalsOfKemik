@@ -7,6 +7,8 @@ using Keen.Game2.Simulation.WorldObjects.Tools.ToolDamage;
 using Keen.Game2.Simulation.WorldObjects.Tools.Voxels.TerrainBrushes;
 using Keen.Game2.Simulation.GameSystems.Ownership;
 using Keen.Game2.Simulation.GameSystems.Relations;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.Systems;
@@ -265,9 +267,7 @@ internal sealed class ServerSide : ISurroundings
     private void Carry()
     {
         var seat = Board.Seat;
-        Vector3D? want = seat?.Item1;
-        if (want == null && Board.Held && _player?.CompositionData != null)
-            want = _carried ? _lastSeat : _player.Data.GetWorldTransform().Position;
+        Vector3D? want = seat?.Item1 ?? Board.Drag?.Item1;
         if (want is not { } to || _player?.CompositionData == null || !Living(_player) || !_player.Data.Has<RigidBodyData>())
         {
             _carried = false;
@@ -307,6 +307,20 @@ internal sealed class ServerSide : ISurroundings
 
     /// <summary>Outside it is the air of Kemik. Sealed rooms come with the contract's bases.</summary>
     public Air AirAt(Vector3D at) => Rooms.AirAt?.Invoke(at) ?? Air.Kemik;
+
+    public Vector3D? Post(Vector3D at, double within)
+    {
+        Vector3D? best = null;
+        foreach (var e in _session.GetEntitiesOfType<CubeGridComponent>())
+        {
+            if (e.TryGet<GridPhysicsComponent>() is not { GridMotionType: BodyArgs.Motion.Static } || BoundingBoxData.TryGetWorldAABB(e.Data) is not { } box)
+                continue;
+            var near = Vector3D.Clamp(at, box.Min, box.Max);
+            if (Vector3D.Distance(near, at) is var d && d < within)
+                (best, within) = (near, d);
+        }
+        return best;
+    }
 
     public void Dig(Vector3D at, double radius)
     {

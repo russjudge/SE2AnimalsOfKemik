@@ -231,6 +231,8 @@ internal static class ClientView
         int n = l.Rig.Bones.Length;
         // The renderer takes the buffer over and gives it back to the pool itself.
         var bones = Keen.VRage.Library.Memory.Buffer.CreateCleared<Matrix>(n, Allocator.Pool);
+        if (l.Model == "Windmare" && MathF.Abs(s.Bend) > .02f)
+            Bend(l, s.Bend);
         for (int i = 0; i < n; i++)
             bones[i] = Rig.Whole(l.Pose, i);
         l.Body.SetBoneTransformations(bones);
@@ -254,6 +256,37 @@ internal static class ClientView
         for (int i = 0; i < saddle.Bones.Length; i++)
             parts[i] = Matrix.CreateTranslation(saddle.Heads[i]) * carried;
         l.Saddle.SetBoneTransformations(parts);
+    }
+
+    private static readonly string[] NeckBones = ["Neck.01", "Neck.02", "Neck.03", "Neck.04", "Head", "Jaw"], TailBones = ["Tail.01", "Tail.02", "Tail.03", "Tail.04", "Tail.05", "Tail.06", "Tail.07", "Tail.08"];
+
+    /// <summary>Turning, it looks into the turn and its tail swings out: no such movement was recorded, so the neck and the
+    /// tail are bent here, each bone a little more than the one before.</summary>
+    private static void Bend(Look l, float turn)
+    {
+        float angle = Math.Clamp(turn * .35f, -.6f, .6f);
+        Curl(l, NeckBones, angle, 4);
+        Curl(l, TailBones, -angle * 1.3f, 8);
+    }
+
+    private static void Curl(Look l, string[] chain, float angle, int steps)
+    {
+        int first = l.Rig.Bone(chain[0]);
+        if (first < 0)
+            return;
+        var pivot = new Vector3(l.Pose[first * 10], l.Pose[first * 10 + 1], l.Pose[first * 10 + 2]);
+        for (int k = 0; k < chain.Length; k++)
+        {
+            int b = l.Rig.Bone(chain[k]);
+            if (b < 0)
+                continue;
+            float a = angle * Math.Min(k + 1, steps) / steps;
+            var turn = new Quaternion(0, MathF.Sin(a / 2), 0, MathF.Cos(a / 2));
+            int o = b * 10;
+            var at = pivot + Rig.Turn(turn, new Vector3(l.Pose[o], l.Pose[o + 1], l.Pose[o + 2]) - pivot);
+            var q = turn * new Quaternion(l.Pose[o + 3], l.Pose[o + 4], l.Pose[o + 5], l.Pose[o + 6]);
+            (l.Pose[o], l.Pose[o + 1], l.Pose[o + 2], l.Pose[o + 3], l.Pose[o + 4], l.Pose[o + 5], l.Pose[o + 6]) = (at.X, at.Y, at.Z, q.X, q.Y, q.Z, q.W);
+        }
     }
 
     private static void Remove(Look l)
