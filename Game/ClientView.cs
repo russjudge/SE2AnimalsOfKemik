@@ -289,8 +289,9 @@ internal static class ClientView
             }
         }
         // A trap or a containment the player aims at and may use lights up whole, as the game lights up what can be
-        // used; a Windmare's saddle does when the game lights up its seat.
-        bool aimed = s.Id < 0 && Hooks.Hands.On && Board.Aimed?.Id == s.Id && l.Body.IsValid;
+        // used - and so does a Windmare, for a player with a saddle in the hands; a Windmare's saddle does when the
+        // game lights up its seat.
+        bool aimed = Hooks.Hands.On && Board.Aimed?.Id == s.Id && l.Body.IsValid;
         bool lit = aimed || l.Saddle.IsValid && Glow.Hovered == s.Id && Hooks.Saddle.On;
         if (lit && l.Glow == null)
         {

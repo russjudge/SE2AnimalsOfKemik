@@ -59,6 +59,10 @@ internal static class Gear
     public static bool Holding(Entity? player) =>
         player?.CompositionData != null && player.TryGet<ToolsComponent>() is { } tools && (tools.CurrentTool != null || tools.IsEquipInProgress);
 
+    /// <summary>The tool in the player's hands is this item of the plugin (server side).</summary>
+    public static bool Holds(Entity? player, string name) =>
+        Real && player?.CompositionData != null && player.TryGet<ToolsComponent>()?.CurrentToolItem is { } held && Item(name) is { } item && held.Guid == item.Guid;
+
     /// <summary>What the game's own key for empty hands does (client side, for the player's own body).</summary>
     public static void Unhand(Entity body)
     {

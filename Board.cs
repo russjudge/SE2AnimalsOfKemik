@@ -49,6 +49,8 @@ public interface ISurroundings
     bool Items { get; }
     /// <summary>The player has a tool in the hands, or is taking one out.</summary>
     bool Holding { get; }
+    /// <summary>The tool in the player's hands is this item of the plugin ("Trap", "Containment", "Saddle").</summary>
+    bool Holds(string item);
     bool Give(string item);
     /// <summary>One item out of the player's inventory. False: they have none. (Where these are not items: true.)</summary>
     bool Take(string item);

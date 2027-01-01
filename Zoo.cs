@@ -356,7 +356,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         if (_tick % 10 == 0)
             Board.Hint = Hint();
         // (Every tick, and only a new one when it changes: the client compares it.)
-        var aim = Things.Count > 0 && Aimed(view) is { } a ? new Aim(-((Thing)a.On!).Id, a.What) : null;
+        _saddleInHand = Mount == null && Carried == null && view.OnFoot && world.Holds("Saddle");
+        var aim = (Things.Count > 0 || _saddleInHand) && Aimed(view) is { } a ? new Aim(IdOf(a.On!), a.What) : null;
         if (aim != Board.Aimed)
             Board.Aimed = aim;
         Board.Riding = Mount != null;

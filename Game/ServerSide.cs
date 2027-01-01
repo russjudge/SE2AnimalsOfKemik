@@ -336,6 +336,7 @@ internal sealed class ServerSide : ISurroundings
 
     public bool Items => Gear.Real;
     public bool Holding => Hooks.Items.Run(() => Gear.Holding(_player), false);
+    public bool Holds(string item) => Hooks.Items.Run(() => Gear.Holds(_player, item), false);
     public bool Give(string item) => Gear.Give(_player, item);
 
     /// <summary>Where these are not items of the game, the things are free as they were.</summary>

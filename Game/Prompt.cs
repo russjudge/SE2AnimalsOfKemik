@@ -20,7 +20,7 @@ internal static class Prompt
     private static bool _failed, _said;
     private static readonly string Key = PluginKeys.Label("interact", "Keyboard::F");
 
-    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry" - or null for no prompt.</summary>
+    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry", "saddle" - or null for no prompt.</summary>
     public static void Show(Session client, string? what)
     {
         if (what == _what || _failed)
@@ -37,6 +37,7 @@ internal static class Prompt
                 "close" => ("Animal Containment", "Close the hatch"),
                 "fold" => ("Animal Containment", "Fold up and take along"),
                 "carry" => ("Animal Containment", "Carry (an animal is inside)"),
+                "saddle" => ("Windmare", "Put the saddle on"),
                 _ => ("", ""),
             };
             if (text.Length == 0)

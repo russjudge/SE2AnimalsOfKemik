@@ -30,7 +30,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Models, movements, sounds converted for the game (`Art\build.ps1` -> `Content\Kemik`) | done |
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
-| The three items as real inventory items made in the Gear Forge | in play-testing (throwing seen in the game; the models in the hand, dropping and the saddle in the hands reworked since). Not locked behind the contract yet |
+| The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
 | Contract "Animal Research Station", its three bases, the ride, the finale | not started |
 | Synapsis Inhibitor Relay block | model converted; block not started |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -81,8 +81,10 @@ Tools tab, from steel plates, construction components and steel tubes.
   which you have: F on the hatch opens and closes it; F on the rest takes it along - an empty one folds up into your
   inventory, one with an animal in it can't be folded and is carried in front of you. F with a full trap, anywhere on
   a shut and empty containment, moves the animal in.
-- **Windmare Saddle** - held in both hands (the game's hold for its hand drill). The left mouse button puts it on
-  the Windmare before you, within 6 m; taking the saddle off a Windmare gives it back.
+- **Windmare Saddle** - held in both hands (the game's hold for its hand drill). With it in your hands, a Windmare
+  without a saddle that you aim at, within 5 m, lights up whole and F puts the saddle on it (the prompt by the
+  crosshair says so). The left mouse button does the same for the Windmare nearest to you, within 6 m. Taking the
+  saddle off a Windmare gives it back.
 - **Carrying** - a full trap or a containment that you carry needs your hands: what you held is put away when you
   pick it up. The key for empty hands (0) puts it down, and so does taking a tool into your hands, or getting into
   a saddle or a seat.
@@ -111,7 +113,7 @@ which is gone) and Numpad 4 / Numpad 9 throw a trap and place a containment as b
 | Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
-| F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. | `interact` |
+| F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. With the saddle in your hands, a Windmare without one: the saddle goes onto it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
@@ -178,9 +180,7 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   A mount that has fallen into a tunnel walks out along its floor; if the fall was deep, you were thrown and both hurt.
 - The saddle lights up like any block of the game when you aim at the place to get on. It is the plugin's own saddle
   model that lights up (the seat itself is never drawn), in the colour of the game's highlight.
-- The items: throwing was seen in the game; not yet seen there are the models in the hand with their new materials,
-  an item dropped from the inventory, the saddle in the hands, the prompt by the crosshair and the plugin's
-  notifications. The items are not locked behind the contract yet.
+- The items are not locked behind the contract yet.
 - The saddle in the hands uses the hold of the game's hand drill, the only way to have a two-handed hold without
   animations of its own; where it sits against the hands is three numbers in `Art\itemdefs.py` (`offset`) and a
   first guess. It is a metre wide, as on the Windmare.
@@ -695,3 +695,16 @@ I got a crash when I hit ctrl-right mouse with the trap select in inventory.  I 
   on the Windmare before you.
 - Checked without the game: the game's definitions load with all of it; hatch against body, folding, carrying,
   putting down and the hands rule run in the offline simulation. Not yet seen in the game: everything above.
+
+### Prompt 15
+
+Everything is looking very good and seems to be working well.  The only thing I have at this point is When the player has a saddle in hand, he should be able to use the interaction key ("F") to mount the saddle on the windmare, so only when the player is carrying the saddle, have and interaction indication on the entire windmare.
+
+### Response 15 (summary)
+
+- With the saddle in the hands, a Windmare without a saddle that the player aims at (its whole body, head to the root
+  of the tail, within the game's reach of 5 m) lights up as the trap and containment do, the prompt by the crosshair
+  says "Put the saddle on", and F puts it on that Windmare. Without the saddle in the hands a Windmare does not light
+  up. The left mouse button still saddles the nearest one.
+- Checked in the offline simulation: nothing lights up without the saddle; flank and head do with it; not from 9 m or
+  when looking over it; F saddles and takes the saddle from the inventory. Not yet seen in the game.

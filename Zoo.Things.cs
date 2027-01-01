@@ -83,24 +83,14 @@ public sealed partial class Zoo
                     if (o.Id == 1) Board.Notes.Enqueue("No Windmare within reach to put the saddle on.");
                     break;
                 }
-                if (!world.Take("Saddle"))
-                {
-                    Board.Notes.Enqueue("You need a Windmare Saddle in your inventory (made in a Gear Forge).");
-                    break;
-                }
-                mare.Saddled = true;
-                mare.Herd?.Members.Remove(mare);
-                mare.Herd = null;
-                mare.State = "";
-                Say("trap_dock", mare.Middle, 1);
-                log("A Windmare is saddled.");
+                PutSaddleOn(mare);
                 break;
             case Ask.Use:
                 Use(view, up, look);
                 break;
             case Ask.UseAimed:
                 // The game's own key for using things, on what the player aims at (and only if that is still so).
-                if (Aimed(view) is { } aimed && -((Thing)aimed.On!).Id == o.Id) Do(aimed, view, look);
+                if (Aimed(view) is { } aimed && IdOf(aimed.On!) == o.Id) Do(aimed, view, look);
                 break;
             case Ask.Drop:
                 // The key that empties the hands: what is carried before the player is put down.
@@ -115,6 +105,28 @@ public sealed partial class Zoo
             case Ask.Hitch: Hitch(view); break;
         }
     }
+
+    /// <summary>A saddle from the inventory (where saddles are items) goes onto this Windmare.</summary>
+    private void PutSaddleOn(Beast mare)
+    {
+        if (!world.Take("Saddle"))
+        {
+            Board.Notes.Enqueue("You need a Windmare Saddle in your inventory (made in a Gear Forge).");
+            return;
+        }
+        mare.Saddled = true;
+        mare.Herd?.Members.Remove(mare);
+        mare.Herd = null;
+        mare.State = "";
+        Say("trap_dock", mare.Middle, 1);
+        log("A Windmare is saddled.");
+    }
+
+    /// <summary>The player has a saddle in their hands (and nothing carried): Windmares can be aimed at.</summary>
+    private bool _saddleInHand;
+
+    /// <summary>How a thing or an animal that is aimed at is named to the client: as it is drawn (things below zero).</summary>
+    private static int IdOf(object on) => on is Thing t ? -t.Id : ((Beast)on).Id;
 
     /// <summary>What the use key would do now: "mount", "dismount", "pickup", "drop", "dock", "open", "close", or null.</summary>
     private (string What, object? On)? Usable(PlayerView view)
@@ -140,7 +152,8 @@ public sealed partial class Zoo
     private string? Hint() => _view != null && Usable(_view) is { } u ? u.What : null;
 
     /// <summary>The trap or containment the player looks straight at, within reach, and what using it would do:
-    /// "pickup", "dock", "open" or "close". Null: none, or nothing to do with it (or the player rides).</summary>
+    /// "pickup", "dock", "open", "close", "fold" or "carry" - or, with a saddle in the hands, the Windmare they look at:
+    /// "saddle". Null: none, or nothing to do with it (or the player rides).</summary>
     private (string What, object? On)? Aimed(PlayerView view)
     {
         if (Mount != null || !view.OnFoot) return null;
@@ -167,6 +180,16 @@ public sealed partial class Zoo
                 if (Ball(eyes, look, t.At + t.Up * (t.State == "hold" ? .5 : .15), t.State == "hold" ? .62 : .42) is { } d && d < near) (hit, near, door) = (t, d, false);
             }
         }
+        if (_saddleInHand)
+        {
+            // The whole of a Windmare that has no saddle yet: head to the root of its tail (Windmare.json: 1.1 m
+            // wide, 2.5 m high, its head 2.2 m before its feet).
+            Beast? mare = null;
+            foreach (var b in Beasts)
+                if (b.Kind == Species.Windmare && !b.Saddled && !b.Dead && !b.Hidden && b.Keeper == null
+                    && Box(eyes, look, b.At, b.Facing, b.Up, new Vector3D(.6, 1.25, 1.9), new Vector3D(0, 1.22, .3)) is { } d && d < near) (mare, near) = (b, d);
+            if (mare != null) return ("saddle", mare);
+        }
         if (hit == null) return null;
         if (hit.Model == "Trap") return Carried == null ? ("pickup", hit) : null;
         // With a full trap in the hands, the whole of a shut and empty containment takes the animal.
@@ -191,10 +214,12 @@ public sealed partial class Zoo
 
     /// <summary>How far along a line of sight a thing's box is met (null: not). half: half its width, height and
     /// length; middle: the box's middle from the thing's own place, to its right, up and ahead.</summary>
-    private static double? Box(Vector3D from, Vector3D way, Thing t, Vector3D half, Vector3D middle)
+    private static double? Box(Vector3D from, Vector3D way, Thing t, Vector3D half, Vector3D middle) => Box(from, way, t.At, t.Facing, t.Up, half, middle);
+
+    private static double? Box(Vector3D from, Vector3D way, Vector3D at, Vector3D facing, Vector3D over, Vector3D half, Vector3D middle)
     {
-        Vector3D ahead = Vector3D.Normalize(t.Facing), up = Vector3D.Normalize(t.Up), right = Vector3D.Normalize(Vector3D.Cross(ahead, up));
-        var rel = from - (t.At + right * middle.X + up * middle.Y + ahead * middle.Z);
+        Vector3D ahead = Vector3D.Normalize(facing), up = Vector3D.Normalize(over), right = Vector3D.Normalize(Vector3D.Cross(ahead, up));
+        var rel = from - (at + right * middle.X + up * middle.Y + ahead * middle.Z);
         double enter = 0, leave = double.MaxValue;
         foreach (var (axis, size) in new[] { (right, half.X), (up, half.Y), (ahead, half.Z) })
         {
@@ -277,6 +302,9 @@ public sealed partial class Zoo
                 Carried.State = Carried.State == "hold" ? "carried-full" : "carried";
                 Say("trap_dock", Carried.At, .6);
                 Taken();
+                break;
+            case "saddle":
+                PutSaddleOn((Beast)u.On!);
                 break;
             case "fold":
                 // An empty containment folds up and goes back into the inventory.
