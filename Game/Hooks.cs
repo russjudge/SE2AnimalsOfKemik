@@ -23,11 +23,12 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Boxes   - the Windmares' boxes are not damaged by what they run into.
 ///   Saddle  - the saddle lights up when the player may get on.
 ///   Pits    - where the Leviathan dug, animals stop at the edge and fall if the ground goes from under them.
+///   Hands   - a trap or containment the player aims at lights up and takes the key for using things.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!;
 
     public static void Declare()
     {
@@ -43,6 +44,7 @@ internal static class Hooks
         Boxes = Feature.Define("Windmare boxes take no damage", Bodies.Declare, Models);
         Saddle = Feature.Define("The saddle lights up", Glow.Declare, View);
         Pits = Feature.Define("Animals know where the ground is dug away", _ => { }, Life);
+        Hands = Feature.Define("Trap and containment light up and take the use key", _ => { }, View);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
@@ -60,6 +62,10 @@ internal static class Hooks
         Left = PluginKeys.Get("ride_left", "Keyboard::A"), Right = PluginKeys.Get("ride_right", "Keyboard::D");
     private static readonly DigitalInput Off = PluginKeys.Get("unsaddle_with", "Keyboard::Control"), Tie = PluginKeys.Get("hitch_with", "Keyboard::Shift");
     private static readonly DigitalInput Look = PluginKeys.Get("free_look", "Keyboard::Alt");
+    /// <summary>The game's own key for using things (F, unless it was changed there: then change it here, keys.json).
+    /// The game itself does nothing with it while the player aims at nothing of its own.</summary>
+    private static readonly DigitalInput Interact = PluginKeys.Get("interact", "Keyboard::F");
+    private static bool _interactDown;
     private static long _lookedAt = -100000;
     private static bool _watchingExit, _watchingKeys;
 
@@ -78,7 +84,7 @@ internal static class Hooks
         {
             _watchingKeys = true;
             Singleton<InputDeviceManager>.Instance.OnBeforeProcessInput += OnInput;
-            Log.Write("Keys: " + string.Join("; ", Asks.Select(a => $"{PluginKeys.Label(a.Id, a.Default)} = {a.Does}")) + ". Riding: W S A D.");
+            Log.Write("Keys: " + string.Join("; ", Asks.Select(a => $"{PluginKeys.Label(a.Id, a.Default)} = {a.Does}")) + $"; {PluginKeys.Label("interact", "Keyboard::F")} = use the trap or containment you aim at (it lights up). Riding: W S A D.");
         }
         if (Sessions.Server == null || !Life.On)
             ServerSide.Leave();
@@ -105,6 +111,11 @@ internal static class Hooks
                 }));
             Down[i] = down;
         }
+        // The key for using things, on the trap or containment that is lit up (not while a screen has the keys).
+        bool use = kb.GetDigitalState(Interact);
+        if (use && !_interactDown && Hands.On && Board.Aimed is { } aimed && !Board.Riding && !CursorShown())
+            Board.Orders.Enqueue(new Order(Ask.UseAimed, aimed.Id));
+        _interactDown = use;
         // A moment longer than the key is held: the game may swing the view back when it is let go.
         if (kb.GetDigitalState(Look)) _lookedAt = Environment.TickCount64;
         ClientView.FreeLook = Environment.TickCount64 - _lookedAt < 400;

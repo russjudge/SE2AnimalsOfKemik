@@ -48,7 +48,7 @@ public interface ISurroundings
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
@@ -59,6 +59,9 @@ public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool O
 
 /// <summary>One model as the client draws it: an animal, or a thing (trap, containment, saddle).</summary>
 public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 Up, Vector3 Facing, string Clip, int Serial, float Age, float Rate, bool Snap, float Stretch, string Sound, float Loud, bool Saddled, float Bend = 0, float Fall = 0);
+
+/// <summary>A thing the player aims at (its number as it is drawn), and what using it does: "pickup", "dock", "open", "close".</summary>
+public sealed record Aim(int Id, string What);
 
 /// <summary>Something to hear once.</summary>
 public readonly record struct Event(string Sound, Vector3D At, double Loud);
@@ -80,6 +83,8 @@ public static class Board
     public static volatile Tuple<Vector3D>? Stuck;
     /// <summary>What to show on screen for a moment (null: nothing).</summary>
     public static volatile string? Hint;
+    /// <summary>The trap or containment the player aims at and may use with the game's own key (null: none).</summary>
+    public static volatile Aim? Aimed;
     public static readonly ConcurrentQueue<Event> Events = new();
     public static readonly ConcurrentQueue<Shot> Shots = new();
     public static readonly ConcurrentQueue<Vector3D> Gunfire = new();
@@ -97,6 +102,7 @@ public static class Board
         Stuck = null;
         Drag = null;
         Hint = null;
+        Aimed = null;
         Events.Clear();
         Shots.Clear();
         Gunfire.Clear();

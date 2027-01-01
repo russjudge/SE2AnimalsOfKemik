@@ -278,9 +278,19 @@ internal static class ClientView
                 l.Saddle = default;
             }
         }
-        bool lit = l.Saddle.IsValid && Glow.Hovered == s.Id && Hooks.Saddle.On;
+        // A trap or a containment the player aims at and may use lights up whole, as the game lights up what can be
+        // used; a Windmare's saddle does when the game lights up its seat.
+        bool aimed = s.Id < 0 && Hooks.Hands.On && Board.Aimed?.Id == s.Id && l.Body.IsValid;
+        bool lit = aimed || l.Saddle.IsValid && Glow.Hovered == s.Id && Hooks.Saddle.On;
         if (lit && l.Glow == null)
-            l.Glow = RenderEngineComponent.Instance.RenderContracts.GetMeshEffectSystem().CreateHighlight(l.Saddle, new HighlightProperties(Glow.Color, Glow.Strobe));
+        {
+            l.Glow = RenderEngineComponent.Instance.RenderContracts.GetMeshEffectSystem().CreateHighlight(aimed ? l.Body : l.Saddle, new HighlightProperties(Glow.Color, Glow.Strobe));
+            if (aimed && !_aimSaid)
+            {
+                _aimSaid = true;
+                Log.Write($"A {s.Model.ToLowerInvariant()} lights up when you aim at it.");
+            }
+        }
         else if (!lit)
             Unlit(l);
         if (!l.Saddle.IsValid)
@@ -301,6 +311,7 @@ internal static class ClientView
     /// tail are bent here, each bone a little more than the one before.</summary>
     /// <summary>Where the camera is, this frame.</summary>
     private static Vector3D? _eye;
+    private static bool _aimSaid;
     private static bool _sightSaid;
     private static float _sightFor;
 

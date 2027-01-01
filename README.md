@@ -73,12 +73,15 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
 | Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
-| Numpad 9 | Put an animal containment in front of you | `containment` |
+| Numpad 9 | Put an animal containment in front of you (its hatch is shut) | `containment` |
+| F | Use the trap or the containment you aim at, within 5 m: it lights up. A trap on the ground: pick it up. With a full trap in hand, a shut and empty containment: the animal goes into it. A containment otherwise: open / close its hatch (opening lets the animal out). | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
+`interact` is meant to be the game's own key for using things (F). The plugin reads the key itself, so if you changed
+that key in the game's settings, change `interact` to match. Putting a carried trap down is still Numpad 6.
 
 ## Tuning
 
@@ -547,3 +550,25 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
 - The riding camera can no longer take a ship's camera for its own: what it once knew as the saddle's is only trusted
   while it still looks at that same saddle, and a grid of more than one block is never a saddle.
 - The line "A Windmare's body couldn't be taken away" on leaving a world is gone: the world was gone already.
+
+### Prompt 12
+
+> Everything seems to work well.  Have you done the part of being able to produce the trap, containment, and saddle from the Gear Forge, yet?  Also, I tested the trap and containment process--the containment starts open, but it appears to behave as if start position was closed, even though visually it was open.  The process of moving trapped animal into containment seems to work fine-can you now put an interaction indicator on the trap, and when holding the trap, then put an interaction indicator on the containment, so that "F" (for interaction) can be used all the way through?
+
+### Response 12 (summary)
+
+- Gear Forge: not yet. Trap, containment and saddle are still on the test keys and drawn by the plugin; making them
+  real items with Gear Forge recipes (and locking them until the contract is done) is the next stage.
+- The containment that looked open but counted as shut: the model rests in the last frame of its hatch movement,
+  which is the open hatch, and a new containment was shown resting. It is now shown at the start of that movement:
+  shut, as it counts. The trap had the same fault (it rested with its field up, 1 m across, before it had caught
+  anything); a trap now shows no field until it catches.
+- F all the way through: the trap or containment you aim at, within 5 m (the game's own reach), lights up with the
+  game's highlight, as the saddle does, and F uses it: pick up a trap from the ground; with a full trap in hand, F on
+  a shut, empty containment moves the animal in; F on a containment otherwise opens or closes its hatch. New feature
+  "Trap and containment light up and take the use key".
+- How F is read: the game only listens to its use key while something of its own is under the crosshair, and a thing
+  the plugin draws is not that. So the plugin reads the key itself (`interact` in `keys.json`, F). No text prompt is
+  shown next to the crosshair yet, only the highlight.
+- Checked without the game: the whole sequence (place, throw, catch, pick up, move in, open, close) with aiming and
+  F only; a containment is not lit from 12 m or when looking past it.

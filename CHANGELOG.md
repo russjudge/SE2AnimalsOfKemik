@@ -54,3 +54,5 @@
 - The log says once a ride where the rider's eyes are and how far under their level the Windmare's head is.
 - The riding camera only ever changes the saddle's own camera (never a remembered one that now looks at something else, never a grid of more than one block).
 - No more "A Windmare's body couldn't be taken away" on leaving a world.
+- A new containment is shown shut, as it counts (it was shown with its hatch open); a trap shows no field before it has caught something.
+- The trap or containment you aim at lights up and takes the use key F (`interact`): pick up a trap, move its animal into a containment, open / close the containment. New feature "Trap and containment light up and take the use key".

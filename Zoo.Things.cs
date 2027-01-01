@@ -47,12 +47,14 @@ public sealed partial class Zoo
                 if (Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) is { State: "cruise" } lev) Dive(lev);
                 break;
             case Ask.ThrowTrap:
-                var t = new Thing(++_ids, "Trap") { At = view.Eyes + (Vector3D)view.Look * .6, Up = up, Facing = look, State = "fly" };
+                // (The model rests as its movement ends, its field up: a trap that has caught nothing shows the start of it.)
+                var t = new Thing(++_ids, "Trap") { At = view.Eyes + (Vector3D)view.Look * .6, Up = up, Facing = look, State = "fly", Clip = "activate", Rate = 0 };
                 t.Vel = (Vector3D)view.Look * 13 + up * 3;
                 Things.Add(t);
                 break;
             case Ask.PlaceContainment:
-                Things.Add(new Thing(++_ids, "Containment") { At = OnGround(view.At + look * 2.8), Up = up, Facing = -look, State = "closed" });
+                // (The model rests with its hatch open, the end of that movement: a new one is shut, the start of it.)
+                Things.Add(new Thing(++_ids, "Containment") { At = OnGround(view.At + look * 2.8), Up = up, Facing = -look, State = "closed", Clip = "open_hatch", Rate = 0 });
                 Say("thud", view.At + look * 2.8, .8);
                 break;
             case Ask.Saddle:
@@ -70,6 +72,10 @@ public sealed partial class Zoo
                 break;
             case Ask.Use:
                 Use(view, up, look);
+                break;
+            case Ask.UseAimed:
+                // The game's own key for using things, on what the player aims at (and only if that is still so).
+                if (Aimed(view) is { } aimed && -((Thing)aimed.On!).Id == o.Id) Do(aimed, view, look);
                 break;
             case Ask.Unsaddle: Unsaddle(view); break;
             case Ask.Dismount: Dismount(); break;
@@ -103,6 +109,66 @@ public sealed partial class Zoo
     }
 
     private string? Hint() => _view != null && Usable(_view) is { } u ? u.What : null;
+
+    /// <summary>The trap or containment the player looks straight at, within reach, and what using it would do:
+    /// "pickup", "dock", "open" or "close". Null: none, or nothing to do with it (or the player rides).</summary>
+    private (string What, object? On)? Aimed(PlayerView view)
+    {
+        if (Mount != null || !view.OnFoot) return null;
+        Vector3D eyes = view.Eyes, look = Vector3D.Normalize((Vector3D)view.Look);
+        Thing? hit = null;
+        double near = Reach;
+        foreach (var t in Things)
+        {
+            double? far = null;
+            if (t.Model == "Containment")
+                // (As wide and high as it is; as long as it is with its hatch open, to either end.)
+                far = Box(eyes, look, t, new Vector3D(.75, .78, 1.35), new Vector3D(0, .72, 0));
+            else if (t.Model == "Trap" && t.State is "idle" or "hold")
+                // (One that holds an animal has its field about it, a metre across.)
+                far = Ball(eyes, look, t.At + t.Up * (t.State == "hold" ? .5 : .15), t.State == "hold" ? .62 : .42);
+            if (far is { } d && d < near) (hit, near) = (t, d);
+        }
+        if (hit == null) return null;
+        if (hit.Model == "Trap") return Carried == null ? ("pickup", hit) : null;
+        if (Carried is { Captive: not null } && hit is { Captive: null, Open: false }) return ("dock", hit);
+        return (hit.Open ? "close" : "open", hit);
+    }
+
+    /// <summary>How far the player reaches with the game's key for using things, from their eyes, in metres.</summary>
+    private const double Reach = 5;
+
+    /// <summary>How far along a line of sight a ball is met (null: not).</summary>
+    private static double? Ball(Vector3D from, Vector3D way, Vector3D centre, double radius)
+    {
+        var to = centre - from;
+        double along = Vector3D.Dot(to, way), off = to.LengthSquared() - along * along;
+        if (along < 0 || off > radius * radius) return null;
+        return Math.Max(0, along - Math.Sqrt(radius * radius - off));
+    }
+
+    /// <summary>How far along a line of sight a thing's box is met (null: not). half: half its width, height and
+    /// length; middle: the box's middle from the thing's own place, to its right, up and ahead.</summary>
+    private static double? Box(Vector3D from, Vector3D way, Thing t, Vector3D half, Vector3D middle)
+    {
+        Vector3D ahead = Vector3D.Normalize(t.Facing), up = Vector3D.Normalize(t.Up), right = Vector3D.Normalize(Vector3D.Cross(ahead, up));
+        var rel = from - (t.At + right * middle.X + up * middle.Y + ahead * middle.Z);
+        double enter = 0, leave = double.MaxValue;
+        foreach (var (axis, size) in new[] { (right, half.X), (up, half.Y), (ahead, half.Z) })
+        {
+            double p = Vector3D.Dot(rel, axis), v = Vector3D.Dot(way, axis);
+            if (Math.Abs(v) < 1e-9)
+            {
+                if (Math.Abs(p) > size) return null;
+                continue;
+            }
+            double a = (-size - p) / v, b = (size - p) / v;
+            if (a > b) (a, b) = (b, a);
+            (enter, leave) = (Math.Max(enter, a), Math.Min(leave, b));
+            if (enter > leave) return null;
+        }
+        return enter;
+    }
 
     private void GetOn(Beast b, string said)
     {
@@ -139,6 +205,11 @@ public sealed partial class Zoo
     private void Use(PlayerView view, Vector3D up, Vector3D look)
     {
         if (Usable(view) is not { } u) { Obey(new Order(Ask.Saddle)); return; }
+        Do(u, view, look);
+    }
+
+    private void Do((string What, object? On) u, PlayerView view, Vector3D look)
+    {
         switch (u.What)
         {
             case "dismount": Dismount(); break;
