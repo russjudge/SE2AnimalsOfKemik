@@ -77,3 +77,7 @@
 - `Art\itemdefs.py` refuses to write a file that belongs to a model or a block.
 - With the saddle in the hands, the Windmare aimed at (without a saddle, within 5 m) lights up whole, the prompt says "Put the saddle on" and F saddles it.
 - Fixed: the saddle in the hands could not be put on a Windmare ("You need a Windmare Saddle in your inventory"): items are now looked for, and given, in all of the character's inventories, not only the first.
+- The hands are emptied when the saddle is put on a Windmare.
+- Saved games keep saddled Windmares, standing containments (with their animal) and whether animals roam: `Zoo.Keep` / `Zoo.Restore`, written into the name of an invisible box under the ground (`Bodies.Keep`, "Kemik keep ...").
+- New block: Synapsis Inhibitor Relay (Decor > Interior; `Art\blockdefs.py` -> `relay.txt`, `KemikRelay*.def`, `KemikRelayBlock.vrm`, `RelayIcon.png`; `Game\Relays.cs`): decorative, free to build, hums with power.
+- `Art\VrmBuilder`: mode `block` (a still model standing in a box of cells, with the precise collider a block needs for its mount points).

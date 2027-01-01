@@ -7,7 +7,10 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ASSETS = os.path.join(HERE, '..', 'assets')
 SPECS = {'Saddle': ('futuristic-saddle-v3.glb', (-.9, -1.3, .55)), 'Trap': ('wildlife-capture-pod.glb', (-.9, -1.3, .75)),
-         'Containment': ('wildlife-containment-vessel-v2.glb', (-1.1, -1.2, .6))}
+         'Containment': ('wildlife-containment-vessel-v2.glb', (-1.1, -1.2, .6)),
+         # the block: seen from its front (+y here... the .glb's front is +z, Blender's -y), with its lights on
+         'Relay': ('relay-07.glb', (-.8, -1.4, .45))}
+FRAME = {'Relay': 18}       # how far into the first movement (of 30 frames a second)
 SIZE = 200
 
 
@@ -27,7 +30,7 @@ def main(name, out):
                 continue
             if not o.animation_data: o.animation_data_create()
             o.animation_data.action = act; o.animation_data.action_slot = slot
-        sc.frame_set(int(act.frame_range[0]))
+        sc.frame_set(int(act.frame_range[0]) + FRAME.get(name, 0))
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     lo, hi = np.full(3, 1e9), np.full(3, -1e9)

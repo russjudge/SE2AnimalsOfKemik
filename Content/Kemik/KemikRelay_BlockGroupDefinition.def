@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockGroupDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30402",
+    "Name": "Synapsis Inhibitor Relay",
+    "Order": 60,
+    "Subcategories": [
+      {
+        "Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40451",
+        "Value": "49ac573a-f00b-4685-b240-eb879c087930"
+      }
+    ],
+    "BlockKinds": []
+  }
+}

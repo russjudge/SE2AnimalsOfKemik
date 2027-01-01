@@ -32,7 +32,8 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
 | Contract "Animal Research Station", its three bases, the ride, the finale | not started |
-| Synapsis Inhibitor Relay block | model converted; block not started |
+| Synapsis Inhibitor Relay block | built, a block of the building menu (Decor > Interior); loads in the offline check of the game's definitions; first test in the game pending. Not locked behind the contract yet |
+| Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading; first test in the game pending. The contract's progress: with the contract |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
 | Languages | not started |
 
@@ -98,6 +99,13 @@ and are written to the log.
 
 If a game update takes away one of the grenade's definitions the items are built from, they are left out (the log says
 which is gone) and Numpad 4 / Numpad 9 throw a trap and place a containment as before.
+
+## The block
+
+**Synapsis Inhibitor Relay** - in the building menu under Decor > Interior, free to build in survival (6 steel
+plates, 8 construction components, 10 electronics, 2 glass). 1 m by 1 m, 2 m high, stands on its base and attaches
+by its underside. It is for show: with power (10 W) it hums, and that is all it does. While it is being welded it
+is raw metal; from 60 % on it looks as it should.
 
 ## Keys
 
@@ -189,14 +197,20 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - A carried containment is 2.2 m ahead of you and a hand's width off the ground; it is as high as your eyes.
 - A trap that is thrown is the plugin's own from the moment it leaves the hand: it flies the path the game predicted
   (the line you saw) and stays where that ends; it does not bounce or roll. Where that is a wall, it drops to what is
-  under it. A thrown trap or a placed containment is
-  not in the save (as the animals are not); the items in your inventory are.
+  under it. A trap lying about is not in the save (as wild animals are not); a containment that stands, a saddled
+  Windmare and the items in your inventory are.
+- What a saved game brings back is written into the world itself: into the name of one more invisible box, 40 m under
+  the ground where you stood when there first was something to keep ("Kemik keep ..."). It is written every two
+  seconds, so a save holds what was there up to two seconds before. A Windmare you were riding when the game was
+  saved stands saddled where it was; you are on your feet beside it.
+- The Synapsis Inhibitor Relay block does not move: it shows the relay with its lights on, one frame of its
+  movement, whether it has power or not. (The relay of the contract's last base will be drawn by the plugin and
+  will move.) With power it hums. It takes damage as other blocks do, but has no broken look of its own.
 - A containment's solid box (a one-block grid named
   "Containment body", never drawn, standing still, removed from a save on load) is 1.25 x 1.5 x 2 m; the open hatch
   is not solid. Windmares see it as they see a rock.
 - The items' names are English in every language so far.
 - In a save made with the items, they are things only this plugin knows: such a save may not load without it.
-- Roaming (and later: the contract being done) is not stored in the save yet; after loading, switch it on again.
 - NPCs do not see the animals yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
@@ -726,3 +740,34 @@ I cannot put the saddle on the windmare.  With it in hand, it displays a message
   the game's definitions shows one and the same).
 - The hint "throw" for the left mouse button with the saddle in the hands stays for now (see the known limits).
 - Not yet seen in the game.
+
+### Prompt 17
+
+I tested it, review the logs.
+
+When I put the saddle on a windmare, I would like that to go onto a save, such that when I load from a save, the windmare is still available with the saddle.
+
+I was able to put the saddle on the windmare, but the saddle also remained in the player's hands--the hands need cleared and the saddle removed from inventory when the saddle is put on the windmare.    I do see that it did correctly get removed from inventory.
+
+Has the Synapsis Inhibitor Relay block  been added to the game yet?  If not, go ahead and add that so I can review it, then I think we'll be ready to start working on the contract--is that correct?
+
+### Response 17 (summary)
+
+- The log: the saddle was taken out of the first of the character's five inventories and the Windmare was saddled.
+  (So the fault of the round before was the old way of asking for "the" inventory, not the saddle lying in another
+  one.) Later clicks with the empty saddle tool still in the hands gave "You need a Windmare Saddle".
+- The hands are emptied when the saddle goes onto a Windmare.
+- Saved games: saddled Windmares (where they stand, which way they face, whether they are tied up), containment
+  vessels that stand (open or shut, with the animal inside) and whether animals roam come back after loading. They
+  are written into the world itself - the name of one more invisible box deep under the ground - so every save,
+  autosave and copy of a save has its own. They also come back when you leave Kemik and return. Tested in the
+  offline simulation (written down, everything cleared, read back: the same Windmare at the same place, the
+  containment with its Glimmerwing).
+- Synapsis Inhibitor Relay: had not been added; it is now a block of the building menu (Decor > Interior), built
+  the way the Jukebox prototype's block is. The offline load of the game's definitions shows it with 4 x 8 x 4
+  cells, 340 kg, its recipe, its place in the menu and a mount point on its underside. It shows the relay with its
+  lights on and hums when it has power; it does not move (see the known limits).
+- On starting the contract: yes. What is still open from before it - locking the items, the block and the animals
+  until the contract is done; NPCs seeing the animals; the twelve languages - belongs to the contract work or comes
+  after it.
+- Not yet seen in the game: all of the above.

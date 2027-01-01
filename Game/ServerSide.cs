@@ -57,7 +57,8 @@ internal sealed class ServerSide : ISurroundings
     private readonly Woods _woods;
     private readonly Holes _holes;
     private readonly IPhysics? _physics;
-    private bool _carried;
+    private bool _carried, _restored;
+    private int _keepTick, _keepMark;
 
     private ServerSide(Session server)
     {
@@ -120,6 +121,7 @@ internal sealed class ServerSide : ISurroundings
                 _view = null;
             if (_planet == null || !_kemik || _view is not { } view)
             {
+                _restored = false; // what is written down comes back when the player is back
                 if (_zoo.Beasts.Count + _zoo.Things.Count > 0)
                 {
                     _zoo.Clear();
@@ -148,6 +150,20 @@ internal sealed class ServerSide : ISurroundings
             }
             if (_tick % 6 == 0)
                 UseTool(view);
+            // What the saved game wrote down is put back once the animals run; from then on what is there is written
+            // down every two seconds, to be in the next saved game.
+            if (!_restored)
+            {
+                _restored = true;
+                _keepTick = _tick;
+                if (_saddle.Kept != "")
+                    _zoo.Restore(_saddle.Kept);
+            }
+            else if (_tick - _keepTick >= 120 || _zoo.KeepMark != _keepMark)
+            {
+                (_keepTick, _keepMark) = (_tick, _zoo.KeepMark);
+                _saddle.Keep(_zoo.Keep(), Ground(view.At, out var under) ? under : view.At, Vector3D.Normalize(view.At - PlanetCentre));
+            }
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             _zoo.Step(_people, view, _wasNear);
             double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;

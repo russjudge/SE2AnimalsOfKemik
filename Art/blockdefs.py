@@ -5,6 +5,8 @@ Three blocks, each one box that is never drawn, none in the building menu:
   Windmare Saddle   the seat a saddled Windmare carries: the game's own "sit down" works on it (the area of the saddle)
   Windmare Body     the same box without a place to get in, for Windmares that carry no saddle
   Containment Body  a box of the containment vessel's size, so that nobody walks through one
+And one block the player builds (listed in relay.txt), shaped like the stock powered blocks':
+  Synapsis Inhibitor Relay   decorative: 1 m x 1 m, 2 m high, in the menu under Decor > Interior
 The GUIDs are part of saved games: never change them."""
 import json, os, sys
 
@@ -95,3 +97,70 @@ with open(os.path.join(OUT, "blocks.txt"), "w", encoding="utf-8", newline="\n") 
     f.write("# GUID | file | the stock definition it is a copy of (or kind, file). Written by Art/blockdefs.py.\n")
     f.writelines(" | ".join(m) + "\n" for m in manifest)
 print(len(manifest), "block entries")
+
+# ---------------------------------------------------------------- the Synapsis Inhibitor Relay
+# The templates of the stock "powerable block" (as SE2Jukebox uses them), and the stock things it names.
+P_BINDING, P_SERVER, P_CLIENT = "e90997d9-6c5d-4493-ba8b-8bda08151bed", "1fa87190-7256-4125-9fda-29ce92b98f86", "57ffe0a6-678c-4090-afc8-b344b970f474"
+P_SERVER_COMP, P_CLIENT_COMP = "d6b1a072-ef93-47fe-836d-165b00dac2dc", "5931874e-15e7-4b21-aee9-68a125b76778"
+P_BLOCK, P_MODEL, P_RECIPE = "794c5233-6a1c-4932-b37c-03a0e539d069", "f104e970-bdcc-4a09-892d-8cc96e039998", "eef8dd23-6600-4fc8-bebb-3c50d3d34e37"
+ELECTRICITY, EFFICIENCY = "bcded093-f5c0-4997-af3a-a6fbd853ad66", "30e09afc-4437-49fe-aff5-54553d05d3c4"
+EFFECTS_OF_CONTROL_PANEL, INTERIOR = "ea688c5e-3d20-4a08-a688-0d726a3554e4", "49ac573a-f00b-4685-b240-eb879c087930"     # Decor > Interior
+STANDS_ON_ITS_BASE = "8ce22345-33c1-4eaf-98bf-4d0d687e2b83"      # the O2/H2 generator's way of turning itself when placed: underside down
+DUMMY_PARTICLES, RAW, STILL = "e9f28118-a0cf-4c6c-b6ad-2e0719e6cf5a", "03a61f23-40d5-48bf-9fed-f9df6540fdf3", "28b46a4e-18ee-459f-a3b1-f268e7a20801"
+PLATE, CONSTRUCTION, ELECTRONICS, GLASS = (("292eba9e-e5f8-4951-8038-e476a677b584", 35), ("824e331b-a798-479e-9276-5d35dc02df35", 5),
+                                           ("3df97616-e714-4ddc-baa6-d8fa2df800ce", 5), ("f882a509-434f-4d05-ad2d-41491f6591b5", 20))    # item, kg each
+RECIPE = [(PLATE, 6), (CONSTRUCTION, 8), (ELECTRONICS, 10), (GLASS, 2)]      # in the order they are welded in
+TITLE = "Synapsis Inhibitor Relay"
+ABOUT = ("A relay of the kind that kept the Kemik Leviathan asleep. This one inhibits nothing: it is for show. "
+         "With power (10 W) it hums. It stands on its base: 1 m by 1 m, 2 m high.")
+P_SERVER_KEYS = [OWNER, CHILD, MODEL, POWERABLE]
+P_CLIENT_KEYS = [OWNER, CHILD, RENDER, MODEL, POWERABLE, EFFECTS, AUDIO, DECALS]
+MESH = "KemikRelayBlock"           # the model's one part: the name of its file (Art/VrmBuilder)
+manifest = []
+insert = lambda i, v: {"Kind": "Insert", "Index": i, "Value": v}
+kind, group, binding, server, client, server_comp, client_comp, block, model, recipe, density = (ours(0x400 + i) for i in range(1, 12))
+material, whole, icon = ours(0x420), ours(0x440), ours(0x441)
+write(binding, "KemikRelay.def", "VRage:Keen.VRage.Multiplayer.Data.PrefabBindingDefinitionObjectBuilder", {"ServerComposite": server_comp, "ClientPrefab": client}, P_BINDING)
+# The model has no separate pieces to break into, so the "breakable" part goes, as in the stock 25 cm Sensor.
+write(server, "KemikRelay_Server.def", PREFAB, {"_entity": {"Definition": server_comp, "ObjectBuilders": delta(P_SERVER_KEYS, [], [BREAKABLE])}}, P_SERVER)
+write(client, "KemikRelay_Client.def", PREFAB, {"_entity": {"Definition": client_comp, "ObjectBuilders": delta(P_CLIENT_KEYS, [], [BREAKABLE])}}, P_CLIENT)
+tags = {"$DeltaEncoded": True, "RemovedKeys": BREAKABLE_TAGS, "ModifiedKeys": [{"$Key": "IBoundsProvider", "$Value": POWERABLE}]}
+write(server_comp, "KemikRelay_ServerComposition.def", COMPOSITE, {"TagSlots": tags,
+      "Components": delta(P_SERVER_KEYS, [update(2, {"Definition": model}), update(3, {"Definition": block})], [BREAKABLE])}, P_SERVER_COMP)
+write(client_comp, "KemikRelay_ClientComposition.def", COMPOSITE, {"TagSlots": tags,
+      "Components": delta(P_CLIENT_KEYS, [update(3, {"Definition": model}), update(4, {"Definition": block}), update(5, {"Definition": EFFECTS_OF_CONTROL_PANEL})], [BREAKABLE])}, P_CLIENT_COMP)
+# The game multiplies a recipe by block mass / recipe mass, rounded but at least 1. The amounts are only right if that
+# comes to 1, so the block weighs what goes into it, by the game's own formula for the mass.
+import math
+cells = 4 * 4 * 8
+weight = sum(kg * n for (_, kg), n in RECIPE)
+curve = round((weight - 5) / (math.sqrt(cells) * math.log10(cells)), 3)
+write(density, "KemikRelay_DensityDefinition.def", BLOCKS + "CubeBlockDensityDefinitionObjectBuilder", {"MassCurveModifier": curve}, "density")
+write(block, "KemikRelay_PowerableBlockDefinition.def", BLOCKS + "PowerableBlockDefinitionObjectBuilder", {
+      "UIData": {"Name": TITLE, "Icon": ref(icon)}, "PlacerDefinition": STANDS_ON_ITS_BASE, "MountPointGeneratorSettings": {"Directions": "Down"},
+      "Density": density, "Recipe": recipe, "RecipeEfficiency": EFFICIENCY, "BlockKind": kind, "PCU": 10,
+      "ConsumedResource": {"Type": ELECTRICITY, "Amount": 0.01}}, P_BLOCK)
+part = lambda n, show, look: {"Key": key(n), "Value": {"MeshPart": MESH, "ShowPart": show, "SetMaterial": look, "ResetToSkinMaterial": False, "ApplyOnlyWhenDamaged": False}}
+step = lambda n, ratio, parts: {"Key": key(n), "Value": {"BuildRatioLowerBound": ratio, "Model": ref(whole), "PartChanges": {"_data": parts}}}
+write(model, "KemikRelay_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
+      "Model": ref(whole),
+      "Dummies": delta([key(0x460)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.125, 0.125), xyz(1, 1, 1), None))], []),
+      "FractureModel": ref(whole), "DamagedModel": ref(whole),
+      # in raw metal while it is being welded, then as it is
+      "BuildProgressModels": [step(0x410, 0, [part(0x418, True, RAW)]), step(0x411, 0.6, [])]}, P_MODEL)
+items = lambda n, l: [{"Key": key(n + i), "Value": {"Item": item, "Amount": amount}} for i, ((item, _), amount) in enumerate(l)]
+write(recipe, "KemikRelay_CubeBlockRecipeDefinition.def", BLOCKS + "CubeBlockRecipeDefinitionObjectBuilder", {"CriticalItems": items(0x440, RECIPE), "OptionalItems": []}, P_RECIPE)
+write(kind, "KemikRelay_BlockKindDefinition.def", MENU + "BlockKindDefinitionObjectBuilder",
+      {"Name": TITLE, "Description": ABOUT, "OrderingPriority": 0, "BlockGroups": [{"Key": key(0x450), "Value": group}]}, "kind")
+write(group, "KemikRelay_BlockGroupDefinition.def", MENU + "BlockGroupDefinitionObjectBuilder",
+      {"Name": TITLE, "Order": 60, "Subcategories": [{"Key": key(0x451), "Value": INTERIOR}], "BlockKinds": []}, "group")
+# The animated model's textures (Art/content.py: the tenth model), drawn as a model without bones is.
+tex = lambda k: ref("b3e51f70-6a2c-4c1d-8e0f-5d94a7c210%02d" % k)
+write(material, "KemikRelay_Material.def", "VRage:Keen.VRage.Core.Render.Materials.Templates.PBRMaterialDefinitionObjectBuilder", {
+      "DefaultState": STILL, "PinTextures": False, "CustomTexelDensity": None, "ColorMetalTexture": tex(2), "NormalRoughnessTexture": tex(3), "ExtensionsTexture": tex(4),
+      "EmissivityMultiplier": 8}, "material")
+manifest.append((whole, MESH + ".vrm", "file")); manifest.append((icon, "RelayIcon.png", "file"))
+with open(os.path.join(OUT, "relay.txt"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# GUID | file | the stock definition it is a copy of (or kind, group, density, material, file). Written by Art/blockdefs.py.\n")
+    f.writelines(" | ".join(m) + "\n" for m in manifest)
+print(len(manifest), f"relay entries; {weight} kg of parts, mass curve {curve}")

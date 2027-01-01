@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockKindDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30401",
+    "Name": "Synapsis Inhibitor Relay",
+    "Description": "A relay of the kind that kept the Kemik Leviathan asleep. This one inhibits nothing: it is for show. With power (10 W) it hums. It stands on its base: 1 m by 1 m, 2 m high.",
+    "OrderingPriority": 0,
+    "BlockGroups": [
+      {
+        "Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40450",
+        "Value": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30402"
+      }
+    ]
+  }
+}

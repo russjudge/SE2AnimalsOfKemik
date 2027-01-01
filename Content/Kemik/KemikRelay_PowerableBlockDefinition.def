@@ -1,0 +1,28 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.PowerableBlockDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30408",
+    "UIData": {
+      "Name": "Synapsis Inhibitor Relay",
+      "Icon": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30441"
+    },
+    "PlacerDefinition": "8ce22345-33c1-4eaf-98bf-4d0d687e2b83",
+    "MountPointGeneratorSettings": {
+      "Directions": "Down"
+    },
+    "Density": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c3040b",
+    "Recipe": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c3040a",
+    "RecipeEfficiency": "30e09afc-4437-49fe-aff5-54553d05d3c4",
+    "BlockKind": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30401",
+    "PCU": 10,
+    "ConsumedResource": {
+      "Type": "bcded093-f5c0-4997-af3a-a6fbd853ad66",
+      "Amount": 0.01
+    }
+  }
+}

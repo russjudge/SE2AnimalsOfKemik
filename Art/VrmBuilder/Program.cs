@@ -1,11 +1,12 @@
 // VrmBuilder <Game2 folder> inspect <file.vrm>
 // VrmBuilder <Game2 folder> build <mesh.bin> <out.vrm>
-// VrmBuilder <Game2 folder> item <Name.mesh> <Name.anim> <movement> <first|last> <size> <out.vrm> <material GUIDs>
+// VrmBuilder <Game2 folder> item <Name.mesh> <Name.anim> <movement> <first|last|frame> <size> <out.vrm> <material GUIDs>
+// VrmBuilder <Game2 folder> block <Name.mesh> <Name.anim> <movement> <first|last|frame> <out.vrm> <x,y,z of the box's low corner> <of its high corner> <material GUIDs>
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 AppContext.SetData("Keen.VRage.Library.DefaultMetadataContextAssemblies", "VRage.Core;VRage.Core.Game;VRage.Physics");
 var game = args[0];
-if (args[1] == "item")   // lets the engine's physics run on its own, outside the game (for the collider)
+if (args[1] is "item" or "block")   // lets the engine's physics run on its own, outside the game (for the collider)
 {
     AppContext.SetData("Keen.VRage.Library.UsePerExecutionContextSingletons", true);
     Environment.SetEnvironmentVariable("PATH", game + ";" + Environment.GetEnvironmentVariable("PATH"));

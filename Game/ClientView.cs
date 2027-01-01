@@ -91,6 +91,7 @@ internal static class ClientView
                 return;
             while (Board.Events.TryDequeue(out var e))
                 Hooks.Sounds.Run(() => Voices.Play(e.Sound, e.At, e.Loud, c.Position, c.Orientation));
+            Hooks.RelayHum.Run(() => Relays.Hum(c.Position, c.Orientation));
             Hooks.Sounds.Run(() => Voices.Update(c.Position, c.Orientation));
         }
         catch (Exception e)

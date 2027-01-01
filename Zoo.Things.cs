@@ -120,6 +120,82 @@ public sealed partial class Zoo
         mare.State = "";
         Say("trap_dock", mare.Middle, 1);
         log("A Windmare is saddled.");
+        // The saddle is on the Windmare now, not in the hands.
+        if (world.Holds("Saddle")) Board.Unhand = true;
+    }
+
+    // ------------------------------------------------------------------ what a saved game keeps
+
+    private static string N(double v, string f = "0.#") => v.ToString(f, System.Globalization.CultureInfo.InvariantCulture);
+    private static string P(Vector3D v, string f = "0.#") => $"{N(v.X, f)},{N(v.Y, f)},{N(v.Z, f)}";
+
+    /// <summary>What is to be there again when a saved game is loaded, as one short line: whether animals roam, the
+    /// saddled Windmares (where, which way they face, where they are tied) and the containment vessels that stand
+    /// (where, how, open or shut, what is inside). Empty: nothing. Read back by <see cref="Restore"/>.</summary>
+    public string Keep()
+    {
+        var parts = new List<string>();
+        foreach (var b in Beasts)
+            if (b.Kind == Species.Windmare && b.Saddled && !b.Dead && !b.Done && parts.Count < 12)
+                parts.Add($"m{P(b.At)},{P(b.Facing, "0.##")},{(b.Hitched ? P(b.Post) : "")}");
+        // (A containment that is carried is written down as standing where it is: on the ground under it.)
+        foreach (var t in Things)
+            if (t.Model == "Containment" && !t.Gone && parts.Count < 24)
+                parts.Add($"c{P(ReferenceEquals(t, Carried) ? Floor(t.At, UpAt(t.At)) : t.At)},{P(t.Facing, "0.##")},{(t.Open ? 1 : 0)},{(t.Captive is { Dead: false } inside ? inside.Kind.ToString() : "")}");
+        return parts.Count == 0 && !Roam ? "" : $"1|{(Roam ? "r1" : "r0")}|{string.Join("|", parts)}".TrimEnd('|');
+    }
+
+    /// <summary>Changes when something is saddled or unsaddled, set down or taken up, caught or let go: then what is
+    /// kept is written down at once, not at the next turn.</summary>
+    public int KeepMark => (Roam ? 1 : 0) + 2 * Beasts.Count(b => b.Kind == Species.Windmare && b.Saddled && !b.Dead) + 64 * Things.Count(t => t.Model == "Containment" && !t.Gone)
+        + 4096 * Things.Count(t => t.Model == "Containment" && t.Captive != null) + 262144 * Things.Count(t => t.Model == "Containment" && t.Open) + (Carried != null ? 16777216 : 0)
+        + 33554432 * Beasts.Count(b => b.Hitched);
+
+    /// <summary>Puts back what <see cref="Keep"/> wrote down. What can't be read is left out.</summary>
+    public void Restore(string kept)
+    {
+        var parts = kept.Split('|');
+        if (parts.Length < 2 || parts[0] != "1") return;
+        int mares = 0, vessels = 0;
+        foreach (var part in parts.Skip(1))
+            try
+            {
+                if (part is "r1" or "r0") { Roam = part == "r1"; continue; }
+                var f = part[1..].Split(',');
+                double D(int i) => double.Parse(f[i], System.Globalization.CultureInfo.InvariantCulture);
+                Vector3D at = new(D(0), D(1), D(2)), way = new(D(3), D(4), D(5));
+                var up = UpAt(at);
+                way = Level(way, up);
+                way = way.Length() < .5 ? Any(up) : Vector3D.Normalize(way);
+                if (part[0] == 'm')
+                {
+                    var b = Add(Species.Windmare, at);
+                    (b.Saddled, b.Facing, b.State, b.Health) = (true, way, "", Tuning.WindmareHealth);
+                    Play(b, "idle", "mare_idle", .5);
+                    if (f.Length >= 9 && f[6] != "") (b.Hitched, b.Post) = (true, new Vector3D(D(6), D(7), D(8)));
+                    mares++;
+                }
+                else if (part[0] == 'c')
+                {
+                    bool open = f[6] == "1";
+                    // (The model rests with its hatch open, the end of that movement: a shut one shows the start of it.)
+                    var v = new Thing(++_ids, "Containment") { At = at, Up = up, Facing = way, State = "closed", Open = open, Clip = open ? "rest" : "open_hatch", Rate = 0 };
+                    Things.Add(v);
+                    if (!open && f.Length > 7 && Enum.TryParse<Species>(f[7], out var kind) && kind is Species.Tricheliped or Species.Glimmerwing)
+                    {
+                        var inside = Add(kind, at);
+                        (inside.State, inside.Keeper, v.Captive) = ("caught", v, inside);
+                        Play(inside, kind == Species.Tricheliped ? "scuttle" : "forward_flight", "", 0, .25, 0, true);
+                    }
+                    vessels++;
+                }
+            }
+            catch (Exception e) when (e is FormatException or IndexOutOfRangeException or OverflowException)
+            {
+                log($"A line of the saved game's animals can't be read ('{part}'): left out.");
+            }
+        if (mares + vessels > 0)
+            log($"From the saved game: {mares} saddled Windmare{(mares == 1 ? "" : "s")}, {vessels} containment vessel{(vessels == 1 ? "" : "s")}{(Roam ? "; animals roam" : "")}.");
     }
 
     /// <summary>The player has a saddle in their hands (and nothing carried): Windmares can be aimed at.</summary>

@@ -29,7 +29,7 @@ namespace SE2AnimalsOfKemik.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayHum = null!;
 
     public static void Declare()
     {
@@ -47,6 +47,8 @@ internal static class Hooks
         Pits = Feature.Define("Animals know where the ground is dug away", _ => { }, Life);
         Hands = Feature.Define("Trap and containment light up and take the use key", _ => { }, View);
         Items = Feature.Define("Trap, containment and saddle are items", Gear.Declare, Life);
+        Relay = Feature.Define("Synapsis Inhibitor Relay is free to build", Relays.DeclareUnlock, Models);
+        RelayHum = Feature.Define("Synapsis Inhibitor Relay hums", Relays.Declare, Models, Sounds);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =

@@ -32,6 +32,60 @@ internal sealed class Bodies(Session server)
 {
     /// <summary>The names of the grids: those left over in a save are found by them and removed.</summary>
     internal const string SaddleName = "Windmare saddle", BodyName = "Windmare body", VesselName = "Containment body";
+    /// <summary>The name of one more such grid begins like this: what follows is what a saved game is to bring back
+    /// (Zoo.Keep). That grid is saved with the world as every grid is, so each saved game has its own.</summary>
+    internal const string KeepName = "Kemik keep ";
+    private Entity? _keep;
+    /// <summary>What the saved game that was loaded had written down ("" if nothing).</summary>
+    public string Kept { get; private set; } = "";
+
+    /// <summary>Writes down what a saved game is to bring back: in the name of a box that stands deep under the
+    /// ground (made when first needed, under this place; renamed from then on; taken away when there is nothing).</summary>
+    public void Keep(string what, Vector3D under, Vector3D up)
+    {
+        if (!Works || what == Kept && (what == "" || _keep?.CompositionData != null))
+            return;
+        try
+        {
+            Kept = what;
+            if (what == "")
+            {
+                if (_keep?.CompositionData != null)
+                    server.MarkEntityForClose(_keep);
+                _keep = null;
+                return;
+            }
+            var name = new LocalizableText(KeepName + what);
+            if (_keep?.CompositionData != null && _keep.TryGet<CubeGridComponent>() is { } grid)
+            {
+                grid.DisplayName = name;
+                return;
+            }
+            if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<PrefabDefinition>(Content.BodyPrefab, out var prefab))
+                return;
+            var block = prefab.Get();
+            block.GetChildTransform() = RelativeTransform.Identity;
+            var root = server.Get<IGridPrefabProvider>().GridPrefab.Get();
+            root.OB<CubeGridComponent, CubeGridObjectBuilder>().DisplayName = name;
+            root.OB<GridPhysicsComponent, GridPhysicsObjectBuilder>().MotionType = BodyArgs.Motion.Static;
+            root.AddDirectChild(block);
+            root.OB<WorldTransformComponent, WorldTransformComponentObjectBuilder>().Transform = new WorldTransform(under - up * 40, Rig.Facing((Vector3)Vector3D.Normalize(Vector3D.Cross(up, Vector3D.Cross(up.X * up.X < .5 ? Vector3D.UnitX : Vector3D.UnitY, up))), (Vector3)up));
+            _keep = server.Get<IEntitySpawner>().SpawnEntity(root);
+            if (!_saidKeep)
+            {
+                _saidKeep = true;
+                Log.Write("What a saved game is to bring back is written into the world (a box 40 m under the ground).");
+            }
+        }
+        catch (Exception e)
+        {
+            if (_keepErrors++ < 3)
+                Log.Write($"Writing down what a saved game is to bring back failed: {e.GetBaseException().Message}");
+        }
+    }
+
+    private bool _saidKeep;
+    private int _keepErrors;
     /// <summary>Where the rider sits, from the block's middle (its "Seat" dummy, see Art\blockdefs.py): up and ahead.</summary>
     internal const double SeatHigh = .24, SeatAhead = .216;
 
@@ -372,11 +426,21 @@ internal sealed class Bodies(Session server)
         {
             int gone = 0;
             foreach (var e in server.GetEntitiesOfType<CubeGridComponent>().ToList())
-                if (e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText is SaddleName or BodyName or VesselName)
+            {
+                if (e.TryGet<CubeGridComponent>() is not { } g || g.DisplayName.RawText is not { } name)
+                    continue;
+                if (name.StartsWith(KeepName, StringComparison.Ordinal) && _keep == null)
+                {
+                    // What this saved game wrote down: the box stays, and is written on again.
+                    (_keep, Kept) = (e, name[KeepName.Length..]);
+                    Log.Write($"The saved game wrote down: {Kept}");
+                }
+                else if (name is SaddleName or BodyName or VesselName || name.StartsWith(KeepName, StringComparison.Ordinal))
                 {
                     server.MarkEntityForClose(e);
                     gone++;
                 }
+            }
             if (gone > 0)
                 Log.Write($"{gone} Windmare bodies left over from a save removed.");
         }

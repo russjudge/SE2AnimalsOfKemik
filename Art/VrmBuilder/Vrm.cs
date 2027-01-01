@@ -10,16 +10,22 @@ static class Vrm
 {
     public static int Run(string[] a)
     {
-        if (a[0] == "item") Colliders.Start();
+        if (a[0] is "item" or "block") Colliders.Start();
         else if (!BumpAllocator.Instance.Initialized) BumpAllocator.Instance.Initialize();
         return a[0] == "inspect" ? Inspect(a[1])
             : a[0] == "item" ? Item(a[1], a[2], a[3], a[4], float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture), a[6], a[7..].Select(Guid.Parse).ToArray())
+            : a[0] == "block" ? Item(a[1], a[2], a[3], a[4], 1, a[5], a[8..].Select(Guid.Parse).ToArray(), Corner(a[6]), Corner(a[7]))
             : Build(a[1], a[2], a[3..].Select(Guid.Parse).ToArray());
     }
 
     /// <summary>Writes a model that doesn't move, for an item in the hand or lying on the ground: the skinned model held in
     /// one frame of one movement, its middle at the origin, in the given size, with a box to collide with.</summary>
-    static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials)
+    static Vector3 Corner(string s) { var p = s.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new Vector3(p[0], p[1], p[2]); }
+
+    /// <summary>With lo and hi: a block's model instead. The model stands on the floor of that box (metres about the
+    /// block's own middle, every face on a plane 0.125 + k * 0.25 as the game's cells are), in the middle of it, and the
+    /// box is what it collides with - and what the game works out the block's cells from.</summary>
+    static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials, Vector3? lo = null, Vector3? hi = null)
     {
         float[] pose = null;
         using (var m = new BinaryReader(File.OpenRead(movements)))
@@ -33,7 +39,7 @@ static class Vrm
                 var all = m.ReadBytes(frames * nb * 40);
                 if (cn != clip) continue;
                 pose = new float[nb * 10];
-                System.Buffer.BlockCopy(all, (which == "last" ? frames - 1 : 0) * nb * 40, pose, 0, nb * 40);
+                System.Buffer.BlockCopy(all, (which == "last" ? frames - 1 : which == "first" ? 0 : Math.Min(int.Parse(which), frames - 1)) * nb * 40, pose, 0, nb * 40);
             }
         }
         if (pose == null) throw new ArgumentException($"{movements} has no movement '{clip}'");
@@ -91,10 +97,26 @@ static class Vrm
                 Tangents = used.Select(i => VertexFormatHelper.PackTangentSignB4(tangents[i])).ToArray(), TexCoords = used.Select(i => uv[i]).ToArray(), TriangleIndices = kept.Select(i => slot[i]).ToArray() }, keptCounts);
         }
         var middle = (min + max) * 0.5f; var half = (max - min) * 0.5f * scale;
-        foreach (var d in data)
-            for (int i = 0; i < d.V.Vertices.Length; i++) d.V.Vertices[i] = (d.V.Vertices[i] - middle) * scale;
         var box = new BoundingBox(-half, half);
-        byte[] collider = Colliders.Box(half);
+        byte[] collider; (byte[] Collider, MeshMaterialId[] Materials)? precise = null;
+        if (lo is { } low && hi is { } high)
+        {
+            // the model's own origin is the middle of what it stands on
+            var shift = new Vector3((low.X + high.X) * 0.5f, low.Y, (low.Z + high.Z) * 0.5f);
+            foreach (var d in data)
+                for (int i = 0; i < d.V.Vertices.Length; i++) d.V.Vertices[i] += shift;
+            if (min.X + shift.X < low.X - .002f || max.X + shift.X > high.X + .002f || min.Y + shift.Y < low.Y - .002f || max.Y + shift.Y > high.Y + .002f || min.Z + shift.Z < low.Z - .002f || max.Z + shift.Z > high.Z + .002f)
+                Console.WriteLine($"  {name}: the model ({min + shift} to {max + shift}) reaches out of its box");
+            box = new BoundingBox(low, high); half = (high - low) * 0.5f;
+            collider = Colliders.Box(half, (low + high) * 0.5f);
+            precise = Colliders.PreciseBox(low, high, partNames[0]);
+        }
+        else
+        {
+            foreach (var d in data)
+                for (int i = 0; i < d.V.Vertices.Length; i++) d.V.Vertices[i] = (d.V.Vertices[i] - middle) * scale;
+            collider = Colliders.Box(half);
+        }
         using var stream = File.Create(output);
         using (var w = ModelSerializationHelper.GetModelWriter(stream, output))
         {
@@ -103,11 +125,19 @@ static class Vrm
             float far = Math.Max(half.Length() * 2, 0.3f);
             w.WriteModelData(new ModelData
             {
-                BoundingBox = box, BoundingSphere = new BoundingSphere(Vector3.Zero, half.Length()),
+                BoundingBox = box, BoundingSphere = new BoundingSphere((box.Min + box.Max) * 0.5f, half.Length()),
                 MaterialAssignments = assign, MaterialStateOverrides = new(),
                 LODs = Enumerable.Range(0, lods).Select(l => new ModelData.LOD { Distance = l == 0 ? 0 : l == 1 ? far * 12 : far * 40 }).ToArray(),
             });
-            using (var c = w.WriteColliders()) c.WriteColliderData(collider);
+            using (var c = w.WriteColliders())
+            {
+                c.WriteColliderData(collider);
+                if (precise is { } exact)
+                {
+                    c.WriteColliderPreciseData(exact.Collider);
+                    c.WriteColliderPreciseAuxData(new PreciseColliderAuxData { PreciseColliderMaterialMap = exact.Materials });
+                }
+            }
             for (int l = 0; l < lods; l++)
             {
                 using var o = w.WriteLOD(l);

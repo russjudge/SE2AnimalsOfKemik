@@ -22,7 +22,7 @@ internal static class Content
     /// <summary>One line of manifest.txt, blocks.txt or items.txt. Kind: material, glass, file, kind, the GUID of the
     /// stock definition this one is a copy of, "like" + the GUID of a stock definition of the same kind (this one is its
     /// own), or "override" + the GUID of the stock definition this one changes.</summary>
-    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false)
+    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false, bool Relay = false)
     {
         public bool Material => Kind is "material" or "glass";
         public Guid? Parent => Guid.TryParse(Kind, out var g) ? g : null;
@@ -30,7 +30,9 @@ internal static class Content
         public Guid? Changes => Named("override ");
         /// <summary>The stock definition this one needs the game to have.</summary>
         public Guid? Stock => Parent ?? Like ?? Changes;
-        public bool Block => !Item && (Kind == "kind" || Parent != null);
+        public bool Block => !Item && !Relay && (Kind == "kind" || Parent != null);
+        /// <summary>A definition of the block the player builds (relay.txt): all but its files and its material.</summary>
+        public bool RelayPart => Relay && Kind != "file" && !Material;
         private Guid? Named(string word) => Kind.StartsWith(word) && Guid.TryParse(Kind.AsSpan(word.Length), out var g) ? g : null;
     }
 
@@ -41,8 +43,12 @@ internal static class Content
     /// <summary>The three items (Art/itemdefs.py), and the two throws.</summary>
     public static readonly Guid TrapItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50101"), VesselItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50201"), SaddleItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50301"),
         TrapThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50110"), VesselThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50210"), SaddleThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310");
+    /// <summary>The Synapsis Inhibitor Relay, a block the player builds (Art/blockdefs.py): its block definition and its two compositions.</summary>
+    public static readonly Guid RelayBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30408"), RelayServer = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30406"), RelayClient = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30407");
     /// <summary>The world that is loading or loaded has those blocks.</summary>
     public static volatile bool Blocks;
+    /// <summary>The world that is loading or loaded has the relay block.</summary>
+    public static volatile bool Relay;
     /// <summary>The world that is loading or loaded has the items.</summary>
     public static volatile bool Items;
 
@@ -74,8 +80,10 @@ internal static class Content
             return;
         // blocks.txt may be missing: then the animals have no bodies and the rider is carried, nothing else.
         // items.txt too: then trap, containment and saddle are not items, and the test keys make them as before.
-        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt");
-        _entries = Read(manifest, false).Concat(File.Exists(blocks) ? Read(blocks, false) : []).Concat(File.Exists(items) ? Read(items, true) : []).ToArray();
+        // relay.txt too: then there is no Synapsis Inhibitor Relay to build.
+        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt"), relay = Path.Combine(Folder, "relay.txt");
+        _entries = Read(manifest, false).Concat(File.Exists(blocks) ? Read(blocks, false) : []).Concat(File.Exists(items) ? Read(items, true) : [])
+            .Concat(File.Exists(relay) ? Read(relay, false).Select(e => e with { Relay = true }) : []).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }
@@ -118,15 +126,25 @@ internal static class Content
         // (Without the plugin's own throw they would be things that can be made and thrown, and do nothing.)
         if (lost.Count > 0 || hasItems || !Hooks.Items.On)
             items.Clear();
-        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0)
+        // And for the relay block.
+        var relay = _entries.Where(e => e.RelayPart).ToList();
+        var missing = relay.Where(e => e.Parent is { } p && !known.ContainsKey(p)).Select(e => e.Parent!.Value).Distinct().ToList();
+        if (missing.Count > 0)
+            Log.Write($"The Synapsis Inhibitor Relay is left out: this game build no longer has {string.Join(", ", missing)}.");
+        bool hasRelay = relay.Count > 0 && known.ContainsKey(RelayBlock);
+        if (missing.Count > 0 || hasRelay)
+            relay.Clear();
+        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0 && relay.Count == 0)
         {
-            (Ready, Blocks, Items) = (true, has, hasItems);
+            (Ready, Blocks, Items, Relay) = (true, has, hasItems, hasRelay);
             return before; // already in the list
         }
         RegisterFiles();
         var list = ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToList();
-        var added = blocks.Concat(items).ToList();
+        var added = blocks.Concat(items).Concat(relay).ToList();
         list.AddRange(added.Where(e => e.Kind == "kind").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
+        list.AddRange(added.Where(e => e.Kind == "group").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockGroupDefinition))));
+        list.AddRange(added.Where(e => e.Kind == "density").Select(e => new DefinitionLoadingData(e.Id, typeof(Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockDensityDefinition))));
         list.AddRange(added.Where(e => e.Like != null).Select(e => new DefinitionLoadingData(e.Id, known[e.Like!.Value].Type)));
         // Each copy names the stock definition it is a copy of, each change the one it changes, and that one has to
         // list them.
@@ -139,8 +157,8 @@ internal static class Content
                 stock.PartialKind, stock.BaseGuid, stock.Flags));
         }
         var merged = world.MergeWith(new DefinitionList(list.ToArray()), out _);
-        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
-        (Ready, Blocks, Items) = (true, has || blocks.Count > 0, hasItems || items.Count > 0);
+        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")}{(relay.Count > 0 ? ", the Synapsis Inhibitor Relay block" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
+        (Ready, Blocks, Items, Relay) = (true, has || blocks.Count > 0, hasItems || items.Count > 0, hasRelay || relay.Count > 0);
         if (Items)
             Gear.Texts();
         return new DefinitionListLocator(merged);
