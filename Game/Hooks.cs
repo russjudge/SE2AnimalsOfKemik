@@ -25,11 +25,14 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Pits    - where the Leviathan dug, animals stop at the edge and fall if the ground goes from under them.
 ///   Hands   - a trap or containment the player aims at lights up and takes the key for using things.
 ///   Items   - trap, containment and saddle are items of the game: made in the Gear Forge, trap and containment thrown from the hand.
+///   Quest   - the contract "Animal Research Station": offered at Dustspire Junction, its stations put up on Kemik.
+///   Pads    - opening one of the contract's datapads is noticed (without it only the test key moves the contract on).
+///   Marker  - the contract's objective is a marker on the HUD.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayHum = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!;
 
     public static void Declare()
     {
@@ -48,7 +51,10 @@ internal static class Hooks
         Hands = Feature.Define("Trap and containment light up and take the use key", _ => { }, View);
         Items = Feature.Define("Trap, containment and saddle are items", Gear.Declare, Life);
         Relay = Feature.Define("Synapsis Inhibitor Relay is free to build", Relays.DeclareUnlock, Models);
-        RelayHum = Feature.Define("Synapsis Inhibitor Relay hums", Relays.Declare, Models, Sounds);
+        RelayLive = Feature.Define("Synapsis Inhibitor Relay: its lights move, and it hums", Relays.Declare, Models);
+        Quest = Feature.Define("Contract: Animal Research Station", _ => { }, Life);
+        Pads = Feature.Define("Reading a datapad moves the contract on", Mission.Declare, Quest);
+        Marker = Feature.Define("The contract's objective is marked", _ => { }, View, Quest);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
@@ -58,7 +64,7 @@ internal static class Hooks
         ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "three animal traps into your inventory (where they are not items: throws one)"),
         ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
         ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "an animal containment and a saddle into your inventory (where they are not items: puts a containment in front of you)"),
-        ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off"),
+        ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off (with Control: the contract's next step, for testing; with Shift: the contract's objective 300 m ahead of you, for testing)"),
         ("drop", "Keyboard::D0", Ask.Drop, "put down the full trap or the containment you carry (the game's key for empty hands)"),
     ];
     private static readonly DigitalInput[] AskKeys = Asks.Select(a => PluginKeys.Get(a.Id, a.Default)).ToArray();
@@ -109,12 +115,24 @@ internal static class Hooks
             bool down = kb.GetDigitalState(AskKeys[i]);
             // (The key for empty hands is the plugin's only while something is carried, and not while a screen is open.)
             if (down && !Down[i] && (Asks[i].What != Ask.Drop || Board.Carrying && !CursorShown()))
-                Board.Orders.Enqueue(new Order(Asks[i].What switch
+            {
+                bool off = kb.GetDigitalState(Off), tie = kb.GetDigitalState(Tie);
+                // The contract's keys: they count wherever the player is.
+                if (Asks[i].What == Ask.Use && !off && !tie && Board.Offer && Quest.On)
+                    Board.Deeds.Enqueue(Ask.ContractAccept);
+                else if (Asks[i].What == Ask.Roam && (off || tie))
                 {
-                    Ask.Use => kb.GetDigitalState(Off) ? Ask.Unsaddle : kb.GetDigitalState(Tie) ? Ask.Hitch : Ask.Use,
-                    Ask.Summon when kb.GetDigitalState(Off) => Ask.Breach,
-                    var what => what,
-                }));
+                    if (Quest.On)
+                        Board.Deeds.Enqueue(off ? Ask.ContractNext : Ask.ContractNear);
+                }
+                else
+                    Board.Orders.Enqueue(new Order(Asks[i].What switch
+                    {
+                        Ask.Use => off ? Ask.Unsaddle : tie ? Ask.Hitch : Ask.Use,
+                        Ask.Summon when off => Ask.Breach,
+                        var what => what,
+                    }));
+            }
             Down[i] = down;
         }
         // The key for using things, on the trap or containment that is lit up (not while a screen has the keys).

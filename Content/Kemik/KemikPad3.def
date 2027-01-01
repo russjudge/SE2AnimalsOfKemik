@@ -1,0 +1,19 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.Datapads.DatapadDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c60301",
+    "DisplayName": "AnimalsOfKemik_Pad3Name",
+    "Description": "AnimalsOfKemik_Pad3Subject",
+    "Sender": "AnimalsOfKemik_Pad3From",
+    "Recipient": "AnimalsOfKemik_PadTo",
+    "Date": "AnimalsOfKemik_PadDate",
+    "Title": "AnimalsOfKemik_Pad3Subject",
+    "Subject": "AnimalsOfKemik_Pad3Subject",
+    "Content": "AnimalsOfKemik_Pad3Text"
+  }
+}

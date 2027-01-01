@@ -10,19 +10,30 @@ using SE2Core;
 namespace SE2AnimalsOfKemik.Game;
 
 /// <summary>
-/// The Synapsis Inhibitor Relay, a block the player builds (Art\blockdefs.py; decorative). The game draws it and lets
-/// it be built; here it is only made free to build in survival, and the ones that have power hum. The hum is the
-/// plugin's own sound, played where each relay of the client's world is.
+/// The Synapsis Inhibitor Relay, a block the player builds (Art\blockdefs.py; decorative). The game draws its cabinet
+/// and lets it be built. Here it is made free to build in survival, and what moves of it - its lights and its screen,
+/// a model of their own (Art\blocks.ps1) - is drawn over every relay of the client's world that is built far enough to
+/// work: with power the lights chase and it hums, without they are off but for the standby light.
 /// </summary>
 internal static class Relays
 {
+    private sealed class Light
+    {
+        public int Id, Serial;
+        public bool On;
+        public double Since;
+    }
+
     private static readonly object Gate = new();
-    private static readonly Dictionary<PowerableBlockComponent, int> OnClient = new();
-    private static volatile KeyValuePair<PowerableBlockComponent, int>[] _client = [];
-    private static readonly System.Collections.Concurrent.ConcurrentQueue<int> Gone = new();
+    private static readonly Dictionary<PowerableBlockComponent, Light> OnClient = new();
+    private static volatile KeyValuePair<PowerableBlockComponent, Light>[] _client = [];
+    private static readonly List<Shown> Drawn = new();
     private static FieldInfo? _side;
-    private static int _next = 2_000_000;   // the ids of their voices: clear of the animals' and the things'
-    private static bool _said;
+    private static int _next = 2_000_000;   // their numbers as they are drawn and heard: clear of the animals' and the things'
+    private static bool _said, _saidOn;
+
+    /// <summary>Where the model stands in the block: the middle of the floor of its box (Art\blocks.ps1).</summary>
+    private static readonly Vector3D Foot = new(.125, -.875, .125);
 
     public static void Declare(Feature f)
     {
@@ -31,7 +42,7 @@ internal static class Relays
         f.Prefix(typeof(PowerableBlockComponent), "OnBeforeRemovedFromScene", typeof(Relays), nameof(Removed));
     }
 
-    /// <summary>(A feature of its own: the block stays free to build should the sounds stop working.)</summary>
+    /// <summary>(A feature of its own: the block stays free to build should drawing its lights stop working.)</summary>
     public static void DeclareUnlock(Feature f) =>
         f.Postfix("Keen.Game2.Simulation.GameSystems.Progression.ProgressionSessionComponent", "IsBlockUnlocked", typeof(Relays), nameof(Unlocked));
 
@@ -42,7 +53,7 @@ internal static class Relays
             return;
         lock (Gate)
         {
-            OnClient[__instance] = Interlocked.Increment(ref _next);
+            OnClient[__instance] = new Light { Id = Interlocked.Increment(ref _next) };
             _client = [.. OnClient];
         }
     }
@@ -52,11 +63,8 @@ internal static class Relays
         if (__instance.Definition?.Guid != Content.RelayBlock)
             return;
         lock (Gate)
-            if (OnClient.Remove(__instance, out int id))
-            {
+            if (OnClient.Remove(__instance))
                 _client = [.. OnClient];
-                Gone.Enqueue(id);
-            }
     }
 
     /// <summary>In survival the block needs no research. (Until the contract locks it: then this asks the contract.)</summary>
@@ -66,12 +74,13 @@ internal static class Relays
             __result = true;
     }
 
-    /// <summary>Every frame of the client: each relay that is switched on and has power hums where it stands.</summary>
-    public static void Hum(Vector3D ear, Quaternion head)
+    /// <summary>Every frame of the client: what is to be drawn over the relays, and heard from them.</summary>
+    public static IReadOnlyList<Shown> Lights(double now)
     {
-        while (Gone.TryDequeue(out int id))
-            Voices.Forget(id);
-        foreach (var (block, id) in _client)
+        Drawn.Clear();
+        if (!Content.Has("RelayLights"))
+            return Drawn;
+        foreach (var (block, light) in _client)
         {
             var e = block.Entity;
             if (e?.CompositionData == null)
@@ -80,19 +89,23 @@ internal static class Relays
                 lock (Gate)
                     if (OnClient.Remove(block))
                         _client = [.. OnClient];
-                Voices.Forget(id);
                 continue;
             }
+            if (!block.Functional)
+                continue;   // still being welded, or shot to pieces: the cabinet alone
             bool on = block.Enabled && block.Supplied;
-            // (the block's own place is near the foot of the cabinet: the hum comes from a metre up)
+            if (on != light.On || light.Serial == 0)
+                (light.On, light.Serial, light.Since) = (on, light.Serial + 1, now);
             var pose = e.Data.GetWorldTransform();
-            var at = pose.Position + Vector3D.Transform(new Vector3D(.125, .4, .125), pose.Orientation);
-            Voices.Say(id, on ? "relay_hum" : "", 1, true, at, .45, ear, head);
-            if (on && !_said)
+            var q = pose.Orientation;
+            Drawn.Add(new Shown(light.Id, "RelayLights", pose.Position + Vector3D.Transform(Foot, q), Vector3.Transform(Vector3.Up, q), Vector3.Transform(Vector3.Forward, q),
+                on ? "activate" : "disabled", light.Serial, (float)(now - light.Since), 1, true, 1, on ? "relay_hum" : "", .45f, false));
+            if (!_said || on && !_saidOn)
             {
-                _said = true;
-                Log.Write("A Synapsis Inhibitor Relay has power: it hums.");
+                Log.Write(on ? "A Synapsis Inhibitor Relay has power: its lights chase and it hums." : "A Synapsis Inhibitor Relay without power: its lights are off.");
+                (_said, _saidOn) = (true, _saidOn || on);
             }
         }
+        return Drawn;
     }
 }

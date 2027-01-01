@@ -9,12 +9,19 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ASSETS = os.path.join(HERE, '
 SPECS = {'Saddle': ('futuristic-saddle-v3.glb', (-.9, -1.3, .55)), 'Trap': ('wildlife-capture-pod.glb', (-.9, -1.3, .75)),
          'Containment': ('wildlife-containment-vessel-v2.glb', (-1.1, -1.2, .6)),
          # the block: seen from its front (+y here... the .glb's front is +z, Blender's -y), with its lights on
-         'Relay': ('relay-07.glb', (-.8, -1.4, .45))}
+         'Relay': ('relay-07.glb', (-.8, -1.4, .45)),
+         # the animals, for the screen of the first research station (pictures.ps1): "blender ... -- <Name> <folder> lcd"
+         'Tricheliped': ('alien-tripod-v4.glb', (-.9, -1.3, .6)), 'Vorathorn': ('alien-tree-animated.glb', (-.7, -1.4, .3)),
+         'Windmare': ('five-legged-mount-v2.glb', (-1.2, -1.1, .35)), 'Skrillhop': ('alien-bird-v4.glb', (-1.1, -1.2, .25)),
+         'Glimmerwing': ('alien-dragonfly-v10.glb', (-.8, -1.2, .8))}
 FRAME = {'Relay': 18}       # how far into the first movement (of 30 frames a second)
 SIZE = 200
 
 
-def main(name, out):
+def main(name, out, lcd=False):
+    """lcd: a picture for a screen instead - <Name>Pic.dds, 1024 x 512 as the wide screen's own pixels are: the animal
+    in the right half on a dark ground, the left half left dark for the words."""
+    SIZE = 512 if lcd else 200
     src, eye = SPECS[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -51,14 +58,21 @@ def main(name, out):
     k = cam.constraints.new('TRACK_TO'); k.target = t
     for rot, energy in (((.8, .2, 2.4), 4.5), ((1.2, 0, -1.0), 1.5)):
         sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sc.collection.objects.link(sun); sun.rotation_euler = rot; sun.data.energy = energy
-    sc.world = bpy.data.worlds.new('w'); sc.world.color = (.35, .37, .4)
+    sc.world = bpy.data.worlds.new('w'); sc.world.color = (.05, .07, .08) if lcd else (.35, .37, .4)
     sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = SIZE; sc.render.resolution_y = SIZE; sc.render.resolution_percentage = 100
-    sc.render.film_transparent = True; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
+    sc.render.film_transparent = not lcd; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
     png = os.path.join(bpy.app.tempdir, name + 'Icon.png')
     sc.render.filepath = png; bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(png)
     px = np.array(im.pixels[:], np.float32).reshape(SIZE, SIZE, 4)[::-1]       # as stored (sRGB), top row first
     print(f'{name}: covers {float((px[..., 3] > .5).mean()):.2f} of the picture')
+    if lcd:
+        wide = np.empty((SIZE, SIZE * 2, 4), np.float32); wide[:] = px[2, 2]; wide[:, SIZE:] = px
+        # (the seam: the render's left edge runs out into the ground colour over 48 pixels)
+        k = np.clip(np.arange(SIZE, dtype=np.float32) / 48, 0, 1)[None, :, None]
+        wide[:, SIZE:] = px[2, 2] * (1 - k) + px * k
+        px = wide
+    H, W = px.shape[:2]
     data, n = b'', 0
     while True:
         data += np.clip(px * 255 + .5, 0, 255).astype(np.uint8).tobytes(); n += 1
@@ -69,13 +83,13 @@ def main(name, out):
         a2 = (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
         c2 = (c[::2, ::2] + c[1::2, ::2] + c[::2, 1::2] + c[1::2, 1::2]) / 4
         px = np.concatenate([c2 / np.maximum(a2, 1e-5), a2], 2)
-    hd = struct.pack('<4s7I44x', b'DDS ', 124, 0x2100F, SIZE, SIZE, SIZE * 4, 1, n)
+    hd = struct.pack('<4s7I44x', b'DDS ', 124, 0x2100F, H, W, W * 4, 1, n)
     hd += struct.pack('<2I4s5I', 32, 4, b'DX10', 0, 0, 0, 0, 0) + struct.pack('<5I', 0x401008, 0, 0, 0, 0)
     hd += struct.pack('<5I', 29, 3, 0, 1, 0)                                     # R8G8B8A8 sRGB, as the game's item pictures
-    open(os.path.join(out, name + 'Icon.png'), 'wb').write(hd + data)
-    import shutil; shutil.copy(png, os.path.join(os.environ.get('TEMP', '.'), 'animals-of-kemik', name + 'Icon_look.png'))
+    open(os.path.join(out, name + ('Pic.dds' if lcd else 'Icon.png')), 'wb').write(hd + data)
+    import shutil; shutil.copy(png, os.path.join(os.environ.get('TEMP', '.'), 'animals-of-kemik', name + ('Pic_look.png' if lcd else 'Icon_look.png')))
 
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
-    main(a[0], a[1])
+    main(a[0], a[1], len(a) > 2 and a[2] == 'lcd')

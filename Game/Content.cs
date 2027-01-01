@@ -22,7 +22,7 @@ internal static class Content
     /// <summary>One line of manifest.txt, blocks.txt or items.txt. Kind: material, glass, file, kind, the GUID of the
     /// stock definition this one is a copy of, "like" + the GUID of a stock definition of the same kind (this one is its
     /// own), or "override" + the GUID of the stock definition this one changes.</summary>
-    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false, bool Relay = false)
+    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false, bool Relay = false, bool Pad = false)
     {
         public bool Material => Kind is "material" or "glass";
         public Guid? Parent => Guid.TryParse(Kind, out var g) ? g : null;
@@ -30,7 +30,7 @@ internal static class Content
         public Guid? Changes => Named("override ");
         /// <summary>The stock definition this one needs the game to have.</summary>
         public Guid? Stock => Parent ?? Like ?? Changes;
-        public bool Block => !Item && !Relay && (Kind == "kind" || Parent != null);
+        public bool Block => !Item && !Relay && !Pad && (Kind == "kind" || Parent != null);
         /// <summary>A definition of the block the player builds (relay.txt): all but its files and its material.</summary>
         public bool RelayPart => Relay && Kind != "file" && !Material;
         private Guid? Named(string word) => Kind.StartsWith(word) && Guid.TryParse(Kind.AsSpan(word.Length), out var g) ? g : null;
@@ -49,6 +49,8 @@ internal static class Content
     public static volatile bool Blocks;
     /// <summary>The world that is loading or loaded has the relay block.</summary>
     public static volatile bool Relay;
+    /// <summary>The contract's datapads are items of this world.</summary>
+    public static volatile bool Pads;
     /// <summary>The world that is loading or loaded has the items.</summary>
     public static volatile bool Items;
 
@@ -64,6 +66,8 @@ internal static class Content
 
     public static bool Has(string name) => _entries.Any(e => e.File == name + ".vrm");
     public static Guid Model(string name) => _entries.First(e => e.File == name + ".vrm").Id;
+    /// <summary>An animal's picture for a screen (Art\pictures.ps1), if there is one.</summary>
+    public static Guid? Picture(string name) => _entries.FirstOrDefault(e => e.File == name + "Pic.dds") is { File: not null } e ? e.Id : null;
 
     public static void Declare(Feature f)
     {
@@ -81,9 +85,11 @@ internal static class Content
         // blocks.txt may be missing: then the animals have no bodies and the rider is carried, nothing else.
         // items.txt too: then trap, containment and saddle are not items, and the test keys make them as before.
         // relay.txt too: then there is no Synapsis Inhibitor Relay to build.
-        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt"), relay = Path.Combine(Folder, "relay.txt");
+        // pads.txt too: then the contract's stations have no datapads and their screens no pictures.
+        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt"), relay = Path.Combine(Folder, "relay.txt"), pads = Path.Combine(Folder, "pads.txt");
         _entries = Read(manifest, false).Concat(File.Exists(blocks) ? Read(blocks, false) : []).Concat(File.Exists(items) ? Read(items, true) : [])
-            .Concat(File.Exists(relay) ? Read(relay, false).Select(e => e with { Relay = true }) : []).ToArray();
+            .Concat(File.Exists(relay) ? Read(relay, false).Select(e => e with { Relay = true }) : [])
+            .Concat(File.Exists(pads) ? Read(pads, false).Select(e => e with { Pad = true }) : []).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }
@@ -134,14 +140,26 @@ internal static class Content
         bool hasRelay = relay.Count > 0 && known.ContainsKey(RelayBlock);
         if (missing.Count > 0 || hasRelay)
             relay.Clear();
-        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0 && relay.Count == 0)
+        // And for the contract's datapads: copies of the game's base datapad.
+        var pads = _entries.Where(e => e.Pad && e.Parent != null).ToList();
+        bool hasPads = pads.Count > 0 && known.ContainsKey(pads[0].Id);
+        if (pads.Any(e => !known.ContainsKey(e.Parent!.Value)))
         {
-            (Ready, Blocks, Items, Relay) = (true, has, hasItems, hasRelay);
+            Log.Write("The contract's datapads are left out: this game build no longer has its base datapad.");
+            pads.Clear();
+        }
+        else if (hasPads)
+            pads.Clear();
+        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0 && relay.Count == 0 && pads.Count == 0)
+        {
+            (Ready, Blocks, Items, Relay, Pads) = (true, has, hasItems, hasRelay, hasPads);
+            if (Pads)
+                Gear.Words();
             return before; // already in the list
         }
         RegisterFiles();
         var list = ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToList();
-        var added = blocks.Concat(items).Concat(relay).ToList();
+        var added = blocks.Concat(items).Concat(relay).Concat(pads).ToList();
         list.AddRange(added.Where(e => e.Kind == "kind").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
         list.AddRange(added.Where(e => e.Kind == "group").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockGroupDefinition))));
         list.AddRange(added.Where(e => e.Kind == "density").Select(e => new DefinitionLoadingData(e.Id, typeof(Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockDensityDefinition))));
@@ -157,10 +175,12 @@ internal static class Content
                 stock.PartialKind, stock.BaseGuid, stock.Flags));
         }
         var merged = world.MergeWith(new DefinitionList(list.ToArray()), out _);
-        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")}{(relay.Count > 0 ? ", the Synapsis Inhibitor Relay block" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
-        (Ready, Blocks, Items, Relay) = (true, has || blocks.Count > 0, hasItems || items.Count > 0, hasRelay || relay.Count > 0);
+        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")}{(relay.Count > 0 ? ", the Synapsis Inhibitor Relay block" : "")}{(pads.Count > 0 ? $", {pads.Count} datapads of the contract" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
+        (Ready, Blocks, Items, Relay, Pads) = (true, has || blocks.Count > 0, hasItems || items.Count > 0, hasRelay || relay.Count > 0, hasPads || pads.Count > 0);
         if (Items)
             Gear.Texts();
+        if (Pads)
+            Gear.Words();
         return new DefinitionListLocator(merged);
     }
 

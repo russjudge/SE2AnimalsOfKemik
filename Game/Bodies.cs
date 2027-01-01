@@ -43,7 +43,8 @@ internal sealed class Bodies(Session server)
     /// ground (made when first needed, under this place; renamed from then on; taken away when there is nothing).</summary>
     public void Keep(string what, Vector3D under, Vector3D up)
     {
-        if (!Works || what == Kept && (what == "" || _keep?.CompositionData != null))
+        // (Not "Works": the Windmares' boxes failing is no reason to stop writing down the contract.)
+        if (!Content.Blocks || what == Kept && (what == "" || _keep?.CompositionData != null))
             return;
         try
         {

@@ -290,6 +290,10 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
 
     // ------------------------------------------------------------------ one tick
 
+    /// <summary>Things that are not the animals' to aim at and use (a station's buttons): the contract's.</summary>
+    public Func<PlayerView, Aim?>? AimElsewhere;
+    public Action<int>? UseElsewhere;
+
     public void Step(List<Person> people, PlayerView view, bool near)
     {
         Now += Dt;
@@ -358,6 +362,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         // (Every tick, and only a new one when it changes: the client compares it.)
         _saddleInHand = Mount == null && Carried == null && view.OnFoot && world.Holds("Saddle");
         var aim = (Things.Count > 0 || _saddleInHand) && Aimed(view) is { } a ? new Aim(IdOf(a.On!), a.What) : null;
+        aim ??= AimElsewhere?.Invoke(view);
         if (aim != Board.Aimed)
             Board.Aimed = aim;
         Board.Riding = Mount != null;

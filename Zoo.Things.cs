@@ -90,7 +90,8 @@ public sealed partial class Zoo
                 break;
             case Ask.UseAimed:
                 // The game's own key for using things, on what the player aims at (and only if that is still so).
-                if (Aimed(view) is { } aimed && IdOf(aimed.On!) == o.Id) Do(aimed, view, look);
+                if (o.Id <= -900000) UseElsewhere?.Invoke(o.Id);
+                else if (Aimed(view) is { } aimed && IdOf(aimed.On!) == o.Id) Do(aimed, view, look);
                 break;
             case Ask.Drop:
                 // The key that empties the hands: what is carried before the player is put down.

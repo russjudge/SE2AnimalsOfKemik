@@ -76,8 +76,10 @@ internal static class ClientView
             Hooks.Camera.Run(RideCamera.Tick);
             var camera = See();
             // (No prompt while the player has no body to look from: on the death screen the aim is a stale one.)
-            Prompt.Show(client, Hooks.Hands.On && !Board.Riding && Board.Player != null ? Board.Aimed?.What : null);
-            Draw(dt, camera);
+            Prompt.Show(client, Hooks.Hands.On && !Board.Riding && Board.Player != null ? Board.Aimed?.What ?? (Board.Offer ? "accept" : null) : null);
+            if (Hooks.Marker.On)
+                Marks.Tick(client, now);
+            Draw(dt, camera, now);
             // How the game keeps up with what is drawn: the answer to "how big can a herd be".
             (_frames, _slowest) = (_frames + 1, Math.Max(_slowest, now - _last0));
             _last0 = now;
@@ -91,7 +93,6 @@ internal static class ClientView
                 return;
             while (Board.Events.TryDequeue(out var e))
                 Hooks.Sounds.Run(() => Voices.Play(e.Sound, e.At, e.Loud, c.Position, c.Orientation));
-            Hooks.RelayHum.Run(() => Relays.Hum(c.Position, c.Orientation));
             Hooks.Sounds.Run(() => Voices.Update(c.Position, c.Orientation));
         }
         catch (Exception e)
@@ -127,18 +128,28 @@ internal static class ClientView
         return camera;
     }
 
-    private static void Draw(float dt, WorldTransform? camera)
+    private static readonly IReadOnlyList<Shown> Nothing = Array.Empty<Shown>();
+
+    private static void Draw(float dt, WorldTransform? camera, double now)
     {
-        var things = Board.Things;
-        if (!Content.Ready || things.Count == 0 && Looks.Count == 0)
+        var animals = Board.Things;
+        // The relays' lights are the client's own: they stand where the client's blocks are.
+        var lights = Nothing;
+        if (Content.Ready && Hooks.RelayLive.On)
+            Hooks.RelayLive.Run(() => lights = Relays.Lights(now));
+        // And what the contract shows stands where it is put, as they do.
+        if (Board.Props is { Count: > 0 } props)
+            lights = lights.Count == 0 ? props : [.. lights, .. props];
+        if (!Content.Ready || animals.Count == 0 && lights.Count == 0 && Looks.Count == 0)
             return;
+        int count = animals.Count + lights.Count;
         foreach (var l in Looks.Values)
             l.Seen = false;
         _eye = camera?.Position;
         int made = 0;
-        for (int i = 0; i < things.Count; i++)
+        for (int i = 0; i < count; i++)
         {
-            var s = things[i];
+            var s = i < animals.Count ? animals[i] : lights[i - animals.Count];
             if (!Looks.TryGetValue(s.Id, out var l))
             {
                 if (made++ >= 3)
@@ -147,7 +158,10 @@ internal static class ClientView
                 Looks[s.Id] = l;
             }
             l.Seen = true;
-            Follow(l, s, dt);
+            if (i >= animals.Count)
+                (l.At, l.Up, l.Facing) = (s.At, s.Up, s.Facing);   // (a block is where it is: nothing to smooth)
+            else
+                Follow(l, s, dt);
             Animate(l, s, dt);
             Show(l, s);
             if (camera is { } c)
@@ -169,7 +183,8 @@ internal static class ClientView
             }
     }
 
-    private static Rig RigOf(string model) => Rigs.TryGetValue(model, out var r) ? r : Rigs[model] = Rig.Read(Path.Combine(Content.Folder, model + ".anim"));
+    /// <summary>(The relay's lights move as the whole relay does: the one file.)</summary>
+    private static Rig RigOf(string model) => Rigs.TryGetValue(model, out var r) ? r : Rigs[model] = Rig.Read(Path.Combine(Content.Folder, (model == "RelayLights" ? "Relay" : model) + ".anim"));
 
     private static ModelEntity Model(string name, RootEntity root)
     {
@@ -448,6 +463,7 @@ internal static class ClientView
             Remove(l);
         Looks.Clear();
         Prompt.Clear();
+        Marks.Clear();
         Hooks.Sounds.Run(Voices.Quiet);
         _client = null;
         _players = null;

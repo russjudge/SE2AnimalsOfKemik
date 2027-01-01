@@ -59,7 +59,7 @@ public interface ISurroundings
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed, Drop }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed, Drop, ContractAccept, ContractNext, ContractNear }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
@@ -85,6 +85,8 @@ public readonly record struct Event(string Sound, Vector3D At, double Loud);
 public static class Board
 {
     public static volatile IReadOnlyList<Shown> Things = Array.Empty<Shown>();
+    /// <summary>What the contract has the client draw besides (the specimen on the dissection table).</summary>
+    public static volatile IReadOnlyList<Shown> Props = Array.Empty<Shown>();
     public static volatile PlayerView? Player;
     /// <summary>The player is held where they are (a Vorathorn's grip) or rides (the mount carries them).</summary>
     public static volatile bool Riding;
@@ -105,6 +107,12 @@ public static class Board
     public static readonly ConcurrentQueue<Vector3D> Gunfire = new();
     public static readonly ConcurrentQueue<Blast> Blasts = new();
     public static readonly ConcurrentQueue<Order> Orders = new();
+    /// <summary>The keys of the contract (they count away from Kemik too, where the animals' orders are dropped).</summary>
+    public static readonly ConcurrentQueue<Ask> Deeds = new();
+    /// <summary>The player stands at the contract terminal of Dustspire Junction and the contract is to be had.</summary>
+    public static volatile bool Offer;
+    /// <summary>The contract's objective, for the client to mark (null: none).</summary>
+    public static volatile Goal? Goal;
     public static readonly ConcurrentQueue<Throw> Throws = new();
     /// <summary>Short messages for the player, shown on the screen by the client.</summary>
     public static readonly ConcurrentQueue<string> Notes = new();
@@ -118,6 +126,7 @@ public static class Board
     public static void Clear()
     {
         Things = Array.Empty<Shown>();
+        Props = Array.Empty<Shown>();
         Player = null;
         Riding = false;
         Solids = [];
@@ -126,6 +135,9 @@ public static class Board
         Drag = null;
         Hint = null;
         Live = false;
+        Offer = false;
+        Goal = null;
+        Deeds.Clear();
         Carrying = Unhand = false;
         Throws.Clear();
         Notes.Clear();

@@ -195,6 +195,31 @@ internal static class Gear
             Text(key, text);
     }
 
+    private static bool _worded;
+
+    /// <summary>The words of the contract's datapads, under the keys their definitions name.</summary>
+    public static void Words()
+    {
+        if (_worded)
+            return;
+        _worded = true;
+        foreach (var (key, text) in Lore.Texts())
+            Text(key, text);
+    }
+
+    /// <summary>An item by what a station's plan calls it: one of the plugin's three by name, a datapad by its id, or
+    /// a stock item by its GUID.</summary>
+    public static ItemDefinition? Named(string what)
+    {
+        if (Item(what) is { } own)
+            return own;
+        string id = Lore.Pads.FirstOrDefault(p => p.Id == what)?.Guid ?? what;
+        return Guid.TryParse(id, out var guid) && Singleton<DefinitionManager>.Instance.TryGetDefinition<ItemDefinition>(guid, out var item) ? item : null;
+    }
+
+    /// <summary>The inventories of a block (or of anything else).</summary>
+    public static List<InventoryComponent> Stores(Entity holder) => Bags(holder);
+
     private static Dictionary<StringId, ContentText>? _texts;
     private static bool _noTexts;
 

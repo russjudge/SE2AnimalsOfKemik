@@ -18,9 +18,11 @@ internal static class Prompt
     private static IDisposable? _shown;
     private static string? _what;
     private static bool _failed, _said;
-    private static readonly string Key = PluginKeys.Label("interact", "Keyboard::F");
+    private static readonly string Key = PluginKeys.Label("interact", "Keyboard::F"), UseKey = PluginKeys.Label("use", "Keyboard::Numpad6");
 
-    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry", "saddle" - or null for no prompt.</summary>
+    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry", "saddle", "page_next", "page_prev", "accept"
+    /// (the contract at its terminal: that one is the plugin's own key, the game's opens the terminal) - or null for
+    /// no prompt.</summary>
     public static void Show(Session client, string? what)
     {
         if (what == _what || _failed)
@@ -38,14 +40,18 @@ internal static class Prompt
                 "fold" => ("Animal Containment", "Fold up and take along"),
                 "carry" => ("Animal Containment", "Carry (an animal is inside)"),
                 "saddle" => ("Windmare", "Put the saddle on"),
+                "page_next" => ("Research log", "Next page"),
+                "page_prev" => ("Research log", "Previous page"),
+                "accept" => ("Contract: " + Lore.Title, "Accept (10,000 credits)"),
                 _ => ("", ""),
             };
             if (text.Length == 0)
                 return;
-            _shown = client.Get<InGameUI>().CreateInteractionHint($"[{Key}] {text}", out InteractionHintScreenViewModel hint);
+            string key = what == "accept" ? UseKey : Key;
+            _shown = client.Get<InGameUI>().CreateInteractionHint($"[{key}] {text}", out InteractionHintScreenViewModel hint);
             hint.Title = title;
             if (!_said)
-                Log.Write($"First prompt by the crosshair: {title}, [{Key}] {text}.");
+                Log.Write($"First prompt by the crosshair: {title}, [{key}] {text}.");
             _said = true;
         }
         catch (Exception e)

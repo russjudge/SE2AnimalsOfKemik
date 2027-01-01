@@ -14,12 +14,36 @@ static class Vrm
         else if (!BumpAllocator.Instance.Initialized) BumpAllocator.Instance.Initialize();
         return a[0] == "inspect" ? Inspect(a[1])
             : a[0] == "item" ? Item(a[1], a[2], a[3], a[4], float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture), a[6], a[7..].Select(Guid.Parse).ToArray())
+            : a[0] == "moving" ? Build(a[1], a[3], a[4..].Select(Guid.Parse).ToArray(), Moving(a[2]))
             : a[0] == "block" ? Item(a[1], a[2], a[3], a[4], 1, a[5], a[8..].Select(Guid.Parse).ToArray(), Corner(a[6]), Corner(a[7]))
             : Build(a[1], a[2], a[3..].Select(Guid.Parse).ToArray());
     }
 
     /// <summary>Writes a model that doesn't move, for an item in the hand or lying on the ground: the skinned model held in
     /// one frame of one movement, its middle at the origin, in the given size, with a box to collide with.</summary>
+    /// <summary>Which bones of a movement file ever move, in any of its movements. (A model whose lights are switched
+    /// by the size of their bones: what never moves is the cabinet, what moves are the lights.)</summary>
+    static bool[] Moving(string movements)
+    {
+        using var m = new BinaryReader(File.OpenRead(movements));
+        m.ReadBytes(4); int nb = m.ReadInt32(), nc = m.ReadInt32();
+        for (int i = 0; i < nb; i++) { m.ReadBytes(m.ReadInt32()); m.ReadBytes(12); }
+        var moving = new bool[nb]; float[] first = null;
+        for (int c = 0; c < nc; c++)
+        {
+            m.ReadBytes(m.ReadInt32());
+            int frames = m.ReadInt32(); m.ReadBytes(24);
+            var all = new float[frames * nb * 10];
+            System.Buffer.BlockCopy(m.ReadBytes(frames * nb * 40), 0, all, 0, frames * nb * 40);
+            first ??= all[..(nb * 10)];
+            for (int f = 0; f < frames; f++)
+                for (int b = 0; b < nb; b++)
+                    for (int k = 0; k < 10 && !moving[b]; k++)
+                        if (Math.Abs(all[(f * nb + b) * 10 + k] - first[b * 10 + k]) > 1e-4f) moving[b] = true;
+        }
+        return moving;
+    }
+
     static Vector3 Corner(string s) { var p = s.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new Vector3(p[0], p[1], p[2]); }
 
     /// <summary>With lo and hi: a block's model instead. The model stands on the floor of that box (metres about the
@@ -28,6 +52,8 @@ static class Vrm
     static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials, Vector3? lo = null, Vector3? hi = null)
     {
         float[] pose = null;
+        // A block's model is what never moves; the plugin draws what moves over it (mode "moving").
+        var moves = lo != null ? Moving(movements) : null;
         using (var m = new BinaryReader(File.OpenRead(movements)))
         {
             m.ReadBytes(4); int nb = m.ReadInt32(), nc = m.ReadInt32();
@@ -58,6 +84,7 @@ static class Vrm
             var counts = new int[parts];
             for (int p = 0; p < parts; p++) counts[p] = f.ReadInt32();
             var at = new Vector3[n]; var normals = new Vector3[n]; var tangents = new Vector4[n]; var uv = new HalfVector2[n];
+            var lively = new bool[n];
             var r = new float[20];
             for (int i = 0; i < n; i++)
             {
@@ -68,6 +95,7 @@ static class Vrm
                 {
                     float wgt = r[16 + k]; int o = (int)r[12 + k] * 10;
                     if (wgt <= 0) continue;
+                    if (moves != null && moves[o / 10]) lively[i] = true;
                     var q = new Quaternion(pose[o + 3], pose[o + 4], pose[o + 5], pose[o + 6]);
                     Vector3 size = new(pose[o + 7], pose[o + 8], pose[o + 9]), safe = new(Math.Max(Math.Abs(size.X), 1e-6f), Math.Max(Math.Abs(size.Y), 1e-6f), Math.Max(Math.Abs(size.Z), 1e-6f));
                     P += wgt * (Vector3.Transform((v - heads[o / 10]) * size, q) + new Vector3(pose[o], pose[o + 1], pose[o + 2]));
@@ -86,7 +114,7 @@ static class Vrm
                 for (int t = 0; t < counts[p] / 3; t++)
                 {
                     int a = f.ReadInt32(), b = f.ReadInt32(), c = f.ReadInt32();
-                    if (Vector3.Cross(at[b] - at[a], at[c] - at[a]).Length() < 1e-9f) continue;
+                    if (Vector3.Cross(at[b] - at[a], at[c] - at[a]).Length() < 1e-9f || lively[a] || lively[b] || lively[c]) continue;
                     kept.AddRange([a, b, c]); keptCounts[p] += 3;
                     if (l == 0) foreach (int i in (int[])[a, b, c]) (min, max) = (Vector3.Min(min, at[i]), Vector3.Max(max, at[i]));
                 }
@@ -151,10 +179,11 @@ static class Vrm
     }
 
     /// <summary>Writes a skinned model from what kemik.py exported: flat bones, one or two parts (opaque, see-through).</summary>
-    static int Build(string source, string output, Guid[] materials)
+    /// <summary>With "moving": only the triangles that a moving bone has a hand in (see Moving).</summary>
+    static int Build(string source, string output, Guid[] materials, bool[] moving = null)
     {
         using var f = new BinaryReader(File.OpenRead(source));
-        var name = Path.GetFileNameWithoutExtension(source);
+        var name = Path.GetFileNameWithoutExtension(output);
         int bones = f.ReadInt32(), lods = f.ReadInt32(), parts = f.ReadInt32();
         if (materials.Length < parts) throw new ArgumentException($"{name} has {parts} parts: give as many materials");
         var skeleton = new SkinnedModelData.Bone[bones];
@@ -190,6 +219,19 @@ static class Vrm
                 s.BoneWeights[i] = new Vector4(r[16], r[17], r[18], r[19]);
             }
             for (int i = 0; i < ni; i++) v.TriangleIndices[i] = f.ReadInt32();
+            if (moving != null)
+            {
+                bool Lively(int i) { for (int k = 0; k < 4; k++) if (s.BoneWeights[i][k] > 0 && moving[s.BoneIndices[i][k]]) return true; return false; }
+                var kept = new List<int>(); int from = 0;
+                for (int p = 0; p < parts; p++)
+                {
+                    int had = counts[p]; counts[p] = 0;
+                    for (int t = from; t < from + had; t += 3)
+                        if (Lively(v.TriangleIndices[t]) || Lively(v.TriangleIndices[t + 1]) || Lively(v.TriangleIndices[t + 2])) { kept.AddRange(v.TriangleIndices[t..(t + 3)]); counts[p] += 3; }
+                    from += had;
+                }
+                v.TriangleIndices = kept.ToArray();
+            }
             data[l] = (v, s, counts);
         }
         // Room for the poses: the box decides whether the renderer draws the model at all.

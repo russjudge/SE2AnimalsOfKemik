@@ -1,0 +1,356 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Keen.VRage.Library.Mathematics;
+
+namespace SE2AnimalsOfKemik;
+
+/// <summary>What the contract needs of the game (Game\Mission.cs).</summary>
+public interface IMission
+{
+    /// <summary>Where the contract terminal of Dustspire Junction is, while that station is in the world.</summary>
+    Vector3D? Terminal { get; }
+    /// <summary>Kemik is at hand: its ground can be asked.</summary>
+    bool Kemik { get; }
+    Vector3D Centre { get; }
+    bool Ground(Vector3D at, out Vector3D point);
+    /// <summary>Where that station's grid stands (its own middle, which way its forward and its up point), if it is in the world.</summary>
+    (Vector3D At, Vector3 Forward, Vector3 Up)? Standing(int site);
+    bool Raise(int site, Plan plan, Vector3D at, Vector3 forward, Vector3 up);
+    void Raze(int site);
+    /// <summary>The station's screen: this text and that animal's picture (null: none). False: not yet (no screen found).</summary>
+    bool Screen(int site, string text, string? picture);
+    /// <summary>A datapad of the first station has been opened since this was last asked.</summary>
+    bool Read();
+}
+
+/// <summary>What the player is sent to: the words of the objective and where its marker is.</summary>
+public sealed record Goal(string Text, Vector3D At);
+
+/// <summary>
+/// The contract "Animal Research Station", as far as it is built: offered at Dustspire Junction; accepted, the first
+/// station is put on Kemik 20 km or more from there and marked ("Investigate research station"); with one of its
+/// datapads read the next place is marked, 10 km or more further on ("Investigate containment center"). Plain code:
+/// it asks the game through <see cref="IMission"/>, is told the time, and writes itself into one line for the save.
+/// </summary>
+public sealed class Contract(IMission world, Action<string> log)
+{
+    /// <summary>0: offered at Dustspire Junction. 1: accepted - investigate the research station. 2: a datapad was
+    /// read - investigate the containment centre (which is not built yet).</summary>
+    public int Stage { get; private set; }
+    /// <summary>Where it was accepted (the terminal, or the player with the test key): the stations are away from here.</summary>
+    public Vector3D? Origin { get; private set; }
+    public Vector3D? Site1 { get; private set; }
+    public Vector3D? Site2 { get; private set; }
+    public int Page { get; private set; }
+
+    public const int Next = -900001, Prev = -900002, Specimen = -900010;
+    private (Vector3D At, Vector3 Forward, Vector3 Up)? _pose;
+    private bool _screened, _told, _arrived, _failed;
+    /// <summary>The research station was put up once (it is not put up again if the player takes it apart).</summary>
+    public bool Built { get; private set; }
+    private double _now, _checked = -100, _asked = -100;
+    private readonly List<Shown> _props = new();
+
+    /// <summary>Changes when there is something new to write down.</summary>
+    public int Mark => Stage * 16 + (Origin != null ? 1 : 0) + (Site1 != null ? 2 : 0) + (Site2 != null ? 4 : 0) + (Built ? 8 : 0);
+
+    private static string P(Vector3D? v) => v is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.X:0.#},{p.Y:0.#},{p.Z:0.#}") : "";
+
+    /// <summary>For the saved game: "" while nothing has happened.</summary>
+    public string Keep() => Stage == 0 ? "" : $"k{Stage};{P(Origin)};{P(Site1)};{P(Site2)};{(Built ? 1 : 0)}";
+
+    public void Restore(string part)
+    {
+        try
+        {
+            var bits = part[1..].Split(';');
+            Vector3D? V(int i)
+            {
+                if (bits.Length <= i || bits[i].Length == 0) return null;
+                var n = bits[i].Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                return new Vector3D(n[0], n[1], n[2]);
+            }
+            (Stage, Origin, Site1, Site2) = (Math.Clamp(int.Parse(bits[0], CultureInfo.InvariantCulture), 0, 2), V(1), V(2), V(3));
+            Built = bits.Length > 4 && bits[4] == "1";
+            (_pose, _screened, _told) = (null, false, true);
+            log($"From the saved game: the contract \"{Lore.Title}\" is at step {Stage} ({(Stage == 1 ? Lore.Goal1 : Lore.Goal2)}).");
+        }
+        catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException or OverflowException)
+        {
+            log($"The saved game's line of the contract can't be read ('{part}'): the contract is as new.");
+        }
+    }
+
+    /// <summary>The world is gone: nothing is remembered of where things stand in it.</summary>
+    public void Forget() => (_pose, _screened, _checked, _arrived) = (null, false, -100, false);
+
+    /// <summary>Every tick of the server. view: the player, if there is one to look from.</summary>
+    public void Step(PlayerView? view, double dt)
+    {
+        _now += dt;
+        _props.Clear();
+        Board.Offer = false;
+        if (view == null)
+            return;
+        if (Stage == 0)
+        {
+            // Offered to a player on foot at the terminal.
+            Board.Offer = view.OnFoot && world.Terminal is { } t && Vector3D.Distance(t, view.At) < 6;
+            Board.Goal = null;
+            world.Read();   // (what was read before the contract does not count)
+            return;
+        }
+        // A datapad of the station, opened anywhere (asked every tick: an old answer must not wait for a later step).
+        bool read = world.Read();
+        if (Stage == 1 && read)
+        {
+            Stage = 2;
+            Board.Notes.Enqueue($"Objective: {Lore.Goal2}.");
+            log($"A datapad of the research station was read: the next objective is \"{Lore.Goal2}\".");
+        }
+        if (Site1 == null && world.Kemik)
+            Site1 = Pick(Origin ?? view.At, Origin ?? view.At, 21000, "the research station");
+        if (Stage == 2 && Site2 == null && Site1 is { } one && world.Kemik)
+            Site2 = Pick(one, Origin ?? one, 11000, "the containment centre");
+        var goal = Stage == 1 ? Site1 is { } s1 ? new Goal(Lore.Goal1, s1 + Up(s1) * 6) : null : Site2 is { } s2 ? new Goal(Lore.Goal2, s2 + Up(s2) * 6) : null;
+        if (goal != Board.Goal)
+            Board.Goal = goal;
+        if (Stage == 2 && Site2 is { } two && !_arrived && Vector3D.Distance(two, view.At) < 250)
+        {
+            _arrived = true;
+            Board.Notes.Enqueue("The containment center is not built yet: the contract goes on from here in the next version.");
+        }
+        if (Site1 is not { } site || !world.Kemik)
+            return;
+        double far = Vector3D.Distance(site, view.At);
+        // The station is put up when the player comes near (its ground is there to stand on by then), and found
+        // again after loading.
+        if (far < 1500 && _now - _checked > 2)
+        {
+            _checked = _now;
+            _pose = world.Standing(1);
+            if (_pose == null && !_failed && !Built)
+                Build(site);
+        }
+        if (_pose is not { } pose)
+            return;
+        if (far < 300)
+        {
+            if (!_screened && _now - _asked > 1)
+            {
+                _asked = _now;
+                _screened = world.Screen(1, Lore.Screen(Page), Lore.Pages[Page].Picture);
+            }
+            // The specimen on the dissection table: a Tricheliped, dead, on its side.
+            var plan = _plan ??= Stations.First();
+            _props.Add(new Shown(Specimen, "Tricheliped", Place(pose, plan.Spots["specimen"]), pose.Up, -pose.Forward, "scuttle", 1, 0, 0, true, 1, "", 0, false, 0, MathF.PI / 2));
+        }
+    }
+
+    private Plan? _plan;
+
+    /// <summary>What the client is to draw for the contract, besides the station itself.</summary>
+    public IReadOnlyList<Shown> Props => _props;
+
+    private Vector3D Up(Vector3D at) => Vector3D.Normalize(at - world.Centre);
+
+    private static Vector3D Place((Vector3D At, Vector3 Forward, Vector3 Up) pose, Vector3D local)
+    {
+        Vector3D f = pose.Forward, u = pose.Up, r = Vector3D.Cross(f, u);
+        return pose.At + r * local.X + u * local.Y - f * local.Z;
+    }
+
+    /// <summary>A button of the screen the player looks at from up close, or null.</summary>
+    public Aim? Aim(PlayerView view)
+    {
+        if (_pose is not { } pose || !view.OnFoot || Vector3D.Distance(pose.At, view.At) > 40)
+            return null;
+        var plan = _plan ??= Stations.First();
+        foreach (var (name, id) in new[] { ("next", Next), ("prev", Prev) })
+        {
+            var to = Place(pose, plan.Spots[name]) - view.Eyes;
+            double along = Vector3D.Dot(to, view.Look);
+            if (along is > 0 and < 3.2 && (to - (Vector3D)view.Look * along).Length() < .22)
+                return new Aim(id, name == "next" ? "page_next" : "page_prev");
+        }
+        return null;
+    }
+
+    /// <summary>The key for using things, on one of the contract's own.</summary>
+    public void Use(int id)
+    {
+        if (id != Next && id != Prev || _pose == null)
+            return;
+        Page = (Page + (id == Next ? 1 : Lore.Pages.Length - 1)) % Lore.Pages.Length;
+        _screened = world.Screen(1, Lore.Screen(Page), Lore.Pages[Page].Picture);
+        Board.Events.Enqueue(new Event("hatch_close", Place(_pose.Value, (_plan ??= Stations.First()).Spots[id == Next ? "next" : "prev"]), .35));
+    }
+
+    /// <summary>The keys. Accept: at the terminal (or, "test", from anywhere). Next: the test key - the next step
+    /// without doing what it asks. Near: the test key that puts the station of the current step 300 m ahead.</summary>
+    public void Order(Ask what, PlayerView view)
+    {
+        switch (what)
+        {
+            case Ask.ContractAccept when Stage == 0 && Board.Offer:
+                Accept(world.Terminal ?? view.At);
+                break;
+            case Ask.ContractNext when Stage == 0:
+                log("Test key: the contract is accepted from where the player is.");
+                Accept(world.Terminal ?? view.At);
+                break;
+            case Ask.ContractNext when Stage == 1:
+                log("Test key: as if a datapad had been read.");
+                Stage = 2;
+                Board.Notes.Enqueue($"Objective: {Lore.Goal2}.");
+                break;
+            case Ask.ContractNext:
+                log("Test key: the contract is as new again, the research station taken down.");
+                (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
+                world.Raze(1);
+                (_pose, _screened, _failed) = (null, false, false);
+                Board.Notes.Enqueue($"Contract \"{Lore.Title}\": reset.");
+                break;
+            case Ask.ContractNear when Stage >= 1 && world.Kemik:
+                // For testing: no 20 km to fly. The station is taken down and put up 300 m ahead of the player.
+                var up = Up(view.At);
+                var ahead = Vector3D.Normalize((Vector3D)view.Look - up * Vector3D.Dot(view.Look, up));
+                if (Fit(view.At + ahead * 300, 150, out var near))
+                {
+                    if (Stage == 1)
+                    {
+                        world.Raze(1);
+                        (Site1, _pose, _screened, _checked, _failed, Built) = (near, null, false, -100, false, false);
+                    }
+                    else
+                        (Site2, _arrived) = (near, false);
+                    log($"Test key: the objective of step {Stage} is now 300 m ahead of the player.");
+                    Board.Notes.Enqueue("Test: the objective is now 300 m ahead of you.");
+                }
+                break;
+        }
+    }
+
+    private void Accept(Vector3D from)
+    {
+        (Stage, Origin, Site1, Site2, Page, _arrived, _told, Built) = (1, from, null, null, 0, false, true, false);
+        Board.Notes.Enqueue($"Contract accepted: {Lore.Title}. {Lore.Description}");
+        Board.Notes.Enqueue($"Objective: {Lore.Goal1}.");
+        log($"The contract \"{Lore.Title}\" is accepted at {P(from)}.");
+    }
+
+    /// <summary>A place on Kemik at least that far from "from" (over the ground), no nearer to "home" than "from" is,
+    /// on ground as level as can be found.</summary>
+    private Vector3D? Pick(Vector3D from, Vector3D home, double far, string what)
+    {
+        var c = world.Centre;
+        if (!world.Ground(from, out var foot))
+            foot = from;
+        double radius = Vector3D.Distance(foot, c);
+        if (radius < 1000)
+            return null;
+        var o = Vector3D.Normalize(from - c);
+        // Away from home where there is an "away" (the second place), else any way round.
+        var awayWay = from - home - o * Vector3D.Dot(from - home, o);
+        var t0 = awayWay.Length() > 100 ? Vector3D.Normalize(awayWay) : Vector3D.Normalize(Vector3D.Cross(o, Math.Abs(o.Y) < .9 ? Vector3D.Up : Vector3D.Right));
+        var t1 = Vector3D.Cross(o, t0);
+        (double Rough, Vector3D At)? best = null;
+        double spread = awayWay.Length() > 100 ? Math.PI / 3 : Math.PI;
+        for (int ring = 0; ring < 3; ring++)
+            for (int b = 0; b < 12; b++)
+            {
+                double bearing = (b - 5.5) / 6 * spread, angle = (far + ring * 1500) / radius;
+                var tangent = t0 * Math.Cos(bearing) + t1 * Math.Sin(bearing);
+                var p = c + (o * Math.Cos(angle) + tangent * Math.Sin(angle)) * radius;
+                if (!Fit(p, 0, out var g, out double rough))
+                    continue;
+                if (best == null || rough < best.Value.Rough)
+                    best = (rough, g);
+            }
+        if (best is not { } found)
+        {
+            if (!_told) return null;
+            _told = false;
+            log($"No ground found for {what}: tried again while Kemik is at hand.");
+            return null;
+        }
+        log($"{what} is at {P(found.At)}: {Vector3D.Distance(found.At, from) / 1000:0.0} km from {(from == home ? "where the contract was accepted" : "the research station")}, the ground under it {found.Rough:0.0} m from highest to lowest.");
+        return found.At;
+    }
+
+    private bool Fit(Vector3D near, double search, out Vector3D at) => Fit(near, search, out at, out _);
+
+    /// <summary>The most level ground for a station's floor at a place (or, with search, within that many metres).</summary>
+    private bool Fit(Vector3D near, double search, out Vector3D at, out double rough)
+    {
+        (at, rough) = (near, double.MaxValue);
+        var up = Up(near);
+        var east = Vector3D.Normalize(Vector3D.Cross(Math.Abs(up.Y) < .9 ? Vector3D.Up : Vector3D.Right, up));
+        var north = Vector3D.Cross(up, east);
+        for (int i = 0; i < (search > 0 ? 9 : 1); i++)
+        {
+            var p = near + east * ((i % 3 - 1) * search) + north * ((i / 3 - 1) * search);
+            if (!world.Ground(p, out var g))
+                continue;
+            double lo = double.MaxValue, hi = double.MinValue;
+            for (int x = -3; x <= 3; x++)
+                for (int z = -2; z <= 2; z++)
+                    if (world.Ground(g + east * (x * 5.0) + north * (z * 5.0), out var s))
+                    {
+                        double h = Vector3D.Dot(s - g, up);
+                        (lo, hi) = (Math.Min(lo, h), Math.Max(hi, h));
+                    }
+            if (hi - lo < rough)
+                (at, rough) = (g, hi - lo);
+        }
+        return rough < double.MaxValue;
+    }
+
+    /// <summary>Puts the first station up: its floor just above the highest ground under it, its foundation propped
+    /// where the ground falls away.</summary>
+    private void Build(Vector3D site)
+    {
+        var plan = Stations.First();
+        var up = Up(site);
+        var east = Vector3D.Normalize(Vector3D.Cross(Math.Abs(up.Y) < .9 ? Vector3D.Up : Vector3D.Right, up));
+        var forward = Vector3D.Cross(up, east);     // the grid's own right, forward x up, is east then
+        // The site is the middle of the ground it stands on; the grid's own middle is a corner of the hall.
+        double midX = (plan.LowX + plan.HighX) * .125, midZ = (plan.LowZ + plan.HighZ) * .125;
+        Vector3D On(double x, double z) => site + east * (x - midX) - forward * (z - midZ);
+        double top = double.MinValue;
+        var heights = new Dictionary<(int, int), double>();
+        for (int x = plan.LowX; x <= plan.HighX + 1; x += 5)
+            for (int z = plan.LowZ; z <= plan.HighZ + 1; z += 5)
+                if (world.Ground(On(x * .25, z * .25), out var g))
+                {
+                    double h = Vector3D.Dot(g - site, up);
+                    heights[(x, z)] = h;
+                    top = Math.Max(top, h);
+                }
+        if (heights.Count == 0)
+        {
+            _failed = true;
+            log("The research station can't be put up: no ground under it.");
+            return;
+        }
+        // The floor's upper face (0.125 m above the grid's middle layer) a hand above the highest ground.
+        double lift = top + .1 - .125;
+        int props = plan.Prop((x, z) =>
+        {
+            int cx = plan.LowX + (int)Math.Round((x * 4 - plan.LowX) / 5.0) * 5, cz = plan.LowZ + (int)Math.Round((z * 4 - plan.LowZ) / 5.0) * 5;
+            return (heights.TryGetValue((cx, cz), out double h) ? h : top) - lift;
+        });
+        var at = On(0, 0) + up * lift;
+        if (plan.Clashes.Count > 0)
+            log($"The research station's plan has blocks in each other's place, left out: {string.Join("; ", plan.Clashes)}");
+        if (world.Raise(1, plan, at, (Vector3)forward, (Vector3)up))
+        {
+            (_pose, _screened, Built) = ((at, (Vector3)forward, (Vector3)up), false, true);
+            log($"The research station is put up: {plan.Parts.Count} blocks ({props} of them props under the floor), the ground under it {top - heights.Values.Min():0.0} m from highest to lowest.");
+        }
+        else
+            _failed = true;
+    }
+}

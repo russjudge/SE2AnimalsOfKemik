@@ -58,7 +58,10 @@ internal sealed class ServerSide : ISurroundings
     private readonly Holes _holes;
     private readonly IPhysics? _physics;
     private bool _carried, _restored;
-    private int _keepTick, _keepMark;
+    private int _keepTick, _keepMark, _questMark;
+    private readonly Mission _mission;
+    private readonly Contract _contract;
+    private bool _questRestored;
 
     private ServerSide(Session server)
     {
@@ -68,6 +71,10 @@ internal sealed class ServerSide : ISurroundings
         _holes = new Holes(at => Ground(at, out var p) ? p : at);
         _physics = server.Get<IPhysics>();
         _zoo = new Zoo(this, Environment.TickCount, Log.Write);
+        _mission = new Mission(server, this);
+        _contract = new Contract(_mission, Log.Write);
+        _zoo.AimElsewhere = view => Hooks.Quest.On ? _contract.Aim(view) : null;
+        _zoo.UseElsewhere = id => Hooks.Quest.Run(() => _contract.Use(id));
         _relations = server.SessionComponents.Components.OfType<IRelations>().FirstOrDefault();
         _planets = server.SessionComponents.Components.OfType<PlanetTrackerSessionComponent>().FirstOrDefault();
         if (!Singleton<DefinitionManager>.Instance.TryGetDefinition(WeaponDamage, out _harm!))
@@ -119,6 +126,7 @@ internal sealed class ServerSide : ISurroundings
                 (_view, _viewTick) = (seen, _tick);
             else if (_tick - _viewTick > 20 * 60)
                 _view = null;
+            Hooks.Quest.Run(Quest);
             if (_planet == null || !_kemik || _view is not { } view)
             {
                 _restored = false; // what is written down comes back when the player is back
@@ -156,13 +164,13 @@ internal sealed class ServerSide : ISurroundings
             {
                 _restored = true;
                 _keepTick = _tick;
-                if (_saddle.Kept != "")
-                    _zoo.Restore(_saddle.Kept);
+                if (_saddle.Kept.Split('#')[0] is { Length: > 0 } kept)
+                    _zoo.Restore(kept);
             }
             else if (_tick - _keepTick >= 120 || _zoo.KeepMark != _keepMark)
             {
                 (_keepTick, _keepMark) = (_tick, _zoo.KeepMark);
-                _saddle.Keep(_zoo.Keep(), Ground(view.At, out var under) ? under : view.At, Vector3D.Normalize(view.At - PlanetCentre));
+                WriteDown(view);
             }
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             _zoo.Step(_people, view, _wasNear);
@@ -190,6 +198,45 @@ internal sealed class ServerSide : ISurroundings
                 Log.Write("Too many errors: no animals until the world is loaded again.");
             }
         }
+    }
+
+    /// <summary>Kemik is the planet at hand.</summary>
+    public bool OnKemik => _planet != null && _kemik;
+
+    /// <summary>The contract: it goes on wherever the player is (it is accepted at a station, its stations are on
+    /// Kemik). What it has come to is written down with the animals' line, after a '#'.</summary>
+    private void Quest()
+    {
+        _mission.Tick();
+        if (!_questRestored)
+        {
+            _questRestored = true;
+            if (_saddle.Kept.Split('#') is { Length: > 1 } bits && bits[1].Length > 0)
+                _contract.Restore(bits[1]);
+            _questMark = _contract.Mark;
+        }
+        while (Board.Deeds.TryDequeue(out var deed))
+            if (_view != null)
+                _contract.Order(deed, _view);
+        _contract.Step(_view, Zoo.Dt);
+        if (_contract.Props.Count != Board.Props.Count || _contract.Props.Count > 0)
+            Board.Props = _contract.Props.ToArray();
+        if (_contract.Mark != _questMark && _view != null)
+        {
+            _questMark = _contract.Mark;
+            WriteDown(_view);
+        }
+    }
+
+    /// <summary>What a saved game is to bring back: the animals' line (as it was last written while the player is
+    /// away from Kemik: they are not there then) and the contract's.</summary>
+    private void WriteDown(PlayerView view)
+    {
+        string was = _saddle.Kept, zoo = _restored && OnKemik ? _zoo.Keep() : was.Split('#')[0];
+        string quest = Hooks.Quest.On ? _contract.Keep() : was.Contains('#') ? was[(was.IndexOf('#') + 1)..] : "";
+        var up = _planet != null ? Vector3D.Normalize(view.At - PlanetCentre) : Vector3D.Up;
+        // (Away from any ground the box is 2 km off: it is not seen, and touches nothing.)
+        _saddle.Keep(quest == "" ? zoo : zoo + "#" + quest, _planet != null && Ground(view.At, out var under) ? under : view.At - up * 2000, up);
     }
 
     private void FindPlanet()

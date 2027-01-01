@@ -19,6 +19,8 @@ save you care about first.
    other, or Numpad Decimal to let them live there by themselves.
 4. Trap, containment and saddle are items: make them in a Gear Forge (Tools tab), or press Numpad 4 and Numpad 9 to
    have some put into your inventory. Take one in the hands as you would a grenade; the left mouse button uses it.
+5. The contract (its first part): go to the contract terminal of Dustspire Junction and press Numpad 6 there, or
+   press Control + Numpad Decimal anywhere to accept it for a test. See "The contract" below.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
 `-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
@@ -31,9 +33,9 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
-| Contract "Animal Research Station", its three bases, the ride, the finale | not started |
-| Synapsis Inhibitor Relay block | built, a block of the building menu (Decor > Interior); loads in the offline check of the game's definitions; first test in the game pending. Not locked behind the contract yet |
-| Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading; first test in the game pending. The contract's progress: with the contract |
+| Contract "Animal Research Station" | first part built, not yet seen in the game: accepting it at Dustspire Junction, the objective marker, the first base ("Research Station KR-1") with its lockers, screen, datapads and specimen, and the second objective once a datapad is read. The second and third base, the ride, the finale and the reward: not started |
+| Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
+| Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
 | Languages | not started |
 
@@ -104,8 +106,44 @@ which is gone) and Numpad 4 / Numpad 9 throw a trap and place a containment as b
 
 **Synapsis Inhibitor Relay** - in the building menu under Decor > Interior, free to build in survival (6 steel
 plates, 8 construction components, 10 electronics, 2 glass). 1 m by 1 m, 2 m high, stands on its base and attaches
-by its underside. It is for show: with power (10 W) it hums, and that is all it does. While it is being welded it
-is raw metal; from 60 % on it looks as it should.
+by its underside. It is for show. With power (10 W) its lights chase round the rings and it hums; switched off or
+without power the lights are out but for the standby light, and it is silent. While it is being welded it is raw
+metal and has no lights; from 60 % on it looks as it should.
+
+How it moves: a block's own model cannot move, so the block is the cabinet alone, and the lights are a second model
+that the plugin draws on every relay (the same way it draws the animals).
+
+## The contract
+
+**Animal Research Station** - "An animal research station has gone silent. You are tasked to investigate what
+happened and ensure that all specimens remain contained." Offered at Dustspire Junction. This is the first part of
+it; the plugin runs the contract itself (see the known limits: it is not on the station's own contract board).
+
+1. **Accept.** Stand within 6 m of the contract terminal of Dustspire Junction, on foot. A prompt by the crosshair
+   says "[Numpad 6] Accept (10,000 credits)". Press Numpad 6. (The game's own F still opens the terminal's screen.)
+   For a test without the trip: Control + Numpad Decimal accepts it wherever you are.
+2. **"Investigate research station."** An orange marker with that name is put on a place on Kemik at least 21 km
+   from the terminal: of 36 places round about, the one with the most level ground. If you are not at Kemik when you
+   accept, the place is chosen when you get there.
+3. **Research Station KR-1** is put up when you come within 1.5 km: 113 of the game's blocks in one grid that stands
+   still. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
+   hall of 12.5 m by 7.5 m with its west wall open, its north wall breached, its windows cracked and a third of its
+   roof gone; an antenna mast. Inside:
+   - four lockers on the south wall: medkits, suit power, oxygen, six animal traps, two animal containments;
+   - between them the screen, with a button to its left (previous) and right (next): aim at a button and press F.
+     Seven pages: how trap and containment work, then the six animals, each but the Leviathan with its picture;
+   - in the middle the dissection table, with a dead Tricheliped on it, laptops and tube racks;
+   - in the north-west corner the container with three datapads (Dr. R. Kellisburg, Dr. D. Malcom, J.S.);
+   - in the north-east corner the battery that powers it all; a bed, a sink, a bin.
+4. **"Investigate containment center."** As soon as you open one of the three datapads, the marker moves to a place
+   at least 11 km further on and farther from Dustspire Junction. Nothing is built there yet: a note says so when you
+   arrive. The contract goes on from there in the next part.
+
+Test keys: Control + Numpad Decimal takes the contract one step on (accept; as if a datapad had been read; start
+over, which takes the station down). Shift + Numpad Decimal puts the current objective 300 m ahead of you, so you
+need not fly 20 km to look at the station.
+
+The contract's step and its places are in the saved game, and the station is a grid of the world like any other.
 
 ## Keys
 
@@ -123,6 +161,10 @@ is raw metal; from 60 % on it looks as it should.
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
 | F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. With the saddle in your hands, a Windmare without one: the saddle goes onto it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
+| Numpad 6 at the contract terminal of Dustspire Junction | Accept the contract "Animal Research Station" (a prompt by the crosshair shows while you stand within 6 m of the terminal and the contract is to be had) | `use` |
+| F on a button beside the research station's screen | Next / previous page | `interact` |
+| Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the station is taken down) | `unsaddle_with` (the key held with `roam`) |
+| Shift + Numpad Decimal | Contract test: the current objective 300 m ahead of you (the research station is taken down and put up there) | `hitch_with` (the key held with `roam`) |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
@@ -203,9 +245,25 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   the ground where you stood when there first was something to keep ("Kemik keep ..."). It is written every two
   seconds, so a save holds what was there up to two seconds before. A Windmare you were riding when the game was
   saved stands saddled where it was; you are on your feet beside it.
-- The Synapsis Inhibitor Relay block does not move: it shows the relay with its lights on, one frame of its
-  movement, whether it has power or not. (The relay of the contract's last base will be drawn by the plugin and
-  will move.) With power it hums. It takes damage as other blocks do, but has no broken look of its own.
+- The Synapsis Inhibitor Relay's lights are drawn by the plugin on top of the block: they are not there while the
+  block is below 60 % built, and a relay in a world loaded without the plugin is a cabinet without lights. It takes
+  damage as other blocks do, but has no broken look of its own.
+- The contract is the plugin's own: it is not in the list on the contract terminal's screen, and the game's own
+  contract log does not show it. (A contract of the game is tied to a mission world made beforehand in the game's
+  editor, one per contract; the bases here are built by code, where the ground allows.) You accept it with Numpad 6
+  at the terminal. Its marker is a GPS marker of yours: if you delete it, it comes back when the objective changes
+  or the world is loaded.
+- The contract pays nothing yet: the 10,000 credits, the thank-you datapad and the unlocking come with its last part.
+- The research station has not been seen in the game yet. What I could not check without the game: that all its
+  blocks hold together as one grid (offline they all touch), how the half-built blocks look, whether the battery
+  starts charged, how the screen lays out words and picture, and whether the game counts a datapad as read when you
+  open it from your inventory.
+- The station's floor is level and the ground is not: its floor is just above the highest ground under it, so on
+  the low side there can be a step of a metre or more (up to two blocks are put under the floor where it would hang
+  in the air). Use the jetpack. Its lamps and screen need the battery; nothing recharges it.
+- If you take the research station apart, it is not built again (except by the test keys).
+- The station's words are English in every language so far. The lore of the datapads and of the screen is the
+  author's, letter for letter.
 - A containment's solid box (a one-block grid named
   "Containment body", never drawn, standing still, removed from a save on load) is 1.25 x 1.5 x 2 m; the open hatch
   is not solid. Windmares see it as they see a rock.
@@ -771,3 +829,39 @@ Has the Synapsis Inhibitor Relay block  been added to the game yet?  If not, go 
   until the contract is done; NPCs seeing the animals; the twelve languages - belongs to the contract work or comes
   after it.
 - Not yet seen in the game: all of the above.
+
+### Prompt 18
+
+Yes, I want the new block animated.   I tested and all looks good, let's proceed with the contract as you suggested.
+
+### Response 18 (summary)
+
+- Relay block: its lights move now. A block's own model can't move, so the model was split by what the movements
+  move: the cabinet (25,034 triangles) is the block, the lights (1,204) are a second model the plugin draws on every
+  relay - "activate" and the hum with power, "disabled" and silence without. Not yet seen in the game.
+- The contract, first part, as suggested: offered at Dustspire Junction, the first base, its datapads. How the
+  game's own contracts work was read first: each is tied to a mission world made beforehand in the editor, so this
+  contract is run by the plugin (accept with Numpad 6 at the terminal, own marker, own progress in the save), and it
+  is not in the terminal's list. Said plainly as a limit; getting it onto the board is open.
+- Research Station KR-1: 113 stock blocks, planned in plain code (`Station.cs`) from the measured cells of the
+  game's blocks, so that an offline test can check it: no two blocks in one cell, all blocks touching, every locker
+  there. Lockers with medkits, suit power, oxygen, traps and containments; a charged battery; a wide screen with
+  two buttons and seven pages (five pictures rendered from the models); two tables with a dead Tricheliped; a
+  container with the three datapads; a landing pad; damage by missing and half-built blocks.
+- The datapads are seven items of their own (all the lore, letter for letter; the second base's and the thank-you
+  one are made already). Opening one of the first three moves the objective on to "Investigate containment center",
+  11 km or more further and farther from Dustspire Junction.
+- Test keys: Control + Numpad Decimal (next step), Shift + Numpad Decimal (objective 300 m ahead).
+- Checked offline: the station's plan; the contract's steps against a stand-in world (33 checks: offer, accept,
+  distances of 23.8 and 14.0 km, building once, buttons, pages, a datapad read, save and load, test keys); the game's
+  definitions load with the seven datapads; all 19 features find their hooks; the earlier tests still pass.
+- A code review found no blockers; its findings were fixed (a datapad read in one world counting in the next; the
+  picture stretched over the screen; contract progress not saved if the Windmare boxes fail; the station built again
+  after being taken apart; lockers filled again if the blocks are not there at once).
+- Found on the way: a screen's letter size is in the screen's own pixels (1024 by 512 here), so the first value
+  would have been unreadable; the pictures are now as wide as the screen with the animal in the right half and the
+  words kept to the left half.
+- Not seen in the game: all of the above. Noted for the author: the screen says the trap holds "two minutes" (the
+  current `TrapSeconds`, 120), where the first prompt said one; and the lore has spellings that may be unintended
+  ("archealogical", "millenia", "suprise", "osterich", "monpod", "screetch", "at site", "The want") - kept as
+  written until told otherwise.

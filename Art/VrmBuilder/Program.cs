@@ -1,6 +1,7 @@
 // VrmBuilder <Game2 folder> inspect <file.vrm>
 // VrmBuilder <Game2 folder> build <mesh.bin> <out.vrm>
 // VrmBuilder <Game2 folder> item <Name.mesh> <Name.anim> <movement> <first|last|frame> <size> <out.vrm> <material GUIDs>
+// VrmBuilder <Game2 folder> moving <Name.mesh> <Name.anim> <out.vrm> <material GUIDs>     only what moves: the rest is a block's model
 // VrmBuilder <Game2 folder> block <Name.mesh> <Name.anim> <movement> <first|last|frame> <out.vrm> <x,y,z of the box's low corner> <of its high corner> <material GUIDs>
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;

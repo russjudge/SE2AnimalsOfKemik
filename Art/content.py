@@ -47,6 +47,8 @@ if __name__ == '__main__':
             lines += [f'{g[6]} | {n}_glass.def | glass', f'{g[7]} | {n}_glass_cm.dds | file', f'{g[8]} | {n}_glass_nr.dds | file', f'{g[9]} | {n}_glass_add.dds | file']
             files += ['_glass_cm.dds', '_glass_nr.dds', '_glass_add.dds']
         for s in files: shutil.copyfile(os.path.join(B, n + s), os.path.join(OUT, n + s))
+    # (what moves of the relay, drawn over the block of that name: Art/blocks.ps1 makes it)
+    lines.append(f"{guid(MODELS.index('Relay') + 1, 10)} | RelayLights.vrm | file")
     open(os.path.join(OUT, 'manifest.txt'), 'w', newline='\n').write('\n'.join(lines) + '\n')
     missing = []
     for name, src in SOUNDS.items():
