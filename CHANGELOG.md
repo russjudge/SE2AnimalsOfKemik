@@ -76,3 +76,4 @@
 - Saddle: a hand tool held in both hands (`KemikSaddleTool*.def`, the hand drill's hold); the left mouse button saddles the Windmare before the player.
 - `Art\itemdefs.py` refuses to write a file that belongs to a model or a block.
 - With the saddle in the hands, the Windmare aimed at (without a saddle, within 5 m) lights up whole, the prompt says "Put the saddle on" and F saddles it.
+- Fixed: the saddle in the hands could not be put on a Windmare ("You need a Windmare Saddle in your inventory"): items are now looked for, and given, in all of the character's inventories, not only the first.

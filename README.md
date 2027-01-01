@@ -184,6 +184,8 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - The saddle in the hands uses the hold of the game's hand drill, the only way to have a two-handed hold without
   animations of its own; where it sits against the hands is three numbers in `Art\itemdefs.py` (`offset`) and a
   first guess. It is a metre wide, as on the Windmare.
+- With the saddle in your hands the game's own hint says that the left mouse button "throws" it: the saddle borrows
+  the grenade's controls, and that wording belongs to all thrown tools. The button puts it on the nearest Windmare.
 - A carried containment is 2.2 m ahead of you and a hand's width off the ground; it is as high as your eyes.
 - A trap that is thrown is the plugin's own from the moment it leaves the hand: it flies the path the game predicted
   (the line you saw) and stays where that ends; it does not bounce or roll. Where that is a wall, it drops to what is
@@ -708,3 +710,19 @@ Everything is looking very good and seems to be working well.  The only thing I 
   up. The left mouse button still saddles the nearest one.
 - Checked in the offline simulation: nothing lights up without the saddle; flank and head do with it; not from 9 m or
   when looking over it; F saddles and takes the saddle from the inventory. Not yet seen in the game.
+
+### Prompt 16
+
+I cannot put the saddle on the windmare.  With it in hand, it displays a message that I need it in inventory, even though it is in inventory.  It shows an indication that left-mouse button will throw the saddle, and neither "F" nor left-mouse button do anything.
+
+### Response 16 (summary)
+
+- The plugin's log shows the prompt and both keys arriving, and each time the answer "You need a Windmare Saddle in
+  your inventory": the saddle was not found. A character has several inventories, and the plugin only looked into
+  the first one; an item that comes back from the ground or out of a save need not be in that one. Taking and giving
+  items now goes through all of the character's inventories, and the item is found by its id. The log says once
+  which inventory the first saddle came out of, or, if it still finds none, what the inventories hold.
+- Ruled out without the game: that the game holds the item as a second copy of its definition (the offline load of
+  the game's definitions shows one and the same).
+- The hint "throw" for the left mouse button with the saddle in the hands stays for now (see the known limits).
+- Not yet seen in the game.

@@ -124,22 +124,65 @@ internal static class Gear
         return Singleton<DefinitionManager>.Instance.TryGetDefinition<ItemDefinition>(id, out var item) ? item : null;
     }
 
-    /// <summary>One such item into the player's inventory. Server thread. False: not given (no room, or items aren't real here).</summary>
-    public static bool Give(Entity? player, string name)
+    /// <summary>A character has several inventories (the tool slots are one of their own, with a filter on what goes
+    /// in): all of them, in the game's order.</summary>
+    private static List<InventoryComponent> Bags(Entity player)
     {
-        if (!Real || player?.CompositionData == null || Item(name) is not { } item || player.TryGet<InventoryComponent>() is not { } bag)
-            return false;
-        return bag.AddItemByDef(item, null, FixedPoint.One, false) > FixedPoint.Zero;
+        var bags = new List<InventoryComponent>();
+        foreach (var c in player.Components)
+            if (c is InventoryComponent bag)
+                bags.Add(bag);
+        return bags;
     }
 
-    /// <summary>One such item out of the player's inventory. Server thread. False: they have none.</summary>
+    /// <summary>One such item into the player's inventory: the first of their inventories that takes it. Server thread.
+    /// False: not given (no room, or items aren't real here).</summary>
+    public static bool Give(Entity? player, string name)
+    {
+        if (!Real || player?.CompositionData == null || Item(name) is not { } item)
+            return false;
+        foreach (var bag in Bags(player))
+            if (bag.AddItemByDef(item, null, FixedPoint.One, false) > FixedPoint.Zero)
+                return true;
+        return false;
+    }
+
+    /// <summary>One such item out of the player's inventory, whichever of their inventories it is in. Server thread.
+    /// False: they have none. (The item is found by its id, and taken out as the kind the inventory itself holds: the
+    /// game counts by the definition's instance.)</summary>
     public static bool Take(Entity? player, string name)
     {
-        if (player?.CompositionData == null || Item(name) is not { } item || player.TryGet<InventoryComponent>() is not { } bag || bag.CountItem(item) < FixedPoint.One)
+        if (player?.CompositionData == null || Item(name) is not { } item)
             return false;
-        bag.RemoveItemByDef(item, FixedPoint.One);
-        return true;
+        var bags = Bags(player);
+        for (int i = 0; i < bags.Count; i++)
+        {
+            ItemDefinition? held = null;
+            foreach (var stack in bags[i].Items)
+                if (stack.Definition != null && stack.Definition.Guid == item.Guid && stack.Amount >= FixedPoint.One)
+                {
+                    held = stack.Definition;
+                    break;
+                }
+            if (held == null)
+                continue;
+            bags[i].RemoveItemByDef(held, FixedPoint.One);
+            if (!_takenSaid)
+            {
+                _takenSaid = true;
+                Log.Write($"The first {name} is taken out of the player's inventory {i + 1} of {bags.Count}{(ReferenceEquals(held, item) ? "" : " (held there as another instance of its definition)")}.");
+            }
+            return true;
+        }
+        if (!_noneSaid)
+        {
+            _noneSaid = true;
+            Log.Write($"No {name} in the player's {bags.Count} inventories (they hold {string.Join(" / ", bags.Select(b => $"{b.Items.Length} kinds"))}).");
+        }
+        return false;
     }
+
+    private static bool _noneSaid, _takenSaid;
 
     /// <summary>Puts the items' names into the game's texts (once, when a world with the items loads). Without it the
     /// items still work: they are named by their keys.</summary>
