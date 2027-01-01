@@ -1,0 +1,22 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.ToolTileDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50212",
+    "Name": "AnimalsOfKemik_Containment",
+    "Order": 11,
+    "Subcategories": [
+      {
+        "Key": "e4fe32d5-02f0-439b-80ac-5400a956684e",
+        "Value": "2728efb4-4fc8-47f3-bf90-d371184c6d02"
+      }
+    ],
+    "Icon": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c50221",
+    "Description": "AnimalsOfKemik_ContainmentDesc",
+    "ToolPrefab": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c5020a"
+  }
+}

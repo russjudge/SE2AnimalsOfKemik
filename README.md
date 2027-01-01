@@ -17,6 +17,8 @@ save you care about first.
    If it can't find Steam, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
 3. Load a world and stand on the ground of Kemik. Press Numpad 2 to call the animals one kind after the
    other, or Numpad Decimal to let them live there by themselves.
+4. Trap, containment and saddle are items: make them in a Gear Forge (Tools tab), or press Numpad 4 and Numpad 9 to
+   have some put into your inventory. Take a trap in the hand as you would a grenade.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
 `-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
@@ -28,7 +30,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Models, movements, sounds converted for the game (`Art\build.ps1` -> `Content\Kemik`) | done |
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
-| The three items as real inventory items made in the Gear Forge | not started |
+| The three items as real inventory items made in the Gear Forge | built; they load in the offline check of the game's definitions; first test in the game pending. Not locked behind the contract yet |
 | Contract "Animal Research Station", its three bases, the ride, the finale | not started |
 | Synapsis Inhibitor Relay block | model converted; block not started |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -62,6 +64,32 @@ ground; they lie there for 40 seconds, as the Tricheliped does. A Vorathorn goes
 The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere) for two minutes. It catches once:
 when it lets go, or when its catch has been moved into a containment, its field drops and the trap is gone.
 
+## The three items
+
+Animal Trap, Animal Containment and Windmare Saddle are items of the game (their definitions: `Art\itemdefs.py`,
+listed in `Content\Kemik\items.txt`). They go where a rifle goes in the inventory, and a Gear Forge makes them, on its
+Tools tab, from steel plates, construction components and steel tubes.
+
+- **Animal Trap** - held in the hand and thrown as the game's frag grenade is: hold the left mouse button and the
+  game's own line shows where it will land, let go and it is thrown. Nothing else is in your hands meanwhile. Its
+  field is up from the moment it leaves the hand: it takes the first small animal (Tricheliped, Glimmerwing) that
+  comes within its reach, in the air or lying, and holds it for a minute. F on an empty trap on the ground puts it
+  back into your inventory. F on a full one picks it up: that one you carry in front of you, to a containment.
+- **Animal Containment** - in the hand it is folded, a tenth of its size. "Thrown" the same way, with a throw so
+  short that no line is drawn, it unfolds a few steps ahead of you (never nearer than 2.6 m), hatch towards you and
+  shut. It is solid. F opens and closes it; F with a full trap moves the animal in.
+- **Windmare Saddle** - saddling a Windmare takes one from your inventory; taking the saddle off gives it back.
+
+Neither can be destroyed, which is what the game does with a rifle that lies on the ground: bullets go through a
+dropped item and an explosion only pushes it.
+
+Away from the ground of Kemik the trap and the containment are not thrown: they stay in the hand and a message says
+why. Messages of the plugin ("You need a Windmare Saddle in your inventory") come up as the game's own notifications
+and are written to the log.
+
+If a game update takes away one of the grenade's definitions the items are built from, they are left out (the log says
+which is gone) and Numpad 4 / Numpad 9 throw a trap and place a containment as before.
+
 ## Keys
 
 | Default | What it does | id |
@@ -69,12 +97,13 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Numpad 2 | The next kind of animal, ahead of you (Tricheliped, Vorathorn, Windmare herd, Skrillhop flock, Glimmerwings, Leviathan; with a Leviathan in the sky: it dives) | `summon` |
 | Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m; any distance from 0), its back that far from you, on its way back to the sky. About 45 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
 | Numpad 3 | All animals and things gone | `clear` |
-| Numpad 4 | Throw an animal trap | `trap` |
+| Numpad 4 | Test: three animal traps into your inventory (where the items are left out: throws a trap) | `trap` |
+| Left mouse button | With a trap or a containment in the hand: hold to aim (the trap shows a line to where it lands), let go to throw. This is the game's own key for the tool in your hand. | the game's |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
 | Control + Numpad 6 | Take the saddle off the Windmare near you: it is wild again | `unsaddle_with` (the key held with `use`) |
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
-| Numpad 9 | Put an animal containment in front of you (its hatch is shut) | `containment` |
-| F | Use the trap or the containment you aim at, within 5 m: it lights up. A trap on the ground: pick it up. With a full trap in hand, a shut and empty containment: the animal goes into it. A containment otherwise: open / close its hatch (opening lets the animal out). | `interact` |
+| Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
+| F | Use the trap or the containment you aim at, within 5 m: it lights up. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). With a full trap in hand, a shut and empty containment: the animal goes into it. A containment otherwise: open / close its hatch (opening lets the animal out). | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
@@ -140,6 +169,18 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   A mount that has fallen into a tunnel walks out along its floor; if the fall was deep, you were thrown and both hurt.
 - The saddle lights up like any block of the game when you aim at the place to get on. It is the plugin's own saddle
   model that lights up (the seat itself is never drawn), in the colour of the game's highlight.
+- The items: not yet seen in the game (built and checked against the game's definitions without it). To be looked
+  at there: how the trap and the folded containment sit in the hand (they use the grenade's hold), their pictures
+  in the inventory and the Gear Forge, and the throw. The items are not locked behind the contract yet.
+- A trap that is thrown is the plugin's own from the moment it leaves the hand: it flies the path the game predicted
+  (the line you saw) and stays where that ends; it does not bounce or roll. Where that is a wall, it drops to what is
+  under it. A thrown trap or a placed containment is
+  not in the save (as the animals are not); the items in your inventory are.
+- A containment that stands can't be folded up and taken along again. Its solid box (a one-block grid named
+  "Containment body", never drawn, standing still, removed from a save on load) is 1.25 x 1.5 x 2 m; the open hatch
+  is not solid. Windmares see it as they see a rock.
+- The items' names are English in every language so far.
+- In a save made with the items, they are things only this plugin knows: such a save may not load without it.
 - Roaming (and later: the contract being done) is not stored in the save yet; after loading, switch it on again.
 - NPCs do not see the animals yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
@@ -156,7 +197,8 @@ Uses [Harmony](https://github.com/pardeike/Harmony) (`0Harmony.dll`), MIT licenc
 
 ## Build from source
 
-`Art\build.ps1` converts `assets\` into `Content\Kemik` (needs Blender). `run-game.ps1` builds, deploys a copy
+`Art\build.ps1` converts `assets\` into `Content\Kemik` (needs Blender); `Art\items.ps1` alone rebuilds the three
+items (models for the hand, pictures, definitions) and `Art\blocks.ps1` the plugin's own blocks. `run-game.ps1` builds, deploys a copy
 to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in `dist\`.
 
 ## Prompts and responses
@@ -572,3 +614,40 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   shown next to the crosshair yet, only the highlight.
 - Checked without the game: the whole sequence (place, throw, catch, pick up, move in, open, close) with aiming and
   F only; a containment is not lit from 12 m or when looking past it.
+
+### Prompt 13
+
+The trap no longer has the activated animation it used to have--but that's okay. it should show that activated sphere (where it is ready to capture) when it is thrown, like a grenade. Right now pressing left mouse button to throw it does nothing, and it should be held in the player's hand like a grenade, not in front of the player, unless it has trapped an animal and the player is carrying it for containment. So, when the player holds mouse down, show an indicator like the grenade as to where the trap will land, then when the player releases the mouse, throw the trap. This also means that no other item can be in the players hands.
+
+Add a collider to the containment. Make both containment and trap as destructible as a rifle, if a rifle is destructable. Also, a similar "throw" mechanism (as the trap) would be a good way to drop the containment instead of needing a special key. The "throw" range should be so short that an indicator is not needed to show where it will land, which should be right in front of the player.
+
+Let's go, make them real items.
+
+### Response 13 (summary)
+
+- Trap, containment and saddle are now items of the game: an item, a Gear Forge recipe (Tools tab) and a thing that
+  lies on the ground when dropped, each; 55 definitions and files, written by `Art\itemdefs.py`. Trap and containment
+  are hand tools as well, built from the frag grenade's own parts, so holding, aiming with the left mouse button, the
+  line to where it lands and "nothing else in the hands" are the game's own.
+- The throw: at the moment the game would make the flying thing, the plugin takes the path the game predicted (the
+  same one its line is drawn from) and the plugin's own trap flies it, field up from the start, and stays where it
+  ends. The containment is thrown at 4.5 m/s with no line and unfolds where that ends, at least 2.6 m ahead of you.
+  The game takes the item from the inventory itself, as it does a grenade.
+- In the hand: the trap without its field; the containment folded, a tenth of its size. New models for that, made
+  from the animated ones held in one frame, each with a box to collide with (`Art\items.ps1`). Inventory pictures
+  rendered from the models.
+- The containment is solid: a third block of the plugin's own (never drawn, 1.25 x 1.5 x 2 m), kept where the
+  containment stands.
+- Destructible as a rifle: a rifle on the ground can't be destroyed (read in the game's code: bullets pass through a
+  dropped item, an explosion pushes it). Trap and containment are the same.
+- An empty trap on the ground goes back into the inventory with F. Saddling takes a saddle from the inventory, taking
+  it off gives it back (with no room in the inventory it stays on). Numpad 4 and Numpad 9 now hand out items for
+  testing.
+- From the review of the new code: a trap or containment thrown away from Kemik would have left the inventory and
+  gone nowhere - there they are now not thrown at all; the containment's box stands still instead of being held in
+  place, and a mount goes round it; a throw that ends on a wall drops to the floor; the plugin's messages, which
+  nothing showed until now, come up as notifications of the game.
+- Checked without the game: the whole set of world definitions loads with the items in it (a mistake there would
+  stop every world from loading); the Gear Forge's Tools tab, the tool table and the dropped-item table hold the new
+  entries; throw, flight, landing, pick-up, placing and the saddle item run in the offline simulation. Not yet seen
+  in the game.

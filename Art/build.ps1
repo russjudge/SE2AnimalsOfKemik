@@ -1,7 +1,7 @@
 <# Rebuilds everything in ..\Content\Kemik from ..\assets: models, movements, textures, sounds, definitions.
    .\build.ps1                 all of it (a few minutes)
    .\build.ps1 Windmare        one model, then the shared files
-   Preview pictures go to %TEMP%\animals-of-kemik. Needs Blender 5 and the .NET 9 SDK. #>
+   The items alone: .\items.ps1. Preview pictures go to %TEMP%\animals-of-kemik. Needs Blender 5 and the .NET 9 SDK. #>
 param([string[]]$Models = @('Tricheliped', 'Vorathorn', 'Windmare', 'Skrillhop', 'Glimmerwing', 'Leviathan', 'Saddle', 'Trap', 'Containment', 'Relay'), [string]$Blender = "$env:ProgramFiles\Blender Foundation\Blender 5.2\blender.exe")
 $ErrorActionPreference = 'Stop'; Set-Location $PSScriptRoot
 $all = 'Tricheliped', 'Vorathorn', 'Windmare', 'Skrillhop', 'Glimmerwing', 'Leviathan', 'Saddle', 'Trap', 'Containment', 'Relay'
@@ -26,3 +26,5 @@ foreach ($n in $all) { $i++
     dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game build "build\$n.mesh" "..\Content\Kemik\$n.vrm" @ids; if ($LASTEXITCODE) { throw "$n.vrm failed" } }
 # The plugin's own blocks: the Windmare's seat and body.
 & "$PSScriptRoot\blocks.ps1" -Blender $Blender
+# The three items: models for the hand and the ground, pictures, definitions.
+& "$PSScriptRoot\items.ps1" -Blender $Blender

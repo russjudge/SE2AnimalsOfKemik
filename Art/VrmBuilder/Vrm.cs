@@ -10,8 +10,114 @@ static class Vrm
 {
     public static int Run(string[] a)
     {
-        if (!BumpAllocator.Instance.Initialized) BumpAllocator.Instance.Initialize();
-        return a[0] == "inspect" ? Inspect(a[1]) : Build(a[1], a[2], a[3..].Select(Guid.Parse).ToArray());
+        if (a[0] == "item") Colliders.Start();
+        else if (!BumpAllocator.Instance.Initialized) BumpAllocator.Instance.Initialize();
+        return a[0] == "inspect" ? Inspect(a[1])
+            : a[0] == "item" ? Item(a[1], a[2], a[3], a[4], float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture), a[6], a[7..].Select(Guid.Parse).ToArray())
+            : Build(a[1], a[2], a[3..].Select(Guid.Parse).ToArray());
+    }
+
+    /// <summary>Writes a model that doesn't move, for an item in the hand or lying on the ground: the skinned model held in
+    /// one frame of one movement, its middle at the origin, in the given size, with a box to collide with.</summary>
+    static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials)
+    {
+        float[] pose = null;
+        using (var m = new BinaryReader(File.OpenRead(movements)))
+        {
+            m.ReadBytes(4); int nb = m.ReadInt32(), nc = m.ReadInt32();
+            for (int i = 0; i < nb; i++) { m.ReadBytes(m.ReadInt32()); m.ReadBytes(12); }
+            for (int c = 0; c < nc; c++)
+            {
+                var cn = System.Text.Encoding.UTF8.GetString(m.ReadBytes(m.ReadInt32()));
+                int frames = m.ReadInt32(); m.ReadBytes(24);
+                var all = m.ReadBytes(frames * nb * 40);
+                if (cn != clip) continue;
+                pose = new float[nb * 10];
+                System.Buffer.BlockCopy(all, (which == "last" ? frames - 1 : 0) * nb * 40, pose, 0, nb * 40);
+            }
+        }
+        if (pose == null) throw new ArgumentException($"{movements} has no movement '{clip}'");
+        using var f = new BinaryReader(File.OpenRead(source));
+        var name = Path.GetFileNameWithoutExtension(output);
+        int bones = f.ReadInt32(), lods = f.ReadInt32(), parts = f.ReadInt32();
+        if (materials.Length < parts) throw new ArgumentException($"{name} has {parts} parts: give as many materials");
+        var heads = new Vector3[bones];
+        for (int i = 0; i < bones; i++) { f.ReadBytes(f.ReadInt32()); f.ReadInt32(); heads[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); }
+        string[] partNames = parts == 1 ? [name] : [name, name + "_glass"];
+        var data = new (VertexData V, int[] Counts)[lods];
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        for (int l = 0; l < lods; l++)
+        {
+            int n = f.ReadInt32();
+            var counts = new int[parts];
+            for (int p = 0; p < parts; p++) counts[p] = f.ReadInt32();
+            var at = new Vector3[n]; var normals = new Vector3[n]; var tangents = new Vector4[n]; var uv = new HalfVector2[n];
+            var r = new float[20];
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < 20; k++) r[k] = f.ReadSingle();
+                Vector3 v = new(r[0], r[1], r[2]), nr = new(r[3], r[4], r[5]), tg = new(r[6], r[7], r[8]), P = default, N = default, T = default;
+                float sum = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    float wgt = r[16 + k]; int o = (int)r[12 + k] * 10;
+                    if (wgt <= 0) continue;
+                    var q = new Quaternion(pose[o + 3], pose[o + 4], pose[o + 5], pose[o + 6]);
+                    Vector3 size = new(pose[o + 7], pose[o + 8], pose[o + 9]), safe = new(Math.Max(Math.Abs(size.X), 1e-6f), Math.Max(Math.Abs(size.Y), 1e-6f), Math.Max(Math.Abs(size.Z), 1e-6f));
+                    P += wgt * (Vector3.Transform((v - heads[o / 10]) * size, q) + new Vector3(pose[o], pose[o + 1], pose[o + 2]));
+                    N += wgt * Vector3.Transform(nr / safe, q); T += wgt * Vector3.Transform(tg * size, q);
+                    sum += wgt;
+                }
+                at[i] = sum > 0 ? P / sum : v;
+                normals[i] = N.LengthSquared() > 1e-12f ? Vector3.Normalize(N) : Vector3.Up;
+                var t3 = T.LengthSquared() > 1e-12f ? Vector3.Normalize(T) : Vector3.Right;
+                tangents[i] = new Vector4(t3.X, t3.Y, t3.Z, r[9]);
+                uv[i] = new HalfVector2(new Vector2(r[10], r[11]));
+            }
+            // What the frame shrinks to nothing (the trap's field before it is thrown) is left out.
+            var kept = new List<int>(); var keptCounts = new int[parts];
+            for (int p = 0; p < parts; p++)
+                for (int t = 0; t < counts[p] / 3; t++)
+                {
+                    int a = f.ReadInt32(), b = f.ReadInt32(), c = f.ReadInt32();
+                    if (Vector3.Cross(at[b] - at[a], at[c] - at[a]).Length() < 1e-9f) continue;
+                    kept.AddRange([a, b, c]); keptCounts[p] += 3;
+                    if (l == 0) foreach (int i in (int[])[a, b, c]) (min, max) = (Vector3.Min(min, at[i]), Vector3.Max(max, at[i]));
+                }
+            // ... and so are the corners nothing uses any more.
+            var slot = new int[n]; Array.Fill(slot, -1); var used = new List<int>();
+            foreach (int i in kept) if (slot[i] < 0) { slot[i] = used.Count; used.Add(i); }
+            data[l] = (new VertexData { Vertices = used.Select(i => at[i]).ToArray(), Normals = used.Select(i => VertexFormatHelper.PackNormalB4(normals[i])).ToArray(),
+                Tangents = used.Select(i => VertexFormatHelper.PackTangentSignB4(tangents[i])).ToArray(), TexCoords = used.Select(i => uv[i]).ToArray(), TriangleIndices = kept.Select(i => slot[i]).ToArray() }, keptCounts);
+        }
+        var middle = (min + max) * 0.5f; var half = (max - min) * 0.5f * scale;
+        foreach (var d in data)
+            for (int i = 0; i < d.V.Vertices.Length; i++) d.V.Vertices[i] = (d.V.Vertices[i] - middle) * scale;
+        var box = new BoundingBox(-half, half);
+        byte[] collider = Colliders.Box(half);
+        using var stream = File.Create(output);
+        using (var w = ModelSerializationHelper.GetModelWriter(stream, output))
+        {
+            var assign = new Dictionary<MeshMaterialId, Guid>();
+            for (int p = 0; p < parts; p++) if (data[0].Counts[p] > 0) assign[new MeshMaterialId(partNames[p])] = materials[p];
+            float far = Math.Max(half.Length() * 2, 0.3f);
+            w.WriteModelData(new ModelData
+            {
+                BoundingBox = box, BoundingSphere = new BoundingSphere(Vector3.Zero, half.Length()),
+                MaterialAssignments = assign, MaterialStateOverrides = new(),
+                LODs = Enumerable.Range(0, lods).Select(l => new ModelData.LOD { Distance = l == 0 ? 0 : l == 1 ? far * 12 : far * 40 }).ToArray(),
+            });
+            using (var c = w.WriteColliders()) c.WriteColliderData(collider);
+            for (int l = 0; l < lods; l++)
+            {
+                using var o = w.WriteLOD(l);
+                o.WriteVertexData(data[l].V);
+                o.WriteMeshData(new MeshData { Parts = Enumerable.Range(0, parts).Where(p => data[l].Counts[p] > 0)
+                    .Select(p => new MeshData.Part { PartId = new MeshPartId(partNames[p]), Material = new MeshMaterialId(partNames[p]), IndicesCount = data[l].Counts[p] }).ToArray(), Sections = [] });
+            }
+        }
+        Console.WriteLine($"{name}.vrm '{clip}' {which} frame, {string.Join(" / ", data.Select(d => d.V.TriangleIndices.Length / 3))} triangles, {half.X * 2:0.###} x {half.Y * 2:0.###} x {half.Z * 2:0.###} m, collider {collider.Length} bytes");
+        return 0;
     }
 
     /// <summary>Writes a skinned model from what kemik.py exported: flat bones, one or two parts (opaque, see-through).</summary>
@@ -99,7 +205,9 @@ static class Vrm
         var m = r.ReadModelData();
         Console.WriteLine($"box {m.BoundingBox.Min} {m.BoundingBox.Max} sphere {m.BoundingSphere} lods {string.Join(" ", m.LODs.Select(l => l.Distance))}");
         Console.WriteLine($"materials {string.Join(", ", m.MaterialAssignments.Select(k => k.Key.Id + "=" + k.Value))} overrides {m.MaterialStateOverrides?.Count}");
-        if (r.ReadSkinnedModelData() is { } sk)
+        SkinnedModelData? got = null;
+        try { got = r.ReadSkinnedModelData(); } catch (NullReferenceException) { Console.WriteLine("no bones (a model that doesn't move)"); }
+        if (got is { } sk)
         {
             Console.WriteLine($"bones {sk.Bones.Length}, per lod {string.Join(" ", sk.LODs.Select(l => l.BonesCount))}");
             foreach (var b in sk.Bones.Take(6)) Console.WriteLine($"  {b.Name} parent {b.Parent} T {b.Transform.Translation}");
@@ -117,7 +225,7 @@ static class Vrm
             }
             Console.WriteLine($"lod {i}: {v.Vertices.Length} vertices, {n} triangles, {agree} wound counter-clockwise seen from outside");
             Console.WriteLine($"  parts {string.Join(", ", mesh.Parts.Select(p => p.PartId + "/" + p.Material.Id + ":" + p.IndicesCount))}; sections {mesh.Sections?.Length}: {string.Join(", ", (mesh.Sections ?? []).Take(4).Select(s => s.Name + "(" + s.Parts.Length + ")"))}");
-            if (lod.ReadSkinnedMeshData() is { } sm)
+            if (got != null && lod.ReadSkinnedMeshData() is { } sm)
                 Console.WriteLine($"  weights {sm.BoneWeights[0]} idx {sm.BoneIndices[0]}; sums {sm.BoneWeights.Min(w => w.X + w.Y + w.Z + w.W)}..{sm.BoneWeights.Max(w => w.X + w.Y + w.Z + w.W)}");
         }
         return 0;

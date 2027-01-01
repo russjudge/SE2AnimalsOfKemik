@@ -103,7 +103,10 @@ internal sealed class ServerSide : ISurroundings
     private void Step()
     {
         if (_stopped || _planets == null)
+        {
+            Board.Live = false;
             return;
+        }
         try
         {
             _tick++;
@@ -127,8 +130,11 @@ internal sealed class ServerSide : ISurroundings
                 Board.Gunfire.Clear();
                 Board.Blasts.Clear();
                 Board.Orders.Clear();
+                Board.Throws.Clear();
+                Board.Live = false;
                 return;
             }
+            Board.Live = true;
             LookAround(view);
             Hooks.Rocks.Run(() => _woods.Tick(view.At));
             _holes.Tick(_planet, PlanetCentre, view.At);
@@ -327,6 +333,12 @@ internal sealed class ServerSide : ISurroundings
     }
 
     public double Pit(Vector3D surface) => _holes.Depth(surface);
+
+    public bool Items => Gear.Real;
+    public bool Give(string item) => Gear.Give(_player, item);
+
+    /// <summary>Where these are not items of the game, the things are free as they were.</summary>
+    public bool Take(string item) => !Gear.Real || Gear.Take(_player, item);
 
     public (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length)
     {

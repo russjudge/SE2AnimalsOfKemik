@@ -1,9 +1,10 @@
 """Writes the definitions of the plugin's own blocks into Content/Kemik, each a copy of one of the stock passenger
 seat's, and lists them in blocks.txt for Game/Content.cs. Usage: blockdefs.py <Content/Kemik folder>
 
-Two blocks, both one box that is never drawn, neither in the building menu:
-  Windmare Saddle  the seat a saddled Windmare carries: the game's own "sit down" works on it (the area of the saddle)
-  Windmare Body    the same box without a place to get in, for Windmares that carry no saddle
+Three blocks, each one box that is never drawn, none in the building menu:
+  Windmare Saddle   the seat a saddled Windmare carries: the game's own "sit down" works on it (the area of the saddle)
+  Windmare Body     the same box without a place to get in, for Windmares that carry no saddle
+  Containment Body  a box of the containment vessel's size, so that nobody walks through one
 The GUIDs are part of saved games: never change them."""
 import json, os, sys
 
@@ -52,7 +53,7 @@ def dummy(name, type_, at, scale, section):
             "Scale": scale, "Type": type_, "SupportingFracture": None, "HighlightSection": {"Id": section} if section else None}
 
 
-KIND, BOX, TOUGH, SEAT_RULES = ours(1), ours(0x10), ours(0x20), ours(0x21)
+KIND, BOX, VESSEL_BOX, TOUGH, SEAT_RULES = ours(1), ours(0x10), ours(0x11), ours(0x20), ours(0x21)
 # Nothing hurts the box: its health is out of reach of any crash, shot or blast, it doesn't deform and it is never
 # destroyed. (A hurt seat puts its rider out, and a destroyed one goes up in an explosion.) And the seat takes a rider
 # whatever state the game thinks the box is in.
@@ -68,8 +69,9 @@ sit = [update(2, dummy("Seat", DUMMY_SEAT, xyz(0.125, 0.24, -0.216), xyz(0.4, 0.
        update(3, dummy("Head", DUMMY_HEAD, xyz(0.075, 0.585, 0.15), xyz(0.1, 0.1, 0.1), None))]
 enter = update(4, dummy("Enter", DUMMY_ENTER, xyz(0.125, -0.2, 0.18), xyz(1.2, 1.1, 0.9), "Seat"))
 
-for base, stem, title, dummies in ((0x100, "KemikSaddle", "Windmare Saddle", delta(DUMMIES, sit + [enter], [])),
-                                   (0x200, "KemikBody", "Windmare Body", delta(DUMMIES[:4], sit, [DUMMIES[4]]))):
+for base, stem, title, dummies, box in ((0x100, "KemikSaddle", "Windmare Saddle", delta(DUMMIES, sit + [enter], []), BOX),
+                                        (0x200, "KemikBody", "Windmare Body", delta(DUMMIES[:4], sit, [DUMMIES[4]]), BOX),
+                                        (0x300, "KemikVessel", "Containment Body", delta(DUMMIES[:4], sit, [DUMMIES[4]]), VESSEL_BOX)):
     binding, server, client, server_comp, client_comp, model, block = (ours(base + i) for i in range(1, 8))
     tags = {"$DeltaEncoded": True, "RemovedKeys": BREAKABLE_TAGS + ["SeatPilotTakesBlockDamageComponent"], "ModifiedKeys": [{"$Key": "IBoundsProvider", "$Value": POWERABLE}]}
     client_tags = {"$DeltaEncoded": True, "RemovedKeys": BREAKABLE_TAGS, "ModifiedKeys": [{"$Key": "IBoundsProvider", "$Value": POWERABLE}]}
@@ -80,15 +82,15 @@ for base, stem, title, dummies in ((0x100, "KemikSaddle", "Windmare Saddle", del
           "Components": delta(SERVER_KEYS, [update(2, {"Definition": model}), update(3, {"Definition": block}), update(4, {"Definition": SEAT_RULES})], [BREAKABLE, HURTS])}, SEAT_SERVER_COMP)
     write(client_comp, f"{stem}_ClientComposition.def", COMPOSITE, {"TagSlots": client_tags,
           "Components": delta(CLIENT_KEYS, [update(3, {"Definition": model}), update(6, {"Definition": block})], [BREAKABLE])}, SEAT_CLIENT_COMP)
-    stage = lambda n, ratio: {"Key": key(base + n), "Value": {"BuildRatioLowerBound": ratio, "Model": ref(BOX), "PartChanges": {"_data": [hidden(base + 0x10 + n)]}}}
+    stage = lambda n, ratio: {"Key": key(base + n), "Value": {"BuildRatioLowerBound": ratio, "Model": ref(box), "PartChanges": {"_data": [hidden(base + 0x10 + n)]}}}
     write(model, f"{stem}_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
-          "Model": ref(BOX), "Dummies": dummies, "FractureModel": ref(BOX), "DamagedModel": ref(BOX), "BuildProgressModels": [stage(0, 0), stage(1, 1)]}, SEAT_MODEL)
+          "Model": ref(box), "Dummies": dummies, "FractureModel": ref(box), "DamagedModel": ref(box), "BuildProgressModels": [stage(0, 0), stage(1, 1)]}, SEAT_MODEL)
     write(block, f"{stem}_BlockDefinition.def", BLOCKS + "PowerableBlockDefinitionObjectBuilder", {"UIData": {"Name": title, "Icon": ref(SEAT_ICON)}, "BlockKind": KIND,
           "Fragility": TOUGH, "DeformationResistance": 1.0, "DestructionThreshold": 0.0}, SEAT_BLOCK)
 
 write(KIND, "Kemik_BlockKindDefinition.def", MENU + "BlockKindDefinitionObjectBuilder",
       {"Name": "Windmare Saddle", "Description": "Part of a Windmare. Not for building.", "OrderingPriority": 0, "BlockGroups": []}, "kind")
-manifest.append((BOX, "KemikWindmareBox.vrm", "file"))
+manifest.append((BOX, "KemikWindmareBox.vrm", "file")); manifest.append((VESSEL_BOX, "KemikContainmentBox.vrm", "file"))
 with open(os.path.join(OUT, "blocks.txt"), "w", encoding="utf-8", newline="\n") as f:
     f.write("# GUID | file | the stock definition it is a copy of (or kind, file). Written by Art/blockdefs.py.\n")
     f.writelines(" | ".join(m) + "\n" for m in manifest)

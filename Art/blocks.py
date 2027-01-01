@@ -7,7 +7,9 @@ import bmesh, bpy
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 # name: (min, max) in metres around the block's own middle. The Windmare's: from its belly to the top of the saddle.
-BOXES = {'KemikWindmareBox': ((-0.375, -0.875, -0.875), (0.625, 0.125, 1.625))}
+BOXES = {'KemikWindmareBox': ((-0.375, -0.875, -0.875), (0.625, 0.125, 1.625)),
+         # the containment vessel with its hatch shut: 1.25 m wide, 1.5 m high, 2 m long
+         'KemikContainmentBox': ((-0.625, -0.625, -0.875), (0.625, 0.875, 1.125))}
 
 for name, (lo, hi) in BOXES.items():
     bm = bmesh.new()
@@ -24,7 +26,7 @@ for name, (lo, hi) in BOXES.items():
             c = l.vert.co
             l[uv].uv = (0.5 + 0.4 * (c.y if k == 0 else c.x), 0.5 + 0.4 * (c.y if k == 2 else c.z))
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    me.materials.append(bpy.data.materials.new('PaintedMetalColorable'))
+    me.materials.append(bpy.data.materials.get('PaintedMetalColorable') or bpy.data.materials.new('PaintedMetalColorable'))
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     ob['SECTION'] = 'Seat'
     for o in bpy.context.scene.objects: o.select_set(o is ob)

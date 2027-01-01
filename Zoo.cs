@@ -44,6 +44,10 @@ public sealed class Thing(int id, string model)
     public readonly int Id = id;
     public readonly string Model = model;
     public Vector3D At, Up, Facing, Vel;
+    /// <summary>Thrown: where it flies, a point for every tick from PathAt on, and whether the last one is on something.</summary>
+    public Vector3D[]? Path;
+    public double PathAt;
+    public bool Lands;
     public string State = "idle", Clip = "rest", Sound = "";
     public int Serial;
     public double ClipAt, Rate = 1, Age0, Loud, Until;
@@ -299,6 +303,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             Noise(shot, 120);
         while (Board.Orders.TryDequeue(out var o))
             Obey(o);
+        while (Board.Throws.TryDequeue(out var thrown))
+            Thrown(thrown);
         while (Board.Shots.TryDequeue(out var s))
             Shoot(s);
         while (Board.Blasts.TryDequeue(out var blast))

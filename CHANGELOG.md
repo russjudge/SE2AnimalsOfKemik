@@ -56,3 +56,16 @@
 - No more "A Windmare's body couldn't be taken away" on leaving a world.
 - A new containment is shown shut, as it counts (it was shown with its hatch open); a trap shows no field before it has caught something.
 - The trap or containment you aim at lights up and takes the use key F (`interact`): pick up a trap, move its animal into a containment, open / close the containment. New feature "Trap and containment light up and take the use key".
+- Trap, containment and saddle are items of the game (`Art\itemdefs.py`, `Art\items.ps1`, `Content\Kemik\items.txt`, `Game\Gear.cs`): item, Gear Forge recipe (Tools tab) and dropped thing each; new feature "Trap, containment and saddle are items".
+- Trap and containment are hand tools made from the frag grenade's parts: held in the hand, left mouse button aims and throws, the trap with the game's line to where it lands, the containment with a short throw and no line.
+- A thrown trap flies the path the game predicted, with its field up, and stays where it ends; the containment unfolds where its throw ends, at least 2.6 m ahead.
+- Models for the hand and the ground (`TrapItem`, `ContainmentItem` at a tenth of its size, `SaddleItem`) with colliders, and inventory pictures (`Art\icons.py`); `VrmBuilder` got an `item` mode.
+- The containment is solid: third own block "Containment Body" (`KemikContainmentBox`), a grid named "Containment body".
+- F on an empty trap on the ground puts it back into the inventory. Saddling takes a saddle item, unsaddling gives it back.
+- Numpad 4 gives three traps, Numpad 9 a containment and a saddle (they throw / place as before only where the items are left out).
+- `Game\Content.cs` reads `items.txt` and can add definitions of their own ("like"), copies and overrides of stock definitions.
+- Away from Kemik (or with the animals stopped) trap and containment are not thrown and stay in the inventory.
+- The plugin's messages to the player are shown as the game's notifications (`Game\Notes.cs`) and logged ("To the player: ...").
+- The containment's box is a static grid; the mount's look-ahead sees it. A throw that ends on a wall drops to the floor below; a falling trap lands on decks and rocks, not only on the planet's ground.
+- Taking the saddle off with a full inventory is refused (the saddle would have been lost).
+- `Art\items.ps1` rebuilds the item models, pictures and definitions; `VrmBuilder inspect` reads models without bones.

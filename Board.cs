@@ -43,6 +43,13 @@ public interface ISurroundings
     /// <summary>The first solid thing on a line - the ground as it is now (dug out or not), a rock, a tree, a grid:
     /// how far, and which way its surface faces. Null: nothing there, or nothing known there.</summary>
     (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length);
+    /// <summary>One item ("Trap", "Containment", "Saddle") into the player's inventory. False: not given - no room,
+    /// or these are not items here (then the things are free, as they were).</summary>
+    /// <summary>Trap, containment and saddle are items of the game here (else the test keys make them).</summary>
+    bool Items { get; }
+    bool Give(string item);
+    /// <summary>One item out of the player's inventory. False: they have none. (Where these are not items: true.)</summary>
+    bool Take(string item);
 }
 
 /// <summary>A bullet's path, or a tool's.</summary>
@@ -52,7 +59,11 @@ public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam,
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
-public sealed record Solid(int Id, Vector3D Seat, Vector3 Up, Vector3 Facing, bool Saddled, bool Ridden);
+/// <summary>Vessel: not an animal but a containment vessel (its box is another, and it stands still).</summary>
+public sealed record Solid(int Id, Vector3D Seat, Vector3 Up, Vector3 Facing, bool Saddled, bool Ridden, bool Vessel = false);
+/// <summary>A trap or containment has left the player's hand: the path the game predicted for it, a point for every
+/// sixtieth of a second, and whether it ends on something.</summary>
+public sealed record Throw(string What, Vector3D[] Path, bool Lands);
 /// <summary>Swing: how far the mouse has gone sideways since the world began, in radians of turning (right is more).
 /// Steer: the rider steers with it (false: they only look about).</summary>
 public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn, bool Steer = true, float Swing = 0);
@@ -90,6 +101,11 @@ public static class Board
     public static readonly ConcurrentQueue<Vector3D> Gunfire = new();
     public static readonly ConcurrentQueue<Blast> Blasts = new();
     public static readonly ConcurrentQueue<Order> Orders = new();
+    public static readonly ConcurrentQueue<Throw> Throws = new();
+    /// <summary>Short messages for the player, shown on the screen by the client.</summary>
+    public static readonly ConcurrentQueue<string> Notes = new();
+    /// <summary>The animals' side is running here (on Kemik, with a player): what is thrown has somewhere to go.</summary>
+    public static volatile bool Live;
 
     /// <summary>The world is gone.</summary>
     public static void Clear()
@@ -102,11 +118,15 @@ public static class Board
         Stuck = null;
         Drag = null;
         Hint = null;
+        Live = false;
+        Throws.Clear();
+        Notes.Clear();
         Aimed = null;
         Events.Clear();
         Shots.Clear();
         Gunfire.Clear();
         Blasts.Clear();
         Orders.Clear();
+        Throws.Clear();
     }
 }

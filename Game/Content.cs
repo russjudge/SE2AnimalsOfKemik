@@ -19,20 +19,32 @@ internal static class Content
 {
     private const string WorldSet = "World", Mount = "se2animalsofkemik";
 
-    /// <summary>One line of manifest.txt or blocks.txt. Kind: material, glass, file, kind, or the GUID of the stock
-    /// definition a block's definition is a copy of.</summary>
-    private readonly record struct Entry(Guid Id, string File, string Kind)
+    /// <summary>One line of manifest.txt, blocks.txt or items.txt. Kind: material, glass, file, kind, the GUID of the
+    /// stock definition this one is a copy of, "like" + the GUID of a stock definition of the same kind (this one is its
+    /// own), or "override" + the GUID of the stock definition this one changes.</summary>
+    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false)
     {
         public bool Material => Kind is "material" or "glass";
         public Guid? Parent => Guid.TryParse(Kind, out var g) ? g : null;
-        public bool Block => Kind == "kind" || Parent != null;
+        public Guid? Like => Named("like ");
+        public Guid? Changes => Named("override ");
+        /// <summary>The stock definition this one needs the game to have.</summary>
+        public Guid? Stock => Parent ?? Like ?? Changes;
+        public bool Block => !Item && (Kind == "kind" || Parent != null);
+        private Guid? Named(string word) => Kind.StartsWith(word) && Guid.TryParse(Kind.AsSpan(word.Length), out var g) ? g : null;
     }
 
     /// <summary>The plugin's own blocks (Art/blockdefs.py): the seat a saddled Windmare carries, and the same box without a way in.</summary>
     public static readonly Guid SaddlePrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30102"), BodyPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30202"),
-        SaddleBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107"), BodyBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30207");
+        SaddleBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107"), BodyBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30207"),
+        VesselPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30302"), VesselBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30307");
+    /// <summary>The three items (Art/itemdefs.py), and the two throws.</summary>
+    public static readonly Guid TrapItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50101"), VesselItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50201"), SaddleItem = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50301"),
+        TrapThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50110"), VesselThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50210");
     /// <summary>The world that is loading or loaded has those blocks.</summary>
     public static volatile bool Blocks;
+    /// <summary>The world that is loading or loaded has the items.</summary>
+    public static volatile bool Items;
 
     private static readonly object Gate = new();
     private static Entry[] _entries = [];
@@ -61,11 +73,15 @@ internal static class Content
         if (!File.Exists(manifest))
             return;
         // blocks.txt may be missing: then the animals have no bodies and the rider is carried, nothing else.
-        var blocks = Path.Combine(Folder, "blocks.txt");
-        _entries = File.ReadAllLines(manifest).Concat(File.Exists(blocks) ? File.ReadAllLines(blocks) : []).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split(" | ")).Select(p => new Entry(Guid.Parse(p[0].Trim()), p[1].Trim(), p[2].Trim())).ToArray();
+        // items.txt too: then trap, containment and saddle are not items, and the test keys make them as before.
+        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt");
+        _entries = Read(manifest, false).Concat(File.Exists(blocks) ? Read(blocks, false) : []).Concat(File.Exists(items) ? Read(items, true) : []).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }
+
+    private static IEnumerable<Entry> Read(string file, bool item) =>
+        File.ReadAllLines(file).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split(" | ")).Select(p => new Entry(Guid.Parse(p[0].Trim()), p[1].Trim(), p[2].Trim(), item));
 
     /// <summary>Runs after every other plugin's patch and adds to their result, so that all their things stay.</summary>
     [HarmonyPriority(Priority.Last)]
@@ -93,25 +109,40 @@ internal static class Content
         bool has = blocks.Count > 0 && known.ContainsKey(SaddlePrefab);
         if (gone.Count > 0 || has)
             blocks.Clear();
-        if (ours.Count == 0 && blocks.Count == 0)
+        // The same for the three items: all of them, or none.
+        var items = _entries.Where(e => e.Item && e.Stock != null).ToList();
+        var lost = items.Where(e => !known.ContainsKey(e.Stock!.Value)).Select(e => e.Stock!.Value).Distinct().ToList();
+        if (lost.Count > 0)
+            Log.Write($"Trap, containment and saddle are not items here (the test keys make them instead): this game build no longer has {string.Join(", ", lost)}.");
+        bool hasItems = items.Count > 0 && known.ContainsKey(TrapItem);
+        // (Without the plugin's own throw they would be things that can be made and thrown, and do nothing.)
+        if (lost.Count > 0 || hasItems || !Hooks.Items.On)
+            items.Clear();
+        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0)
         {
-            (Ready, Blocks) = (true, has);
+            (Ready, Blocks, Items) = (true, has, hasItems);
             return before; // already in the list
         }
         RegisterFiles();
         var list = ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToList();
-        list.AddRange(blocks.Where(e => e.Parent == null).Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
-        // Each copy names the stock definition it is a copy of, and that one has to list its copies.
-        foreach (var family in blocks.Where(e => e.Parent != null).GroupBy(e => e.Parent!.Value))
+        var added = blocks.Concat(items).ToList();
+        list.AddRange(added.Where(e => e.Kind == "kind").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
+        list.AddRange(added.Where(e => e.Like != null).Select(e => new DefinitionLoadingData(e.Id, known[e.Like!.Value].Type)));
+        // Each copy names the stock definition it is a copy of, each change the one it changes, and that one has to
+        // list them.
+        foreach (var family in added.Where(e => e.Parent != null || e.Changes != null).GroupBy(e => (e.Parent ?? e.Changes)!.Value))
         {
-            var parent = known[family.Key];
+            var stock = known[family.Key];
             foreach (var e in family)
-                list.Add(new DefinitionLoadingData(e.Id, parent.Type, PartialDefinitionKind.Copy, parent.Guid));
-            list.Add(new DefinitionLoadingData(parent.Guid, parent.Type, [], [.. family.Select(e => e.Id)], parent.PartialKind, parent.BaseGuid, parent.Flags));
+                list.Add(new DefinitionLoadingData(e.Id, stock.Type, e.Changes != null ? PartialDefinitionKind.Override : PartialDefinitionKind.Copy, stock.Guid));
+            list.Add(new DefinitionLoadingData(stock.Guid, stock.Type, [.. family.Where(e => e.Changes != null).Select(e => e.Id)], [.. family.Where(e => e.Parent != null).Select(e => e.Id)],
+                stock.PartialKind, stock.BaseGuid, stock.Flags));
         }
         var merged = world.MergeWith(new DefinitionList(list.ToArray()), out _);
-        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? " and the Windmare's seat and body" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
-        (Ready, Blocks) = (true, has || blocks.Count > 0);
+        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
+        (Ready, Blocks, Items) = (true, has || blocks.Count > 0, hasItems || items.Count > 0);
+        if (Items)
+            Gear.Texts();
         return new DefinitionListLocator(merged);
     }
 

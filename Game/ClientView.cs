@@ -62,6 +62,8 @@ internal static class ClientView
             return;
         try
         {
+            if (!Board.Notes.IsEmpty)
+                Notes.Show(client);
             if (!ReferenceEquals(client, _client))
             {
                 Leave();

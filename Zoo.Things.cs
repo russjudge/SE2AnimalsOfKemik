@@ -47,12 +47,27 @@ public sealed partial class Zoo
                 if (Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) is { State: "cruise" } lev) Dive(lev);
                 break;
             case Ask.ThrowTrap:
+                // Where these are items, the key hands some out instead (they are thrown from the hand).
+                if (world.Give("Trap"))
+                {
+                    world.Give("Trap"); world.Give("Trap");
+                    Board.Notes.Enqueue("Three animal traps are in your inventory. Take one in the hand like a grenade.");
+                    log("Test key: three animal traps into the inventory.");
+                    break;
+                }
                 // (The model rests as its movement ends, its field up: a trap that has caught nothing shows the start of it.)
                 var t = new Thing(++_ids, "Trap") { At = view.Eyes + (Vector3D)view.Look * .6, Up = up, Facing = look, State = "fly", Clip = "activate", Rate = 0 };
                 t.Vel = (Vector3D)view.Look * 13 + up * 3;
                 Things.Add(t);
                 break;
             case Ask.PlaceContainment:
+                if (world.Give("Containment"))
+                {
+                    world.Give("Saddle");
+                    Board.Notes.Enqueue("An animal containment and a Windmare saddle are in your inventory.");
+                    log("Test key: a containment and a saddle into the inventory.");
+                    break;
+                }
                 // (The model rests with its hatch open, the end of that movement: a new one is shut, the start of it.)
                 Things.Add(new Thing(++_ids, "Containment") { At = OnGround(view.At + look * 2.8), Up = up, Facing = -look, State = "closed", Clip = "open_hatch", Rate = 0 });
                 Say("thud", view.At + look * 2.8, .8);
@@ -63,6 +78,11 @@ public sealed partial class Zoo
                 foreach (var b in Beasts)
                     if (b.Kind == Species.Windmare && !b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) is var d && d < near) (mare, near) = (b, d);
                 if (mare == null) break;
+                if (!world.Take("Saddle"))
+                {
+                    Board.Notes.Enqueue("You need a Windmare Saddle in your inventory (made in a Gear Forge).");
+                    break;
+                }
                 mare.Saddled = true;
                 mare.Herd?.Members.Remove(mare);
                 mare.Herd = null;
@@ -185,7 +205,8 @@ public sealed partial class Zoo
     {
         // While riding only the mount is solid: the boxes of two Windmares that run into each other are two grids
         // crashing to the game (what the rider meets is seen to in Collides).
-        if (view == null || Tuning.Bodies <= 0 || Mount != null) return Mount is { } m ? [Shape(m)] : [];
+        if (view == null) return [];
+        if (Tuning.Bodies <= 0 || Mount != null) return [.. Mount is { } m ? [Shape(m)] : Array.Empty<Solid>(), .. Vessels(view)];
         var near = new List<(double D, Beast B)>();
         foreach (var b in Beasts)
         {
@@ -197,8 +218,14 @@ public sealed partial class Zoo
         near.Sort((a, b) => a.D.CompareTo(b.D));
         var list = new Solid[Math.Min(near.Count, Tuning.Bodies)];
         for (int i = 0; i < list.Length; i++) list[i] = Shape(near[i].B);
-        return list;
+        return [.. list, .. Vessels(view)];
     }
+
+    /// <summary>The containment vessels near the player, as boxes: the middle of the box is 0.6 m over the vessel's
+    /// feet and 0.24 m before its middle (Art\blocks.py: the box is not even about the block's own middle).</summary>
+    private IEnumerable<Solid> Vessels(PlayerView view) =>
+        Things.Where(t => t.Model == "Containment" && !t.Gone && Vector3D.Distance(t.At, view.At) < 60)
+            .Select(t => new Solid(-t.Id, t.At + t.Up * .5975 + t.Facing * .2385, (Vector3)t.Up, (Vector3)t.Facing, false, false, true));
 
     private Solid Shape(Beast b) => new(b.Id, SeatOf(b), (Vector3)(b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up), (Vector3)b.Facing, b.Saddled, ReferenceEquals(b, Mount));
 
@@ -217,6 +244,13 @@ public sealed partial class Zoo
                 GetOn((Beast)u.On!, "Mounted.");
                 break;
             case "pickup":
+                // An empty trap goes back into the inventory, where it is an item; one that holds an animal is carried.
+                if (u.On is Thing { State: "idle" } empty && world.Give("Trap"))
+                {
+                    empty.Gone = true;
+                    Say("trap_dock", empty.At, .6);
+                    break;
+                }
                 Carried = (Thing)u.On!;
                 Carried.State = Carried.State == "hold" ? "carried-full" : "carried";
                 Say("trap_dock", Carried.At, .6);
@@ -486,6 +520,12 @@ public sealed partial class Zoo
     private void Unsaddle(PlayerView view)
     {
         if (SaddledNear(view, 6) is not { } b) return;
+        // Back into the inventory, where saddles are items - and if there is no room for it there, it stays on.
+        if (!world.Give("Saddle") && world.Items)
+        {
+            Board.Notes.Enqueue("No room in your inventory for the saddle: it stays on.");
+            return;
+        }
         if (ReferenceEquals(b, Mount)) Dismount();
         (b.Saddled, b.Hitched, b.State, b.Target) = (false, false, "", null);
         // Wild ones are on the planet's own surface, and so far under it as the hole they are in is deep.
@@ -516,6 +556,41 @@ public sealed partial class Zoo
 
     // ------------------------------------------------------------------ trap and containment
 
+    /// <summary>A trap or a containment has left the player's hand (they are items, thrown as a grenade is).</summary>
+    private void Thrown(Throw thrown)
+    {
+        if (_view is not { } view || thrown.Path.Length == 0) return;
+        var up = UpAt(view.At);
+        var look = Level((Vector3D)view.Look, up);
+        if (look.Length() < .5) look = Any(up);
+        if (thrown.What == "Trap")
+        {
+            // Its field is up from the moment it is thrown: it takes the first animal it comes near, in the air or lying.
+            var t = new Thing(++_ids, "Trap") { At = thrown.Path[0], Up = up, Facing = look, State = "fly", Path = thrown.Path, PathAt = Now, Lands = thrown.Lands };
+            Play(t, "activate", "trap_activate", 1);
+            Things.Add(t);
+            return;
+        }
+        // The containment unfolds where its short throw ends - but never on the player's toes: at least 2.6 m ahead,
+        // on whatever is under that place (a floor, the ground).
+        var at = thrown.Path[^1];
+        double ahead = Vector3D.Dot(at - view.At, look);
+        if (ahead < 2.6) at += look * (2.6 - ahead);
+        else if (thrown.Lands) at -= look * Math.Min(.4, ahead - 2.6); // clear of the wall it may have ended on
+        at = world.Solid(at + up * 1.5, -up, 40) is { } floor ? at + up * (1.5 - floor.Far) : OnGround(at);
+        // (The model rests with its hatch open, the end of that movement: a new one is shut, the start of it.)
+        Things.Add(new Thing(++_ids, "Containment") { At = at, Up = UpAt(at), Facing = -look, State = "closed", Clip = "open_hatch", Rate = 0 });
+        Say("thud", at, .8);
+        log("A containment vessel is set down.");
+    }
+
+    /// <summary>Something is under this place for a thing to lie on: the ground, or a floor.</summary>
+    private bool Rests(Vector3D at)
+    {
+        var up = UpAt(at);
+        return world.Ground(at, out var g) && Math.Abs(Vector3D.Dot(at - g, up)) < .3 || world.Solid(at + up * .3, -up, .7) != null;
+    }
+
     private static bool Catchable(Beast b) => !b.Dead && !b.Hidden && b.Keeper == null && b.Kind is Species.Tricheliped or Species.Glimmerwing && b.State is not ("leap" or "dig" or "rise");
 
     private void Move(Thing t)
@@ -533,8 +608,39 @@ public sealed partial class Zoo
         var view = _view!;
         switch (t.State)
         {
+            case "fly" when t.Path is { } path:
+                // Thrown from the hand: along the path the game drew for the player, to where that ends.
+                double step = (Now - t.PathAt) * 60;
+                int i = (int)step;
+                if (i < path.Length - 1)
+                    t.At = Vector3D.Lerp(path[i], path[i + 1], step - i);
+                else if (t.Lands && Rests(path[^1]))
+                {
+                    (t.At, t.State, t.Up, t.Path) = (path[^1], "idle", UpAt(path[^1]), null);
+                    Say("thud", t.At, .5);
+                }
+                else if (t.Lands)
+                {
+                    // It ended on a wall, a trunk, the side of a ship: it drops from there, a hand's width clear of it.
+                    var back = path.Length > 1 ? path[^2] - path[^1] : default;
+                    (t.At, t.Vel, t.Path) = (path[^1] + (back.Length() > 1e-6 ? Vector3D.Normalize(back) * .15 : default), default, null);
+                }
+                else
+                {
+                    // Nothing was in its way for as long as the game looked ahead: it falls on from there.
+                    (t.At, t.Vel, t.Path) = (path[^1], path.Length > 1 ? (path[^1] - path[^2]) * 60 : default, null);
+                }
+                Spring(t);
+                break;
             case "fly":
                 t.Vel -= UpAt(t.At) * (9.8 * Dt);
+                // A floor that is not the planet's ground (a deck, a rock): it stays on that.
+                if (t.Vel.Length() is var pace && pace > .5 && world.Solid(t.At, t.Vel / pace, pace * Dt + .03) is { } deck && Vector3D.Dot((Vector3D)deck.Normal, UpAt(t.At)) > .6)
+                {
+                    (t.At, t.State, t.Up, t.Vel) = (t.At + t.Vel / pace * deck.Far, "idle", UpAt(t.At), default);
+                    Say("thud", t.At, .5);
+                    break;
+                }
                 t.At += t.Vel * Dt;
                 if (world.Ground(t.At, out var g) && Vector3D.Dot(t.At - g, UpAt(g)) <= .02)
                 {
@@ -603,7 +709,7 @@ public sealed partial class Zoo
         foreach (var b in Beasts)
         {
             if (!Catchable(b) || Vector3D.Distance(b.Middle, t.At) > Tuning.TrapReach) continue;
-            if (t.State == "fly") { t.State = "idle"; t.At = OnGround(t.At); t.Up = UpAt(t.At); }
+            if (t.State == "fly") { t.State = "idle"; t.Path = null; t.At = OnGround(t.At); t.Up = UpAt(t.At); }
             (t.State, t.Captive, t.Until, b.Keeper) = ("spring", b, Now + 2.6, t);
             b.State = "caught";
             Play(t, "activate", "trap_activate", 2);

@@ -1,0 +1,25 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.Characters.ToolsConfigurationObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50012",
+    "ItemPrefabs": {
+      "$DeltaEncoded": true,
+      "RemovedKeys": [],
+      "ModifiedKeys": [
+        {
+          "$Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c5010a",
+          "$Value": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50101"
+        },
+        {
+          "$Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c5020a",
+          "$Value": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c50201"
+        }
+      ]
+    }
+  }
+}

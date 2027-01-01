@@ -1,0 +1,161 @@
+using System.Reflection;
+using Keen.Game2.Simulation.WorldObjects.Items;
+using Keen.Game2.Simulation.WorldObjects.Throwables;
+using Keen.Game2.Simulation.WorldObjects.Tools;
+using Keen.VRage.Core;
+using Keen.VRage.Core.Game.Components;
+using Keen.VRage.Core.Game.Data;
+using Keen.VRage.DCS.Components;
+using Keen.VRage.Library.Definitions;
+using Keen.VRage.Library.Localization;
+using Keen.VRage.Library.Mathematics;
+using Keen.VRage.Library.Memory;
+using Keen.VRage.Library.Utils;
+using Keen.VRage.Physics;
+using Keen.VRage.Physics.Data;
+using SE2Core;
+
+namespace SE2AnimalsOfKemik.Game;
+
+/// <summary>
+/// Trap, containment and saddle as items of the game (their definitions: Art\itemdefs.py). Trap and containment are
+/// held and thrown as the game's frag grenade is - its own hand tool, its own line to where it lands. What the game
+/// would throw is not made, though: at the moment of the throw the plugin takes the path the game predicts and hands
+/// it to the animals' side, whose own trap flies along it (with its field up) and whose own containment unfolds where
+/// it ends. The item itself the game takes from the inventory as it does a grenade.
+/// </summary>
+internal static class Gear
+{
+    private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private static FieldInfo? _definition, _tool, _physics;
+    private static bool _said, _named;
+
+    /// <summary>The texts behind the items' names (English; the other languages come with the contract).</summary>
+    private static readonly (string Key, string Text)[] Names =
+    [
+        ("AnimalsOfKemik_Trap", "Animal Trap"),
+        ("AnimalsOfKemik_TrapDesc", "Thrown like a grenade. Its field takes hold of a small animal that comes close and keeps it for a minute. Carry the full trap to a containment vessel."),
+        ("AnimalsOfKemik_Containment", "Animal Containment"),
+        ("AnimalsOfKemik_ContainmentDesc", "A folded containment vessel. Thrown, it unfolds a few steps ahead of you. An animal docked into it stays unharmed for as long as the hatch is shut."),
+        ("AnimalsOfKemik_Saddle", "Windmare Saddle"),
+        ("AnimalsOfKemik_SaddleDesc", "Put it on a Windmare, and the Windmare is yours to ride."),
+    ];
+
+    /// <summary>The items exist in this world and the throw is the plugin's.</summary>
+    public static bool Real => Hooks.Items.On && Content.Items;
+
+    public static void Declare(Feature f)
+    {
+        f.Prefix(typeof(ThrowableToolComponent), "SpawnThrown", typeof(Gear), nameof(Thrown));
+        f.Prefix(typeof(ThrowableToolComponent), "Release", typeof(Gear), nameof(Released));
+        _definition = f.NeedField(typeof(ThrowableToolComponent), "_definition");
+        _tool = f.NeedField(typeof(ThrowableToolComponent), "_tool");
+        _physics = f.NeedField(typeof(ThrowableToolComponent), "_physics");
+        f.Need("file Content\\Kemik\\items.txt", () => File.Exists(Path.Combine(Content.Folder, "items.txt")));
+    }
+
+    /// <summary>The hand lets go. False (nothing is thrown, and the item stays in the inventory) only for the plugin's
+    /// own trap and containment where the animals' side isn't running: away from Kemik they would be lost.</summary>
+    private static bool Released(ThrowableToolComponent __instance)
+    {
+        if (Board.Live || _definition!.GetValue(__instance) is not ThrowableToolDefinition throwing || throwing.Guid != Content.TrapThrow && throwing.Guid != Content.VesselThrow)
+            return true;
+        Board.Notes.Enqueue(throwing.Guid == Content.TrapThrow ? "The animal trap only works on the ground of Kemik." : "The animal containment only unfolds on the ground of Kemik.");
+        return false;
+    }
+
+    /// <summary>The game is about to make the thing that flies. False (that is skipped) only for the plugin's own trap
+    /// and containment: they fly and land on the animals' side.</summary>
+    private static bool Thrown(ThrowableToolComponent __instance, WorldTransform origin, Vector3 gravity)
+    {
+        if (_definition!.GetValue(__instance) is not ThrowableToolDefinition throwing)
+            return true;
+        string? what = throwing.Guid == Content.TrapThrow ? "Trap" : throwing.Guid == Content.VesselThrow ? "Containment" : null;
+        if (what == null || (_tool!.GetValue(__instance) as ToolComponent)?.Holder is not { } holder || _physics!.GetValue(__instance) is not IPhysics physics)
+            return true;
+        // The game's own prediction, the one its line is drawn from. (It adds how far the thrower goes before the hand
+        // lets go; here it has let go.)
+        holder.Data.TryGet<RigidBodyData>(out var body);
+        origin.Position -= (Vector3D)(body.LinearVelocity * (float)throwing.ReleaseDelay.TotalSeconds);
+        using Buffer<Vector3D> points = default;
+        var hit = ThrowTrajectory.Predict(throwing, holder, origin, gravity, physics, TimeSpan.FromSeconds(8), false, points);
+        if (points.Count == 0)
+            return true;
+        Board.Throws.Enqueue(new Throw(what, points.ReadOnlyData.ToArray(), hit.HasValue));
+        if (!_said)
+        {
+            _said = true;
+            Log.Write($"The first {(what == "Trap" ? "trap" : "containment")} is thrown: {points.Count} steps of the game's own path, {(hit.HasValue ? "to where it lands" : "with nothing in its way")}.");
+        }
+        return false;
+    }
+
+    private static ItemDefinition? Item(string name)
+    {
+        var id = name switch { "Trap" => Content.TrapItem, "Containment" => Content.VesselItem, "Saddle" => Content.SaddleItem, _ => Guid.Empty };
+        return Singleton<DefinitionManager>.Instance.TryGetDefinition<ItemDefinition>(id, out var item) ? item : null;
+    }
+
+    /// <summary>One such item into the player's inventory. Server thread. False: not given (no room, or items aren't real here).</summary>
+    public static bool Give(Entity? player, string name)
+    {
+        if (!Real || player?.CompositionData == null || Item(name) is not { } item || player.TryGet<InventoryComponent>() is not { } bag)
+            return false;
+        return bag.AddItemByDef(item, null, FixedPoint.One, false) > FixedPoint.Zero;
+    }
+
+    /// <summary>One such item out of the player's inventory. Server thread. False: they have none.</summary>
+    public static bool Take(Entity? player, string name)
+    {
+        if (player?.CompositionData == null || Item(name) is not { } item || player.TryGet<InventoryComponent>() is not { } bag || bag.CountItem(item) < FixedPoint.One)
+            return false;
+        bag.RemoveItemByDef(item, FixedPoint.One);
+        return true;
+    }
+
+    /// <summary>Puts the items' names into the game's texts (once, when a world with the items loads). Without it the
+    /// items still work: they are named by their keys.</summary>
+    public static void Texts()
+    {
+        if (_named)
+            return;
+        _named = true;
+        foreach (var (key, text) in Names)
+            Text(key, text);
+    }
+
+    private static Dictionary<StringId, ContentText>? _texts;
+    private static bool _noTexts;
+
+    /// <summary>Gives the game a text under a key (its base language: every language falls back to it).</summary>
+    /// <returns>The key.</returns>
+    public static string Text(string key, string text)
+    {
+        if (_noTexts)
+            return key;
+        try
+        {
+            if (_texts == null)
+            {
+                var source = typeof(TextManager).GetProperty("TextSource", Any)?.GetValue(Singleton<TextManager>.Instance);
+                _texts = source?.GetType().GetField("_baseLanguageStrings", Any)?.GetValue(source) as Dictionary<StringId, ContentText>;
+            }
+            if (_texts == null)
+            {
+                _noTexts = true;
+                Log.Write("The plugin's texts couldn't be given to the game: they show as their keys (AnimalsOfKemik_Trap, ...).");
+                return key;
+            }
+            var id = StringId.Get(key);
+            lock (_texts)
+                if (!_texts.ContainsKey(id))
+                    _texts[id] = new ContentText { Text = text, ContentId = StringId.Get("AnimalsOfKemik") };
+        }
+        catch (Exception e)
+        {
+            _noTexts = true;
+            Log.Write($"The plugin's texts couldn't be given to the game ({e.Message}): they show as their keys.");
+        }
+        return key;
+    }
+}

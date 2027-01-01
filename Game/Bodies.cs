@@ -31,7 +31,7 @@ namespace SE2AnimalsOfKemik.Game;
 internal sealed class Bodies(Session server)
 {
     /// <summary>The names of the grids: those left over in a save are found by them and removed.</summary>
-    internal const string SaddleName = "Windmare saddle", BodyName = "Windmare body";
+    internal const string SaddleName = "Windmare saddle", BodyName = "Windmare body", VesselName = "Containment body";
     /// <summary>Where the rider sits, from the block's middle (its "Seat" dummy, see Art\blockdefs.py): up and ahead.</summary>
     internal const double SeatHigh = .24, SeatAhead = .216;
 
@@ -40,7 +40,7 @@ internal sealed class Bodies(Session server)
         public required Entity Grid;
         public SeatComponent? Seat;
         public CubeBlockComponent? Block;
-        public bool Saddled;
+        public bool Saddled, Vessel;
         /// <summary>For how many ticks something has held it back.</summary>
         public int Held;
         public Vector3D Last;
@@ -52,7 +52,7 @@ internal sealed class Bodies(Session server)
 
     private readonly Dictionary<int, One> _all = new();
     private readonly List<One> _closing = new();
-    private bool _swept, _said;
+    private bool _swept, _said, _saidVessel, _noVessel;
     private int _hurt;
     /// <summary>The blocks can't be made here: nothing is solid, and the rider is carried the plain way instead.</summary>
     public bool Failed { get; private set; }
@@ -66,14 +66,15 @@ internal sealed class Bodies(Session server)
         f.Prefix(typeof(Keen.Game2.Simulation.WorldObjects.CubeGrids.Damage.GridDamageReceiverComponent), "DealDamage", typeof(Bodies), nameof(Spared));
 
     /// <summary>False (the game's damage is skipped) only for the plugin's own two blocks.</summary>
-    private static bool Spared(CubeBlockComponent block) => !(block?.Definition.Guid is { } kind && (kind == Content.SaddleBlock || kind == Content.BodyBlock));
+    private static bool Spared(CubeBlockComponent block) => !(block?.Definition.Guid is { } kind && (kind == Content.SaddleBlock || kind == Content.BodyBlock || kind == Content.VesselBlock));
 
     /// <summary>One of the boxes.</summary>
     public bool Owns(Entity e)
     {
+        // (A containment's box is not one of them here: it stands there like a rock, and is gone round like one.)
         foreach (var one in _all.Values)
             if (ReferenceEquals(one.Grid, e))
-                return true;
+                return !one.Vessel;
         foreach (var one in _closing)
             if (ReferenceEquals(one.Grid, e))
                 return true;
@@ -123,7 +124,8 @@ internal sealed class Bodies(Session server)
         foreach (var s in solids)
         {
             Vector3D up = s.Up, ahead = s.Facing;
-            var at = s.Seat + up * t.SeatUp + ahead * t.SeatForward + (Vector3D)Vector3.Cross(s.Facing, s.Up) * t.SeatRight;
+            // (A containment's box is where the containment is: what moves the seat about is for the Windmares.)
+            var at = s.Vessel ? s.Seat : s.Seat + up * t.SeatUp + ahead * t.SeatForward + (Vector3D)Vector3.Cross(s.Facing, s.Up) * t.SeatRight;
             Vector3 front = s.Facing, top = s.Up;
             if (s.Ridden && t.RideLean > 0)
             {
@@ -144,6 +146,8 @@ internal sealed class Bodies(Session server)
                 one.Last = at;
                 continue;
             }
+            if (one.Vessel)
+                continue;
             var lag = Follow(one, pose, at, s.Ridden);
             // Left behind by more than its own pace explains, for a good moment: something holds it.
             if (s.Ridden && Vector3D.Dot(lag, (Vector3D)s.Facing) < -1.5)
@@ -239,19 +243,26 @@ internal sealed class Bodies(Session server)
 
     private One? Spawn(Solid s, WorldTransform pose)
     {
-        if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<PrefabDefinition>(s.Saddled ? Content.SaddlePrefab : Content.BodyPrefab, out var prefab))
+        if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<PrefabDefinition>(s.Vessel ? Content.VesselPrefab : s.Saddled ? Content.SaddlePrefab : Content.BodyPrefab, out var prefab))
         {
+            if (s.Vessel)
+            {
+                if (!_noVessel) Log.Write("The containment stays without a body: the game doesn't know its block.");
+                _noVessel = true;
+                return null;
+            }
             Fail("the game doesn't know the Windmare's blocks");
             return null;
         }
         var block = prefab.Get();
         block.GetChildTransform() = RelativeTransform.Identity;
         var root = server.Get<IGridPrefabProvider>().GridPrefab.Get();
-        root.OB<CubeGridComponent, CubeGridObjectBuilder>().DisplayName = new LocalizableText(s.Saddled ? SaddleName : BodyName);
-        root.OB<GridPhysicsComponent, GridPhysicsObjectBuilder>().MotionType = BodyArgs.Motion.Dynamic;
+        root.OB<CubeGridComponent, CubeGridObjectBuilder>().DisplayName = new LocalizableText(s.Vessel ? VesselName : s.Saddled ? SaddleName : BodyName);
+        // A Windmare's box is carried along by its speed. A containment's stands where it was put down.
+        root.OB<GridPhysicsComponent, GridPhysicsObjectBuilder>().MotionType = s.Vessel ? BodyArgs.Motion.Static : BodyArgs.Motion.Dynamic;
         root.AddDirectChild(block);
         root.OB<WorldTransformComponent, WorldTransformComponentObjectBuilder>().Transform = pose;
-        var one = new One { Grid = server.Get<IEntitySpawner>().SpawnEntity(root), Saddled = s.Saddled };
+        var one = new One { Grid = server.Get<IEntitySpawner>().SpawnEntity(root), Saddled = s.Saddled, Vessel = s.Vessel };
         foreach (var b in one.Grid.Get<CubeGridComponent>().CubeBlockStorage.GetAllCubeBlocks())
         {
             one.Block ??= b;
@@ -267,7 +278,12 @@ internal sealed class Bodies(Session server)
                 return null;
             }
         }
-        if (!_said)
+        if (s.Vessel)
+        {
+            if (!_saidVessel) Log.Write("The first containment vessel is solid now.");
+            _saidVessel = true;
+        }
+        else if (!_said)
         {
             _said = true;
             Log.Write($"The first Windmare near you is solid now{(s.Saddled ? ", and its saddle is a seat" : "")}.");
@@ -356,7 +372,7 @@ internal sealed class Bodies(Session server)
         {
             int gone = 0;
             foreach (var e in server.GetEntitiesOfType<CubeGridComponent>().ToList())
-                if (e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText is SaddleName or BodyName)
+                if (e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText is SaddleName or BodyName or VesselName)
                 {
                     server.MarkEntityForClose(e);
                     gone++;

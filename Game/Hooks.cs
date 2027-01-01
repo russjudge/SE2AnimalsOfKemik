@@ -24,11 +24,12 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Saddle  - the saddle lights up when the player may get on.
 ///   Pits    - where the Leviathan dug, animals stop at the edge and fall if the ground goes from under them.
 ///   Hands   - a trap or containment the player aims at lights up and takes the key for using things.
+///   Items   - trap, containment and saddle are items of the game: made in the Gear Forge, trap and containment thrown from the hand.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!;
 
     public static void Declare()
     {
@@ -45,15 +46,16 @@ internal static class Hooks
         Saddle = Feature.Define("The saddle lights up", Glow.Declare, View);
         Pits = Feature.Define("Animals know where the ground is dug away", _ => { }, Life);
         Hands = Feature.Define("Trap and containment light up and take the use key", _ => { }, View);
+        Items = Feature.Define("Trap, containment and saddle are items", Gear.Declare, Life);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
     [
         ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you (with Control: the Leviathan dives and comes up right in front of you)"),
         ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
-        ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "throw an animal trap"),
+        ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "three animal traps into your inventory (where they are not items: throws one)"),
         ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment (with Control: take the saddle off; with Shift: tie the Windmare to a station near it, or untie it)"),
-        ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "put an animal containment in front of you"),
+        ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "an animal containment and a saddle into your inventory (where they are not items: puts a containment in front of you)"),
         ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off"),
     ];
     private static readonly DigitalInput[] AskKeys = Asks.Select(a => PluginKeys.Get(a.Id, a.Default)).ToArray();
