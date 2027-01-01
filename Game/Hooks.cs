@@ -48,6 +48,8 @@ internal static class Hooks
     private static readonly DigitalInput Ahead = PluginKeys.Get("ride_forward", "Keyboard::W"), Back = PluginKeys.Get("ride_back", "Keyboard::S"),
         Left = PluginKeys.Get("ride_left", "Keyboard::A"), Right = PluginKeys.Get("ride_right", "Keyboard::D");
     private static readonly DigitalInput Off = PluginKeys.Get("unsaddle_with", "Keyboard::Control"), Tie = PluginKeys.Get("hitch_with", "Keyboard::Shift");
+    private static readonly DigitalInput Look = PluginKeys.Get("free_look", "Keyboard::Alt");
+    private static long _lookedAt = -100000;
     private static bool _watchingExit, _watchingKeys;
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
@@ -92,6 +94,9 @@ internal static class Hooks
                 }));
             Down[i] = down;
         }
+        // A moment longer than the key is held: the game may swing the view back when it is let go.
+        if (kb.GetDigitalState(Look)) _lookedAt = Environment.TickCount64;
+        ClientView.FreeLook = Environment.TickCount64 - _lookedAt < 400;
         ClientView.Forward = (kb.GetDigitalState(Ahead) ? 1 : 0) - (kb.GetDigitalState(Back) ? 1 : 0);
         ClientView.Turn = (kb.GetDigitalState(Right) ? 1 : 0) - (kb.GetDigitalState(Left) ? 1 : 0);
     });

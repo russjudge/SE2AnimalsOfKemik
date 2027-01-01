@@ -109,7 +109,7 @@ public sealed partial class Zoo
                 Mount = (Beast)u.On!;
                 Mount.State = "";
                 Mount.Hitched = false;
-                _mountSpeed = 0;
+                (_mountSpeed, _lookAside, _lookRest) = (0, 0, 0);
                 log("Mounted.");
                 break;
             case "pickup":
@@ -170,6 +170,9 @@ public sealed partial class Zoo
     /// <summary>Where the rider is on its back: the saddle's own place on the model.</summary>
     private static Vector3D SeatOf(Beast b) { var up = b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up; return b.At + up * 1.0 + b.Facing * .45; }
 
+    /// <summary>The angle between where the rider looks and where the mount goes that means "straight ahead".</summary>
+    private double _lookAside, _lookRest, _lookWait;
+
     private void Ride(Beast b)
     {
         var view = _view!;
@@ -178,7 +181,25 @@ public sealed partial class Zoo
         // It goes where the rider looks; A and D turn it further.
         double agile = 2.4 - 1.5 * Math.Min(1, Math.Abs(_mountSpeed) / top);
         var look = Level((Vector3D)view.Look, b.Up);
-        if (look.Length() > .5 && Vector3D.Dot(look, b.Facing) < .9995) Turn(b, look, agile);
+        if (look.Length() > .5)
+        {
+            var side0 = Vector3D.Cross(b.Up, b.Facing);
+            double off = Math.Atan2(-Vector3D.Dot(look, side0), Vector3D.Dot(look, b.Facing));
+            // While the rider only looks about (the free-look key), it keeps its way; wherever the view is left
+            // when the key is let go counts as straight ahead from then on.
+            // (The game may swing the view back then: it waits until the view has come to rest, two seconds at most.)
+            if (!view.Steer) (_lookAside, _lookRest, _lookWait) = (off, .25, 2);
+            else if (_lookRest > 0 && _lookWait > 0)
+            {
+                _lookRest = Math.Abs(off - _lookAside) > .004 ? .25 : _lookRest - Dt;
+                (_lookAside, _lookWait) = (off, _lookWait - Dt);
+            }
+            else if (Math.Abs(off - _lookAside) > .03)
+            {
+                double c = Math.Cos(-_lookAside), s = Math.Sin(-_lookAside);
+                Turn(b, look * c - Vector3D.Cross(b.Up, look) * s, agile);
+            }
+        }
         if (Math.Abs(view.Turn) > .05)
         {
             double rate = agile * view.Turn * Dt;

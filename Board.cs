@@ -45,7 +45,7 @@ public readonly record struct Blast(Vector3D At, double Radius, double Damage);
 public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What);
-public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn);
+public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn, bool Steer = true);
 
 /// <summary>One model as the client draws it: an animal, or a thing (trap, containment, saddle).</summary>
 public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 Up, Vector3 Facing, string Clip, int Serial, float Age, float Rate, bool Snap, float Stretch, string Sound, float Loud, bool Saddled, float Bend = 0);

@@ -20,3 +20,7 @@
 - Herd sizes: `WindmareHerd` 40 by default, `WindmareStampedeHerd` 150 for the contract's ride.
 - Control + Numpad 2: test run in which the Leviathan dives and comes up in front of the player (`LeviathanBreachDistance`). The Leviathan keeps its back steady when it goes straight up or down.
 - Riding: the player is seated in a stock passenger seat kept on the Windmare's back (`Game\Saddle.cs`, `SeatUp`, `SeatForward`); getting up with the game's own key dismounts; a seat left in a save is removed on load. Falls back to being carried if the game refuses.
+- Skrillhop: the author's shriek (`bird_shriek.mp3`) and one thump per landing (`bird_hop.mp3`) in place of the kit's shriek and hop loop; short sounds may be `.mp3` now.
+- Riding: holding Alt (`free_look`) looks about without steering; the view's place when the key is let go is straight ahead from then on.
+- Leviathan: wings stay out until two seconds before the ground, stay folded while any of it is under the ground and open when the tail is out; the underground rumble loops and carries further; on the test run it rises in a straight line with its back to the player; `LeviathanBreachDistance` may be anything from 0; ground within 6 m of the player is never dug away.
+- The seat's grid is removed when the animals stop or the world is left, and a seat left in a save is removed as soon as the world runs (not only on Kemik). After free look, steering waits until the view has come to rest.

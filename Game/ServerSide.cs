@@ -77,6 +77,7 @@ internal sealed class ServerSide : ISurroundings
     {
         if (_current == null)
             return;
+        _current._saddle.Close();
         _current = null;
         Board.Clear();
     }
@@ -94,6 +95,7 @@ internal sealed class ServerSide : ISurroundings
         try
         {
             _tick++;
+            _saddle.Sweep(); // once, wherever the player is
             if (_tick % 30 == 1)
                 FindPlanet();
             // On the death screen the client has nobody to look from for a while. The animals stay where they are.
@@ -148,6 +150,7 @@ internal sealed class ServerSide : ISurroundings
                 _stopped = true;
                 _zoo.Clear();
                 Board.Clear();
+                _saddle.Close();
                 Log.Write("Too many errors: no animals until the world is loaded again.");
             }
         }

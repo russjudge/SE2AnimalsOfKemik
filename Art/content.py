@@ -58,4 +58,9 @@ if __name__ == '__main__':
             shutil.copyfile(f, os.path.join(OUT, 'Sounds', 'bird_' + os.path.basename(f).lower()))
         for f in glob.glob(os.path.join(scratch, 'mount', 'mount-audio', '*.wav')):
             shutil.copyfile(f, os.path.join(OUT, 'Sounds', 'mare_' + os.path.basename(f).lower()))
+    # The author's own recordings take the place of the kit's shriek and hop.
+    for name, src in (('bird_shriek', 'an_eerie_screetch_fr_#2-1798769311179.mp3'), ('bird_hop', 'One_thump_of_a_one-l_#2-1798769392568.mp3')):
+        if os.path.exists(os.path.join(A, src)):
+            shutil.copyfile(os.path.join(A, src), os.path.join(OUT, 'Sounds', name + '.mp3'))
+            if os.path.exists(os.path.join(OUT, 'Sounds', name + '.wav')): os.remove(os.path.join(OUT, 'Sounds', name + '.wav'))
     print('content done;', len(os.listdir(os.path.join(OUT, 'Sounds'))), 'sounds;', 'missing: ' + ', '.join(missing) if missing else 'none missing')

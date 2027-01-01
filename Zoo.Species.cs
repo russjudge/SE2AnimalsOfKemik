@@ -539,13 +539,13 @@ public sealed partial class Zoo
                     else { b.State = "rest"; b.Until = Now + Rnd(2, 9); }
                     break;
                 }
-                if (b.Clip != "hop_loop") Play(b, "hop_loop", "bird_hop_loop", 1);
+                if (b.Clip != "hop_loop") Play(b, "hop_loop");
                 // One hop is one turn of the clip; it is in the air for its middle part.
                 double phase = (Now - b.ClipAt) / 1.2 % 1;
                 if (phase < .23) Turn(b, b.Goal - b.At, 4);
                 bool air = phase is > .23 and < .67;
                 Walk(b, air ? Tuning.SkrillhopSpeed / .44 * (h?.Mode == "flee" ? 1.5 : 1) : 0);
-                if (!air && b.Flag) Noise(b.At, 25); // the landing can be heard underground
+                if (!air && b.Flag) { Noise(b.At, 25); Say("bird_hop", b.At, 1.2); } // the landing can be heard, underground too
                 b.Flag = air;
                 break;
             case "eat":
@@ -623,6 +623,7 @@ public sealed partial class Zoo
         var eu = UpAt(entry);
         _path.Clear();
         Vector3D p0 = b.At, p1 = entry + eu * 80 - ahead * 250, p2 = entry - eu * 260 + ahead * 350, p3 = exit - UpAt(exit) * 260 - ahead * 350, p4 = exit + UpAt(exit) * 150 + ahead * 300, p5 = exit + UpAt(exit) * Tuning.LeviathanAltitude + ahead * 2200;
+        _backTo = null;
         Along(b, [p0, p1, p2, p3, p4, p5]);
         log("The Leviathan dives.");
     }
@@ -637,12 +638,16 @@ public sealed partial class Zoo
         var exit = OnGround(view.At + look * Tuning.LeviathanBreachDistance);
         var entry = OnGround(exit + side * 1300 + look * 300);
         Vector3D eu = UpAt(entry), xu = UpAt(exit);
-        // It starts high, a kilometre beyond where it goes in; under the ground it turns towards the player and comes up steeply.
+        // It starts high, a kilometre beyond where it goes in. Deep under the ground it turns upwards, and then it rises
+        // in a straight line longer than itself, so that all of it comes out of the one spot.
+        _backTo = view.At;
         b.At = entry + side * 900 + eu * 650;
         b.Facing = -side;
         b.Up = eu;
-        Along(b, [b.At, entry + side * 250 + eu * 90, entry - side * 350 - eu * 280, exit + side * 350 - xu * 330 - look * 60, exit - xu * 120, exit + xu * 260 + look * 40, exit + xu * 800 + look * 500, exit + xu * Tuning.LeviathanAltitude + look * 2600]);
-        log($"The Leviathan dives; it comes up {Tuning.LeviathanBreachDistance:0} m in front of you in about {(900 + 1700) / Tuning.LeviathanSpeed:0} seconds.");
+        Along(b, [b.At, entry + side * 250 + eu * 90, entry - side * 350 - eu * 300, exit + side * 520 - xu * 700 - look * 40, exit + side * 70 - xu * 640, exit - xu * 380, exit + xu * 180, exit + xu * 560 + look * 30, exit + xu * 900 + look * 420, exit + xu * Tuning.LeviathanAltitude + look * 2600]);
+        double way = 0;
+        for (int i = 1; i < _path.Count && Vector3D.Distance(_path[i], exit) > 140; i++) way += Vector3D.Distance(_path[i - 1], _path[i]);
+        log($"The Leviathan dives; it comes up {Tuning.LeviathanBreachDistance:0} m in front of you in about {way / Tuning.LeviathanSpeed:0} seconds.");
     }
 
     private void Along(Beast b, Vector3D[] points)
@@ -659,7 +664,7 @@ public sealed partial class Zoo
             }
         _path.Add(points[^1]);
         (_along, _dug, b.State, b.Flag, b.Hits) = (0, 0, "dive", false, 0);
-        Play(b, "dive", "lev_dive_air", 22);
+        if (b.Clip != "fly") Play(b, "fly", "lev_fly", 22); // the wings stay out until it is nearly at the ground
     }
 
     private void Leviathan(Beast b)
@@ -699,6 +704,7 @@ public sealed partial class Zoo
         i = Math.Min((int)_along, _path.Count - 2);
         if (_along >= _path.Count - 1)
         {
+            _backTo = null;
             b.State = "cruise";
             b.Hits = 0;
             Play(b, "fly", "lev_fly", 22);
@@ -709,27 +715,60 @@ public sealed partial class Zoo
         var dir = Vector3D.Normalize(_path[i + 1] - _path[i]);
         b.Facing = Vector3D.Normalize(b.Facing + (dir - b.Facing) * (2 * Dt));
         var pu = UpAt(at);
-        // Its back is to the sky; going straight up or down it keeps the back it had.
+        // Its back is to the sky. Going steeply up or down, its back is to the one it shows itself to (if there is one);
+        // else it keeps the back it had.
         var back = pu - b.Facing * Vector3D.Dot(pu, b.Facing);
-        if (back.Length() < .3) back = b.Up - b.Facing * Vector3D.Dot(b.Up, b.Facing);
-        if (back.Length() > 1e-3) b.Up = Vector3D.Normalize(back);
-        b.At = at;
-        var head = at + b.Facing * 150;
-        bool under = world.Ground(head, out var surface) && Vector3D.Dot(head - surface, UpAt(surface)) < 0;
-        if (under)
+        if (back.Length() > 1e-3) back = Vector3D.Normalize(back);
+        if (_backTo is { } eye && b.Hits >= 2)
         {
-            if (b.Hits == 0) { b.Hits = 1; Say("lev_dive_rock", head, 25); Play(b, "dive", "lev_underground", 25, 1, Now - b.ClipAt); }
-            if ((_dug += v * Dt) > Tuning.LeviathanTunnelRadius * .7)
-            {
-                _dug = 0;
-                world.Dig(head, Tuning.LeviathanTunnelRadius);
-            }
+            var to = eye - at;
+            to -= b.Facing * Vector3D.Dot(to, b.Facing);
+            double w = Math.Clamp((Math.Abs(Vector3D.Dot(b.Facing, pu)) - .3) / .45, 0, 1);
+            if (to.Length() > 1) back = back * (1 - w * w * (3 - 2 * w)) + Vector3D.Normalize(to) * (w * w * (3 - 2 * w));
         }
-        else if (b.Hits == 1)
+        if (back.Length() < .3) back = b.Up - b.Facing * Vector3D.Dot(b.Up, b.Facing);
+        if (back.Length() > 1e-3)
         {
-            b.Hits = 2; // out again
-            Say("lev_dive_rock", head, 25);
-            Play(b, "climb", "lev_climb", 22);
+            // It rolls there; it doesn't flip.
+            back = Vector3D.Normalize(back);
+            if (Vector3D.Dot(back, b.Up) < -.9) back += Vector3D.Cross(b.Facing, b.Up) * .5; // right over: one way round
+            var rolled = b.Up + (back - b.Up) * Math.Min(1, 1.2 * Dt);
+            rolled -= b.Facing * Vector3D.Dot(rolled, b.Facing);
+            if (rolled.Length() > 1e-3) b.Up = Vector3D.Normalize(rolled);
+        }
+        b.At = at;
+        // The model's head is 138 m ahead of its middle, the end of its tail 315 m behind.
+        Vector3D head = at + b.Facing * 138, tail = at - b.Facing * 315;
+        bool headUnder = Under(head);
+        switch (b.Hits)
+        {
+            case 0: // in the air, on its way down: the wings are folded by the time it meets the ground
+                if (headUnder || Under(head + b.Facing * (v * 2.3))) { b.Hits = 1; Play(b, "dive", "lev_dive_air", 22); }
+                break;
+            case 1: // in it goes; the wings stay folded (the recording holds them so from 2 s to 4.5 s) and it rumbles
+                if (headUnder) { b.Hits = 2; Say("lev_dive_rock", head, 25); Play(b, "dive", "lev_underground", 60, 0, Math.Clamp(Now - b.ClipAt, 2.2, 4.3)); }
+                break;
+            case 2: // its head is out again; the rest of it is not
+                if (!headUnder) { b.Hits = 3; Say("lev_dive_rock", head, 25); }
+                break;
+            case 3: // all of it has left the ground: now the wings open
+                if (headUnder) b.Hits = 2;
+                else if (!Under(tail) && !Under(at) && !Under(at - b.Facing * 160)) { b.Hits = 4; Play(b, "dive", "lev_climb", 25, 1, 4.6); }
+                break;
+            case 4:
+                if (Now - b.ClipAt > 1.4) { b.Hits = 5; (b.Clip, b.Rate, b.Age0, b.ClipAt) = ("climb", 1, 0, Now); } // the sound of its climb goes on
+                break;
+        }
+        if (headUnder && (_dug += v * Dt) > Tuning.LeviathanTunnelRadius * .7)
+        {
+            _dug = 0;
+            // The ground the player stands on stays.
+            double room = _view is { } v0 ? Vector3D.Distance(head, v0.At) - 6 : double.MaxValue;
+            if (room > 5) world.Dig(head, Math.Min(Tuning.LeviathanTunnelRadius, room));
         }
     }
+
+    private bool Under(Vector3D p) => world.Ground(p, out var surface) && Vector3D.Dot(p - surface, UpAt(surface)) < 0;
+    /// <summary>Whom it turns its back to while it goes steeply up or down (the breach).</summary>
+    private Vector3D? _backTo;
 }

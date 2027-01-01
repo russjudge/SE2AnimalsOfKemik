@@ -92,7 +92,7 @@ public sealed record Tuning
                 return "tuning.json is gone; back to the built-in numbers.";
             }
             var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
-            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 20 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
+            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 0 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
                   && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
                 return "tuning.json holds a number that makes no sense; keeping the previous ones.";
             Current = t;

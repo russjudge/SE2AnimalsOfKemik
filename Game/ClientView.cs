@@ -45,6 +45,8 @@ internal static class ClientView
     private static int _errors;
     /// <summary>Set by the keys: how the rider steers.</summary>
     public static volatile float Forward, Turn;
+    /// <summary>The rider only looks about: the mount doesn't follow the view.</summary>
+    public static volatile bool FreeLook;
 
     public static void Tick(Session client)
     {
@@ -101,7 +103,7 @@ internal static class ClientView
             return null;
         }
         var camera = eye.Data.GetWorldTransform();
-        Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn);
+        Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn, !FreeLook);
         return camera;
     }
 

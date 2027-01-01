@@ -230,7 +230,8 @@ internal static class Voices
             return;
         }
         RESULT last = RESULT.OK;
-        foreach (var file in Directory.GetFiles(folder, "*.wav"))
+        // Recordings, as .wav or .mp3 (the songs, music_*.mp3, are played from their files instead).
+        foreach (var file in Directory.GetFiles(folder).Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("music_", StringComparison.OrdinalIgnoreCase)))
         {
             var data = File.ReadAllBytes(file);
             var info = new CREATESOUNDEXINFO { cbsize = Marshal.SizeOf<CREATESOUNDEXINFO>(), length = (uint)data.Length };

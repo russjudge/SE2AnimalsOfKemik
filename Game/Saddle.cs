@@ -58,11 +58,6 @@ internal sealed class Saddle(Session server)
 
     private bool Step(Entity? player, Tuple<Vector3D, Vector3, Vector3>? seat)
     {
-        if (!_swept)
-        {
-            _swept = true;
-            Sweep();
-        }
         if (Failed)
             return false;
         if (_grid != null && _grid.CompositionData == null)
@@ -211,14 +206,24 @@ internal sealed class Saddle(Session server)
     /// <summary>The world is left, or everything is cleared.</summary>
     public void Close()
     {
-        if (_grid?.CompositionData != null)
-            server.MarkEntityForClose(_grid);
+        try
+        {
+            if (_grid?.CompositionData != null)
+                server.MarkEntityForClose(_grid);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"The seat couldn't be taken away: {e.Message}"); // the world may be going already
+        }
         Forget();
     }
 
     /// <summary>A seat that was on a Windmare when the game was saved is in that save: it is taken away.</summary>
-    private void Sweep()
+    public void Sweep()
     {
+        if (_swept)
+            return;
+        _swept = true;
         try
         {
             int gone = 0;

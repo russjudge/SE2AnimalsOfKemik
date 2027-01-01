@@ -58,7 +58,7 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Default | What it does | id |
 |---|---|---|
 | Numpad 2 | The next kind of animal, ahead of you (Tricheliped, Vorathorn, Windmare herd, Skrillhop flock, Glimmerwings, Leviathan; with a Leviathan in the sky: it dives) | `summon` |
-| Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m), on its way back to the sky. About 40 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
+| Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m; any distance from 0), its back towards you, on its way back to the sky. About 45 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Throw an animal trap | `trap` |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
@@ -67,6 +67,7 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Numpad 9 | Put an animal containment in front of you | `containment` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
 | W S A D, mouse | While riding: faster, slower / back, left, right; the Windmare also goes where you look | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
+| Alt (held) | While riding: look about without steering. Where the view is when the key is let go counts as straight ahead from then on. Set it to the game's own free-look key if you changed that. | `free_look` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
 
@@ -317,3 +318,23 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
 - Control + Numpad 2: the Leviathan's dive-and-breach test run.
 - Seating: first version with a real seat of the game on the Windmare's back (see Known limits). Bodies and NPC sight
   are to follow by the same means (a small grid per animal) once this one is proven in the game.
+
+### Prompt 6
+
+> I added "an_eerie_screetch_fr_#2-1798769311179.mp3" for the shriek of the Skrillhop, "and One_thump_of_a_one-l_#2-1798769392568.mp3" for one hop.  for the other animations, you can use the existing audio for now.
+>
+> Test ride on the Windmare--when I held Alt and moved the mouse, the windmare should not move in that case--that is only for direction to look.  Only if I move the mouse right or left should the windmare move to the right or left.  Position looks about right.
+>
+>  I tested the Leviathan breach only 10 m in front of the player. I want the orientation of the leviathan to be the back side of the leviathan be what is facing the player.
+>
+> When the Leviathan goes into its dive, it needs to hold the part where the wings are folded into its body use the dive animation, and through rough also.  it should not unfold its wings until it has completely left the ground.  Also, the rumbling for the burrowing of the leviathan should continue to be heard for the entire time the leviathan is underground.  It would cut out and then jump-scare me as it emerged from the ground.  The jump scare was fine, but I want a more consistent rumble.
+
+### Response 6 (summary)
+
+- Skrillhop: the new shriek, and the new thump at every landing (the old hop loop is no longer played). Its other
+  sounds are still the old kit's, for now.
+- Riding: Alt held = looking about only.
+- Leviathan: the log showed that the 10 m setting had been refused (the least allowed was 20), so that run was at
+  150 m; any distance is allowed now. It rises in a straight line out of the one spot with its back to the player;
+  the wings fold about two seconds before it meets the ground, stay folded under it, and open once the tail is out;
+  the rumble loops, louder, for as long as any of it is underground. Ground within 6 m of the player is not dug away.
