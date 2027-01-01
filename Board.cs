@@ -42,9 +42,11 @@ public interface ISurroundings
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
-public readonly record struct Order(Ask What);
+public readonly record struct Order(Ask What, int Id = 0);
+/// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
+public sealed record Solid(int Id, Vector3D Seat, Vector3 Up, Vector3 Facing, bool Saddled, bool Ridden);
 public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn, bool Steer = true);
 
 /// <summary>One model as the client draws it: an animal, or a thing (trap, containment, saddle).</summary>
@@ -60,6 +62,8 @@ public static class Board
     public static volatile PlayerView? Player;
     /// <summary>The player is held where they are (a Vorathorn's grip) or rides (the mount carries them).</summary>
     public static volatile bool Riding;
+    /// <summary>The animals near the player that get a body (and, saddled, a seat) from the game side.</summary>
+    public static volatile Solid[] Solids = [];
     /// <summary>Where the player is pulled to this tick (a Vorathorn's vine, or off the saddle).</summary>
     public static volatile Tuple<Vector3D>? Drag;
     /// <summary>Where the rider sits this tick, and which way the mount faces.</summary>
@@ -78,6 +82,7 @@ public static class Board
         Things = Array.Empty<Shown>();
         Player = null;
         Riding = false;
+        Solids = [];
         Seat = null;
         Drag = null;
         Hint = null;

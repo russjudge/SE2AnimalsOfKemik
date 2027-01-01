@@ -58,7 +58,7 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Default | What it does | id |
 |---|---|---|
 | Numpad 2 | The next kind of animal, ahead of you (Tricheliped, Vorathorn, Windmare herd, Skrillhop flock, Glimmerwings, Leviathan; with a Leviathan in the sky: it dives) | `summon` |
-| Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m; any distance from 0), its back towards you, on its way back to the sky. About 45 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
+| Control + Numpad 2 | Test run: the Leviathan dives into the ground off to your right and comes up in front of you (`LeviathanBreachDistance`, 150 m; any distance from 0), its back that far from you, on its way back to the sky. About 45 seconds from the key to the breach. | `unsaddle_with` (the key held with `summon`) |
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Throw an animal trap | `trap` |
 | Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
@@ -88,10 +88,18 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
   about 24 m/s. From there to its top speed of 40 m/s the hooves still slide somewhat.
 - The Leviathan's tunnel is cut out of the planet for good (it is in the save), and each cut stalls the game for a
   moment (frames of 0.1 to 0.2 s were measured).
-- Riding: a stock passenger seat (a one-block grid named "Windmare saddle") is kept on the Windmare's back and the
-  player is seated in it by the game itself. The chair can be seen. `SeatUp` / `SeatForward` in tuning move it. If the
-  game refuses, the log says why and the rider is carried standing as before.
-- Bodies for the animals and NPCs seeing them: not yet.
+- Riding: a saddled Windmare near you carries a block of the plugin's own, a box that is never drawn and that is a
+  seat of the game (a copy of the stock passenger seat). Look at the saddle and press the game's interaction key (F)
+  to get on, and the game's own key to get off; Numpad 6 still does both. `SeatUp` / `SeatForward` / `SeatRight` in
+  tuning move the seat. If the game refuses the blocks, the log says why and the rider is carried standing.
+- Bodies: the Windmares nearest to you are solid (`Bodies`, 10 at once, within `BodyRange`, 30 m; saddled ones within
+  twice that): the same undrawn box, from belly to saddle top. Unsaddled ones that run faster than 9 m/s are not, so
+  a herd in flight cannot run you down. The legs, neck and tail are not solid. The other animals have no body yet.
+- These boxes are one-block grids named "Windmare saddle" and "Windmare body". Those in a save are removed on load.
+- A save made while Windmares are near holds those grids, and with them blocks only this plugin knows: such a save
+  may not load without the plugin. Getting into the saddle can set off the game's autosave, as getting into any
+  cockpit does.
+- NPCs do not see the animals yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
 ## Logs
@@ -338,3 +346,25 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   150 m; any distance is allowed now. It rises in a straight line out of the one spot with its back to the player;
   the wings fold about two seconds before it meets the ground, stay folded under it, and open once the tail is out;
   the rumble loops, louder, for as long as any of it is underground. Ground within 6 m of the player is not dug away.
+
+### Prompt 7
+
+> I like the rumble now--it does appear to move with the leviathan.  However, as the leviathan exits the ground, it needs to be completely vertical--heading straight up into the sky.  As it is, it comes out of the ground with the player inside it.  I also think we can increase the frequency under which it does those random dives into the ground and comes back up--still rare, but more frequent than currently.
+>
+> Let's make it so that once a windmare is saddled, the interaction key (normally "F") can be used to mount it.  You will need to set an interaction area for the entire area of the saddle for an indication of the interaction area.
+>
+> When the player is riding the windmare--player is slightly offset tot he right. he needs to slide about the width of his leg to the left.   I did have to move the seat forward about 0.2.
+>
+> The control seat is visible in 3rd person--will you continue to need to use that?  If so, can you make it invisible?
+>
+> Also--proceed with the bodies and NPCs, if able.
+
+### Response 7 (summary)
+
+- Leviathan: its folded-wings clip was recorded for level flight and pitches the whole animal 86 degrees nose down;
+  on a path that already points up that laid it flat through the player. The pitch is now taken out of every clip,
+  so it leaves the ground vertically. `LeviathanBreachDistance` now counts from its back (45 m from its middle line).
+  Random dives: every 12 minutes on average instead of 30 (`LeviathanDiveMinutes`).
+- Saddle: the seat is still needed (it is what makes the game seat the player), but it is now a block of the plugin's
+  own that is never drawn, with the saddle as the place to get in (F). Seat 0.125 m further left, 0.2 m forward.
+- Bodies: the nearest Windmares are solid (see Known limits). Other animals and NPC sight: not yet.

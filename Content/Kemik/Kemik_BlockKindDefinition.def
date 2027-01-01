@@ -1,0 +1,15 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockKindDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30001",
+    "Name": "Windmare Saddle",
+    "Description": "Part of a Windmare. Not for building.",
+    "OrderingPriority": 0,
+    "BlockGroups": []
+  }
+}

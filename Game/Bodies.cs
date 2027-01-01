@@ -1,0 +1,308 @@
+using Keen.Game2.Simulation.GameSystems.GridPrefabs;
+using Keen.Game2.Simulation.Utils;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Pilotable;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
+using Keen.Game2.Simulation.WorldObjects.Shared;
+using Keen.VRage.Core;
+using Keen.VRage.Core.Game.Components;
+using Keen.VRage.Core.Game.Data;
+using Keen.VRage.Core.Game.Definitions;
+using Keen.VRage.Core.Game.Extensions;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.DCS.Components;
+using Keen.VRage.DCS.ObjectBuilders;
+using Keen.VRage.Library.Definitions;
+using Keen.VRage.Library.Localization;
+using Keen.VRage.Library.Mathematics;
+using Keen.VRage.Library.Utils;
+using Keen.VRage.Physics.Data;
+using SE2Core;
+
+namespace SE2AnimalsOfKemik.Game;
+
+/// <summary>
+/// What makes the Windmares near the player solid, and seats their rider. Each of them carries a grid of one block of
+/// the plugin's own (Art\blockdefs.py): a box that is never drawn. On a saddled Windmare the box is a seat of the game:
+/// the player gets in with the game's own key, looking at the saddle, or is put in when mounting with the plugin's key.
+/// The grids are pushed along with the animals every tick. Server thread only.
+/// </summary>
+internal sealed class Bodies(Session server)
+{
+    /// <summary>The names of the grids: those left over in a save are found by them and removed.</summary>
+    private const string SaddleName = "Windmare saddle", BodyName = "Windmare body";
+
+    private sealed class One
+    {
+        public required Entity Grid;
+        public SeatComponent? Seat;
+        public bool Saddled;
+        public Vector3D Last;
+        public Keen.VRage.Library.Threading.Task<bool>? Seating, Leaving;
+        /// <summary>Sat: the rider has been in the seat on this ride. GotUp: and left it with the game's key.</summary>
+        public bool Sat, GotUp;
+        public int WantIn, Waited, Closing, Astray, LeaveTicks;
+    }
+
+    private readonly Dictionary<int, One> _all = new();
+    private readonly List<One> _closing = new();
+    private bool _swept, _said;
+    /// <summary>The blocks can't be made here: nothing is solid, and the rider is carried the plain way instead.</summary>
+    public bool Failed { get; private set; }
+    public bool Works => Content.Blocks && !Failed;
+    /// <summary>The rider is in the seat of the Windmare they ride: the seat carries them.</summary>
+    public bool Carries { get; private set; }
+
+    /// <summary>Every tick, with the animals that are to be solid now.</summary>
+    public void Tick(Entity? player, Solid[] solids)
+    {
+        if (!Works)
+            return;
+        try
+        {
+            Step(player, solids);
+        }
+        catch (Exception e)
+        {
+            Fail($"it went wrong: {e.GetBaseException().Message}");
+        }
+    }
+
+    private void Step(Entity? player, Solid[] solids)
+    {
+        for (int i = _closing.Count - 1; i >= 0; i--)
+            if (Gone(_closing[i]))
+                _closing.RemoveAt(i);
+        // Those that are no longer near, or that got or lost their saddle.
+        List<int>? drop = null;
+        foreach (var (id, one) in _all)
+        {
+            Solid? now = null;
+            foreach (var s in solids)
+                if (s.Id == id) { now = s; break; }
+            if (one.Grid.CompositionData == null || now == null || now.Saddled != one.Saddled)
+                (drop ??= []).Add(id);
+        }
+        if (drop != null)
+            foreach (int id in drop)
+            {
+                _closing.Add(_all[id]);
+                _all.Remove(id);
+            }
+        var t = Tuning.Current;
+        int made = 0;
+        bool carries = false;
+        foreach (var s in solids)
+        {
+            Vector3D up = s.Up, ahead = s.Facing;
+            var at = s.Seat + up * t.SeatUp + ahead * t.SeatForward + (Vector3D)Vector3.Cross(s.Facing, s.Up) * t.SeatRight;
+            var pose = new WorldTransform(at, Rig.Facing(s.Facing, s.Up));
+            if (!_all.TryGetValue(s.Id, out var one))
+            {
+                // A few a tick; the one that is ridden first.
+                if (made >= 2 && !s.Ridden || Spawn(s, pose) is not { } fresh)
+                    continue;
+                made++;
+                _all[s.Id] = one = fresh;
+                one.Last = at;
+                continue;
+            }
+            Follow(one, pose, at);
+            // Caught on something the animal went through: after two seconds it gets a new box where the animal is
+            // (a rider is put back into it).
+            one.Astray = Vector3D.Distance(one.Grid.Data.GetWorldTransform().Position, at) > 8 ? one.Astray + 1 : 0;
+            if (one.Astray > 120)
+            {
+                _closing.Add(one);
+                _all.Remove(s.Id);
+                continue;
+            }
+            if (one.Seat != null && Rider(one, s, player))
+                carries = true;
+        }
+        Carries = carries;
+    }
+
+    /// <summary>Who is in the seat, and who should be. True: the rider is in it.</summary>
+    private bool Rider(One one, Solid s, Entity? player)
+    {
+        var seat = one.Seat!;
+        if (seat.Entity.CompositionData == null)
+            return false;
+        bool taken = seat.Pilot != null;
+        if (!s.Ridden)
+        {
+            if (!taken)
+            {
+                (one.Sat, one.GotUp, one.WantIn, one.Waited, one.Seating, one.Leaving) = (false, false, 0, 0, null, null);
+                return false;
+            }
+            if (one.Sat || one.WantIn > 90)
+            {
+                // Dismounted with the plugin's key, or the Windmare won't have a rider: out of the seat
+                // (asked again every second for as long as it takes).
+                if (one.Leaving == null || ++one.LeaveTicks > 60)
+                    (one.Leaving, one.LeaveTicks) = (seat.TryClearPilotAsync(), 0);
+            }
+            else if (one.WantIn++ == 0)
+                Board.Orders.Enqueue(new Order(Ask.Mount, s.Id)); // got in with the game's own key
+            return false;
+        }
+        if (taken)
+        {
+            (one.Sat, one.WantIn) = (true, 0);
+            return true;
+        }
+        if (one.Sat)
+        {
+            // Got up with the game's own key.
+            (one.Sat, one.GotUp) = (false, true);
+            Board.Orders.Enqueue(new Order(Ask.Dismount));
+        }
+        else if (one.GotUp || player?.CompositionData == null)
+            return false;
+        else if (one.Seating is { } asked)
+        {
+            // Asked for, and the seat is still empty: once the game has said no, the ride is over.
+            if (asked.IsCompleted && !(asked.TryGetResult(out bool ok) && ok) || ++one.Waited > 300)
+                Refuse(one, "The game wouldn't seat the rider: dismounted.");
+        }
+        else if (player.TryGet<SeatableComponent>()?.CurrentSeat != null)
+        {
+            // Still in the box this one takes the place of: wait. In a ship's seat beside the Windmare: no.
+            if (!_closing.Exists(c => c.Seat?.Entity.CompositionData != null && c.Seat.Pilot != null))
+                Refuse(one, "The rider sits somewhere else already: not mounted.");
+        }
+        else if (seat.CanSeat(player) || ++one.Waited > 120)
+            (one.Seating, one.Waited) = (seat.TrySetPilotAsync(player), 0); // mounted with the plugin's key
+        return false;
+    }
+
+    private static void Refuse(One one, string why)
+    {
+        one.GotUp = true; // not again on this ride
+        Board.Orders.Enqueue(new Order(Ask.Dismount));
+        Log.Write(why);
+    }
+
+    private One? Spawn(Solid s, WorldTransform pose)
+    {
+        if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<PrefabDefinition>(s.Saddled ? Content.SaddlePrefab : Content.BodyPrefab, out var prefab))
+        {
+            Fail("the game doesn't know the Windmare's blocks");
+            return null;
+        }
+        var block = prefab.Get();
+        block.GetChildTransform() = RelativeTransform.Identity;
+        var root = server.Get<IGridPrefabProvider>().GridPrefab.Get();
+        root.OB<CubeGridComponent, CubeGridObjectBuilder>().DisplayName = new LocalizableText(s.Saddled ? SaddleName : BodyName);
+        root.OB<GridPhysicsComponent, GridPhysicsObjectBuilder>().MotionType = BodyArgs.Motion.Dynamic;
+        root.AddDirectChild(block);
+        root.OB<WorldTransformComponent, WorldTransformComponentObjectBuilder>().Transform = pose;
+        var one = new One { Grid = server.Get<IEntitySpawner>().SpawnEntity(root), Saddled = s.Saddled };
+        if (s.Saddled)
+        {
+            foreach (var b in one.Grid.Get<CubeGridComponent>().CubeBlockStorage.GetAllCubeBlocks())
+                if (b?.Entity.TryGet<SeatComponent>() is { } seat)
+                    one.Seat = seat;
+            if (one.Seat == null)
+            {
+                server.MarkEntityForClose(one.Grid);
+                Fail("the saddle's grid was made, but there is no seat in it");
+                return null;
+            }
+        }
+        if (!_said)
+        {
+            _said = true;
+            Log.Write($"The first Windmare near you is solid now{(s.Saddled ? ", and its saddle is a seat" : "")}.");
+        }
+        return one;
+    }
+
+    /// <summary>The box is pushed to where the animal is: the game's physics then carries it, and the rider with it.</summary>
+    private static void Follow(One one, WorldTransform want, Vector3D at)
+    {
+        if (one.Grid.CompositionData == null || !one.Grid.Data.Has<RigidBodyData>())
+            return;
+        var now = one.Grid.Data.GetWorldTransform();
+        var moves = (at - one.Last) * 60;
+        one.Last = at;
+        var pull = (at - now.Position) * 20;
+        if (pull.Length() > 80)
+            pull *= 80 / pull.Length();
+        // Turned as the animal is: the further off, the faster it turns there.
+        Vector3 f0 = Vector3.Transform(Vector3.Forward, now.Orientation), u0 = Vector3.Transform(Vector3.Up, now.Orientation);
+        Vector3 f1 = Vector3.Transform(Vector3.Forward, want.Orientation), u1 = Vector3.Transform(Vector3.Up, want.Orientation);
+        var turn = (Vector3.Cross(f0, f1) + Vector3.Cross(u0, u1)) * 12;
+        if (turn.Length() > 8)
+            turn *= 8 / turn.Length();
+        ref var body = ref one.Grid.Data.GetWritePtr<RigidBodyData>();
+        body.LinearVelocity = (Vector3)(moves.Length() > 200 ? pull : moves + pull);
+        body.AngularVelocity = turn;
+    }
+
+    /// <summary>A grid that is no longer needed goes once nobody sits in it (after two seconds at the latest).</summary>
+    private bool Gone(One one)
+    {
+        if (one.Grid.CompositionData == null)
+            return true;
+        if (one.Seat?.Entity.CompositionData != null && one.Seat.Pilot != null && ++one.Closing < 120)
+        {
+            if (one.Leaving == null)
+                one.Leaving = one.Seat.TryClearPilotAsync();
+            return false;
+        }
+        server.MarkEntityForClose(one.Grid);
+        return true;
+    }
+
+    private void Fail(string why)
+    {
+        Failed = true;
+        Log.Write($"The Windmares stay without a body and a seat, the rider is carried standing instead: {why}.");
+        Close();
+    }
+
+    /// <summary>The world is left, everything is cleared, or the animals have stopped.</summary>
+    public void Close()
+    {
+        foreach (var one in _all.Values.Concat(_closing))
+            try
+            {
+                if (one.Grid.CompositionData != null)
+                    server.MarkEntityForClose(one.Grid);
+            }
+            catch (Exception e)
+            {
+                Log.Write($"A Windmare's body couldn't be taken away: {e.Message}"); // the world may be going already
+            }
+        _all.Clear();
+        _closing.Clear();
+        Carries = false;
+    }
+
+    /// <summary>The grids that were there when the game was saved are in that save: they are taken away, once.</summary>
+    public void Sweep()
+    {
+        if (_swept)
+            return;
+        _swept = true;
+        try
+        {
+            int gone = 0;
+            foreach (var e in server.GetEntitiesOfType<CubeGridComponent>().ToList())
+                if (e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText is SaddleName or BodyName)
+                {
+                    server.MarkEntityForClose(e);
+                    gone++;
+                }
+            if (gone > 0)
+                Log.Write($"{gone} Windmare bodies left over from a save removed.");
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Looking for left-over Windmare bodies failed: {e.Message}");
+        }
+    }
+}

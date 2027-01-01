@@ -24,3 +24,5 @@ foreach ($n in $all) { $i++
     $ids = @('b3e51f70-6a2c-4c1d-8e0f-5d94a7c2{0:d2}01' -f $i)
     if (Test-Path "..\Content\Kemik\${n}_glass.def") { $ids += 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c2{0:d2}06' -f $i }
     dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game build "build\$n.mesh" "..\Content\Kemik\$n.vrm" @ids; if ($LASTEXITCODE) { throw "$n.vrm failed" } }
+# The plugin's own blocks: the Windmare's seat and body.
+& "$PSScriptRoot\blocks.ps1" -Blender $Blender

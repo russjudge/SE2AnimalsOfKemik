@@ -207,6 +207,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         if (_tick % 10 == 0)
             Board.Hint = Hint();
         Board.Riding = Mount != null;
+        Board.Solids = SolidNow(view);
     }
 
     public IReadOnlyList<Shown> Snapshot()

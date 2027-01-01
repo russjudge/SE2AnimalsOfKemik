@@ -237,8 +237,19 @@ internal static class ClientView
             Bend(l, s.Bend);
         if (l.Model == "Vorathorn" && MathF.Abs(l.Stretch - 1) > .01f && l.Now?.Name is "attack_extend" or "miss_retract")
             Reach(l);
-        for (int i = 0; i < n; i++)
-            bones[i] = Rig.Whole(l.Pose, i);
+        // The Leviathan's clips were recorded for level flight: they pitch all of it (86 degrees nose down with the wings
+        // folded). Here it goes where its path points, so that pitch is taken out again.
+        int attitude = l.Model == "Leviathan" ? l.Rig.Bone("Flight Attitude") : -1;
+        if (attitude >= 0)
+        {
+            var level = Matrix.Invert(Rig.Whole(l.Pose, attitude)); // it sits in the model's middle and only turns
+            level.Translation = Vector3.Zero;
+            for (int i = 0; i < n; i++)
+                bones[i] = Rig.Whole(l.Pose, i) * level;
+        }
+        else
+            for (int i = 0; i < n; i++)
+                bones[i] = Rig.Whole(l.Pose, i);
         l.Body.SetBoneTransformations(bones);
         if (s.Saddled != l.Saddle.IsValid)
         {

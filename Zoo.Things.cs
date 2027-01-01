@@ -72,6 +72,10 @@ public sealed partial class Zoo
                 break;
             case Ask.Unsaddle: Unsaddle(view); break;
             case Ask.Dismount: Dismount(); break;
+            case Ask.Mount:
+                // The player sat down in a saddle with the game's own key.
+                if (Mount == null && Beasts.FirstOrDefault(b => b.Id == o.Id) is { Saddled: true, Dead: false } into) GetOn(into, "Mounted (sat down in the saddle).");
+                break;
             case Ask.Hitch: Hitch(view); break;
         }
     }
@@ -99,6 +103,36 @@ public sealed partial class Zoo
 
     private string? Hint() => _view != null && Usable(_view) is { } u ? u.What : null;
 
+    private void GetOn(Beast b, string said)
+    {
+        Mount = b;
+        b.State = "";
+        b.Hitched = false;
+        (_mountSpeed, _lookAside, _lookRest) = (0, 0, 0);
+        log(said);
+    }
+
+    /// <summary>The Windmares that are solid this tick: the ridden one, the saddled ones about, and the nearest others
+    /// that go slowly (a herd in full flight stays without bodies, so that it can't run the player down).</summary>
+    private Solid[] SolidNow(PlayerView? view)
+    {
+        if (view == null || Tuning.Bodies <= 0) return Mount is { } m ? [Shape(m)] : [];
+        var near = new List<(double D, Beast B)>();
+        foreach (var b in Beasts)
+        {
+            if (b.Kind != Species.Windmare || b.Dead || b.Hidden || b.Keeper != null) continue;
+            double d = Vector3D.Distance(b.At, view.At);
+            bool ridden = ReferenceEquals(b, Mount);
+            if (ridden || d < Tuning.BodyRange * (b.Saddled ? 2 : 1) && (b.Saddled || b.Speed < 9)) near.Add((ridden ? -1 : b.Saddled ? d * .25 : d, b));
+        }
+        near.Sort((a, b) => a.D.CompareTo(b.D));
+        var list = new Solid[Math.Min(near.Count, Tuning.Bodies)];
+        for (int i = 0; i < list.Length; i++) list[i] = Shape(near[i].B);
+        return list;
+    }
+
+    private Solid Shape(Beast b) => new(b.Id, SeatOf(b), (Vector3)(b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up), (Vector3)b.Facing, b.Saddled, ReferenceEquals(b, Mount));
+
     private void Use(PlayerView view, Vector3D up, Vector3D look)
     {
         if (Usable(view) is not { } u) { Obey(new Order(Ask.Saddle)); return; }
@@ -106,11 +140,7 @@ public sealed partial class Zoo
         {
             case "dismount": Dismount(); break;
             case "mount":
-                Mount = (Beast)u.On!;
-                Mount.State = "";
-                Mount.Hitched = false;
-                (_mountSpeed, _lookAside, _lookRest) = (0, 0, 0);
-                log("Mounted.");
+                GetOn((Beast)u.On!, "Mounted.");
                 break;
             case "pickup":
                 Carried = (Thing)u.On!;

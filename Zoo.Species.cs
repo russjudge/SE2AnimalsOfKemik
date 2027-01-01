@@ -635,7 +635,8 @@ public sealed partial class Zoo
         var look = Level((Vector3D)view.Look, up);
         if (look.Length() < .5) look = Any(up);
         var side = Vector3D.Cross(look, up);
-        var exit = OnGround(view.At + look * Tuning.LeviathanBreachDistance);
+        // Its back is to the player, and with the wings folded that back is 45 m from its middle line.
+        var exit = OnGround(view.At + look * (Tuning.LeviathanBreachDistance + LeviathanBack));
         var entry = OnGround(exit + side * 1300 + look * 300);
         Vector3D eu = UpAt(entry), xu = UpAt(exit);
         // It starts high, a kilometre beyond where it goes in. Deep under the ground it turns upwards, and then it rises
@@ -647,8 +648,10 @@ public sealed partial class Zoo
         Along(b, [b.At, entry + side * 250 + eu * 90, entry - side * 350 - eu * 300, exit + side * 520 - xu * 700 - look * 40, exit + side * 70 - xu * 640, exit - xu * 380, exit + xu * 180, exit + xu * 560 + look * 30, exit + xu * 900 + look * 420, exit + xu * Tuning.LeviathanAltitude + look * 2600]);
         double way = 0;
         for (int i = 1; i < _path.Count && Vector3D.Distance(_path[i], exit) > 140; i++) way += Vector3D.Distance(_path[i - 1], _path[i]);
-        log($"The Leviathan dives; it comes up {Tuning.LeviathanBreachDistance:0} m in front of you in about {way / Tuning.LeviathanSpeed:0} seconds.");
+        log($"The Leviathan dives; it comes up with its back {Tuning.LeviathanBreachDistance:0} m in front of you in about {way / Tuning.LeviathanSpeed:0} seconds.");
     }
+
+    private const double LeviathanBack = 45;
 
     private void Along(Beast b, Vector3D[] points)
     {

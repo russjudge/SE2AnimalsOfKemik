@@ -1,0 +1,17 @@
+# GUID | file | the stock definition it is a copy of (or kind, file). Written by Art/blockdefs.py.
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30101 | KemikSaddle.def | 310ff4f9-6f4f-4e87-a8d8-8bc39a74fa57
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30102 | KemikSaddle_Server.def | 1df65476-693e-4cfe-87cf-563cab9bad2b
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30103 | KemikSaddle_Client.def | cff45eec-20db-4f4a-9683-77b96bbb69d1
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30104 | KemikSaddle_ServerComposition.def | 45fedc87-d06c-4499-bc06-05a7864a8343
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30105 | KemikSaddle_ClientComposition.def | 4a1a3ea8-1da8-4232-813e-755548575108
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30106 | KemikSaddle_BlockModelDefinition.def | 96b0ffdc-3e90-4398-9bc0-443ddb7d94cb
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107 | KemikSaddle_BlockDefinition.def | e6834e70-473b-44ea-9cfa-70f163b94f7d
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30201 | KemikBody.def | 310ff4f9-6f4f-4e87-a8d8-8bc39a74fa57
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30202 | KemikBody_Server.def | 1df65476-693e-4cfe-87cf-563cab9bad2b
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30203 | KemikBody_Client.def | cff45eec-20db-4f4a-9683-77b96bbb69d1
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30204 | KemikBody_ServerComposition.def | 45fedc87-d06c-4499-bc06-05a7864a8343
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30205 | KemikBody_ClientComposition.def | 4a1a3ea8-1da8-4232-813e-755548575108
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30206 | KemikBody_BlockModelDefinition.def | 96b0ffdc-3e90-4398-9bc0-443ddb7d94cb
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30207 | KemikBody_BlockDefinition.def | e6834e70-473b-44ea-9cfa-70f163b94f7d
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30001 | Kemik_BlockKindDefinition.def | kind
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c30010 | KemikWindmareBox.vrm | file

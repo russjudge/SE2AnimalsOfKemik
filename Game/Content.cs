@@ -1,5 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
+using Keen.Game2.Simulation.StreamedUI.Categories;
 using Keen.VRage.Core.EngineComponents;
 using Keen.VRage.Core.Render.Materials.Templates;
 using Keen.VRage.Library.Definitions;
@@ -18,10 +19,19 @@ internal static class Content
 {
     private const string WorldSet = "World", Mount = "se2animalsofkemik";
 
+    /// <summary>One line of manifest.txt or blocks.txt. Kind: material, glass, file, kind, or the GUID of the stock
+    /// definition a block's definition is a copy of.</summary>
     private readonly record struct Entry(Guid Id, string File, string Kind)
     {
         public bool Material => Kind is "material" or "glass";
+        public Guid? Parent => Guid.TryParse(Kind, out var g) ? g : null;
+        public bool Block => Kind == "kind" || Parent != null;
     }
+
+    /// <summary>The plugin's own blocks (Art/blockdefs.py): the seat a saddled Windmare carries, and the same box without a way in.</summary>
+    public static readonly Guid SaddlePrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30102"), BodyPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30202");
+    /// <summary>The world that is loading or loaded has those blocks.</summary>
+    public static volatile bool Blocks;
 
     private static readonly object Gate = new();
     private static Entry[] _entries = [];
@@ -49,7 +59,9 @@ internal static class Content
         f.Need("file Content\\Kemik\\manifest.txt", () => File.Exists(manifest));
         if (!File.Exists(manifest))
             return;
-        _entries = File.ReadAllLines(manifest).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split(" | ")).Select(p => new Entry(Guid.Parse(p[0].Trim()), p[1].Trim(), p[2].Trim())).ToArray();
+        // blocks.txt may be missing: then the animals have no bodies and the rider is carried, nothing else.
+        var blocks = Path.Combine(Folder, "blocks.txt");
+        _entries = File.ReadAllLines(manifest).Concat(File.Exists(blocks) ? File.ReadAllLines(blocks) : []).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split(" | ")).Select(p => new Entry(Guid.Parse(p[0].Trim()), p[1].Trim(), p[2].Trim())).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }
@@ -69,16 +81,36 @@ internal static class Content
         var world = before is DefinitionListLocator l
             ? (DefinitionList)_locatorList!.GetValue(l)!
             : ((Dictionary<string, DefinitionList>)_mountedLists!.GetValue(manager)!)[WorldSet];
-        var ours = _entries.Where(e => e.Material && !world.Definitions.ContainsKey(e.Id)).ToList();
-        if (ours.Count == 0)
+        var known = world.Definitions;
+        var ours = _entries.Where(e => e.Material && !known.ContainsKey(e.Id)).ToList();
+        // The blocks are copies of the stock seat's definitions. A bad entry would stop every world from loading, so if
+        // one of those is gone from this build of the game the blocks are left out.
+        var blocks = _entries.Where(e => e.Block).ToList();
+        var gone = blocks.Where(e => e.Parent is { } p && !known.ContainsKey(p)).Select(e => e.Parent!.Value).Distinct().ToList();
+        if (gone.Count > 0)
+            Log.Write($"The Windmare's seat and body are left out: this game build no longer has {string.Join(", ", gone)}.");
+        bool has = blocks.Count > 0 && known.ContainsKey(SaddlePrefab);
+        if (gone.Count > 0 || has)
+            blocks.Clear();
+        if (ours.Count == 0 && blocks.Count == 0)
         {
-            Ready = true;
+            (Ready, Blocks) = (true, has);
             return before; // already in the list
         }
         RegisterFiles();
-        var merged = world.MergeWith(new DefinitionList(ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToArray()), out _);
-        Log.Write($"{ours.Count} materials added to the world's definitions.");
-        Ready = true;
+        var list = ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToList();
+        list.AddRange(blocks.Where(e => e.Parent == null).Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
+        // Each copy names the stock definition it is a copy of, and that one has to list its copies.
+        foreach (var family in blocks.Where(e => e.Parent != null).GroupBy(e => e.Parent!.Value))
+        {
+            var parent = known[family.Key];
+            foreach (var e in family)
+                list.Add(new DefinitionLoadingData(e.Id, parent.Type, PartialDefinitionKind.Copy, parent.Guid));
+            list.Add(new DefinitionLoadingData(parent.Guid, parent.Type, [], [.. family.Select(e => e.Id)], parent.PartialKind, parent.BaseGuid, parent.Flags));
+        }
+        var merged = world.MergeWith(new DefinitionList(list.ToArray()), out _);
+        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? " and the Windmare's seat and body" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
+        (Ready, Blocks) = (true, has || blocks.Count > 0);
         return new DefinitionListLocator(merged);
     }
 
@@ -89,7 +121,7 @@ internal static class Content
         var cache = Singleton<FileSystem>.Instance.ContentCache;
         if (!content.FileExists(Path.Combine(Mount, "manifest.txt")))
             content.MountPath(Mount, new LocalFileReader(Folder, (IFileReader)_nativeFiles!.GetValue(null)!), ignoreCaches: true);
-        foreach (var e in _entries)
+        foreach (var e in _entries.Where(e => e.File != "-"))
         {
             Guid guid = e.Id;
             var handle = new ResourceHandle(in guid);

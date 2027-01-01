@@ -61,14 +61,19 @@ public sealed record Tuning
     public double LeviathanSpeed { get; init; } = 70;
     public double LeviathanDistance { get; init; } = 2200;
     public double LeviathanAltitude { get; init; } = 900;
-    public double LeviathanDiveMinutes { get; init; } = 30;
+    public double LeviathanDiveMinutes { get; init; } = 12;
     public double LeviathanTunnelRadius { get; init; } = 28;
     /// <summary>The test run (Control + summon key): how far in front of the player it comes up.</summary>
     public double LeviathanBreachDistance { get; init; } = 150;
 
     /// <summary>Where the rider's seat is, from the saddle: metres up and forward.</summary>
     public double SeatUp { get; init; } = .75;
-    public double SeatForward { get; init; } = 0;
+    public double SeatForward { get; init; } = .2;
+    /// <summary>To the rider's right (the stock seat puts the rider a little right of its middle).</summary>
+    public double SeatRight { get; init; } = -.125;
+    /// <summary>How many Windmares near the player are solid at once (0: none), and within how many metres (saddled ones: twice that).</summary>
+    public int Bodies { get; init; } = 10;
+    public double BodyRange { get; init; } = 30;
 
     // Trap
     public double TrapSeconds { get; init; } = 120;
