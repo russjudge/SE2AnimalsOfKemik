@@ -1,0 +1,259 @@
+{
+  "asset": "alien-dragonfly-v10.glb",
+  "look": "realistic / eerie alien",
+  "revision": "v3; thin atmosphere: very quiet, minimal wind, wing-root resonance lowered roughly one octave",
+  "format": {
+    "sample_rate": 48000,
+    "bits": 24,
+    "channels": 1,
+    "codec": "PCM"
+  },
+  "notes": "One dry 3D emitter per creature. Never stack two full-strength flight states. The optional red-pulse layer may run quietly underneath. WAV loops are 2 seconds and specify [start, end_exclusive).",
+  "cues": [
+    {
+      "id": "Hover",
+      "source": "code",
+      "file": "Hover.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -30.45,
+      "rms_dbfs": -42.99,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00018934,
+      "when": "Dry pulsing membrane and a soft body buzz.",
+      "animation_clip": "Hover"
+    },
+    {
+      "id": "Forward_Flight",
+      "source": "code",
+      "file": "Forward_Flight.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -28.4,
+      "rms_dbfs": -40.56,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00030312,
+      "when": "Tighter wing chatter over quicker air.",
+      "animation_clip": "Forward_Flight"
+    },
+    {
+      "id": "Bank_Left",
+      "source": "code",
+      "file": "Bank_Left.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -26.88,
+      "rms_dbfs": -39.11,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00032411,
+      "when": "Powered bank: brief lift in the wing load and air.",
+      "animation_clip": "Bank_Left"
+    },
+    {
+      "id": "Bank_Right",
+      "source": "code",
+      "file": "Bank_Right.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -26.46,
+      "rms_dbfs": -39.1,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00031796,
+      "when": "Powered bank: brief lift in the wing load and air.",
+      "animation_clip": "Bank_Right"
+    },
+    {
+      "id": "Climb_Flight",
+      "source": "code",
+      "file": "Climb_Flight.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -26.6,
+      "rms_dbfs": -38.74,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00026309,
+      "when": "Heavier, more breathy power strokes as it pitches up.",
+      "animation_clip": "Climb_Flight"
+    },
+    {
+      "id": "Dive_Flight",
+      "source": "code",
+      "file": "Dive_Flight.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -29.11,
+      "rms_dbfs": -44.79,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 0.00023068,
+      "when": "Steep rushing air with the wing flutter tucked back.",
+      "animation_clip": "Dive_Flight"
+    },
+    {
+      "id": "Glide_Flight",
+      "source": "code",
+      "file": "Glide_Flight.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -49.58,
+      "rms_dbfs": -60.71,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 3.118e-05,
+      "when": "Near-silent wings out, with a thin air hiss.",
+      "animation_clip": "Glide_Flight"
+    },
+    {
+      "id": "Glide_Bank_Left",
+      "source": "code",
+      "file": "Glide_Bank_Left.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -42.76,
+      "rms_dbfs": -55.54,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 4.099e-05,
+      "when": "Air bends around the extended wings, without flapping.",
+      "animation_clip": "Glide_Bank_Left"
+    },
+    {
+      "id": "Glide_Bank_Right",
+      "source": "code",
+      "file": "Glide_Bank_Right.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -42.76,
+      "rms_dbfs": -55.54,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 4.099e-05,
+      "when": "Air bends around the extended wings, without flapping.",
+      "animation_clip": "Glide_Bank_Right"
+    },
+    {
+      "id": "Hover_To_Glide",
+      "source": "code",
+      "file": "Hover_To_Glide.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": false,
+      "playback": "one_shot",
+      "peak_dbfs": -30.26,
+      "rms_dbfs": -46.02,
+      "from": {
+        "clip": "Hover",
+        "time_s": 0.0
+      },
+      "to": {
+        "clip": "Glide_Flight",
+        "time_s": 0.0
+      },
+      "when": "Wingbeats recede to a dry air slip.",
+      "animation_clip": "Hover_To_Glide"
+    },
+    {
+      "id": "Glide_To_Hover",
+      "source": "code",
+      "file": "Glide_To_Hover.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": false,
+      "playback": "one_shot",
+      "peak_dbfs": -27.41,
+      "rms_dbfs": -44.17,
+      "from": {
+        "clip": "Glide_Flight",
+        "time_s": 0.0
+      },
+      "to": {
+        "clip": "Hover",
+        "time_s": 0.0
+      },
+      "when": "A short braking flutter resolves into hover.",
+      "animation_clip": "Glide_To_Hover"
+    },
+    {
+      "id": "Dive_To_Glide",
+      "source": "code",
+      "file": "Dive_To_Glide.wav",
+      "event": "creature.insect",
+      "duration_s": 1.0,
+      "loop": false,
+      "playback": "one_shot",
+      "peak_dbfs": -29.73,
+      "rms_dbfs": -44.94,
+      "from": {
+        "clip": "Dive_Flight",
+        "time_s": 1.0
+      },
+      "to": {
+        "clip": "Glide_Flight",
+        "time_s": 0.0
+      },
+      "when": "The dive rush peels into a light glide hiss.",
+      "animation_clip": "Dive_To_Glide"
+    },
+    {
+      "id": "Pulse_Sync_Optional",
+      "source": "code",
+      "file": "Pulse_Sync_Optional.wav",
+      "event": "creature.insect",
+      "duration_s": 2.0,
+      "loop": true,
+      "playback": "loop",
+      "peak_dbfs": -39.21,
+      "rms_dbfs": -55.29,
+      "loop_samples": {
+        "start": 0,
+        "end_exclusive": 96000
+      },
+      "seam_sample_jump": 3e-08,
+      "optional": true,
+      "when": "Separate dry resonance synced to the red photophores and eyes; start only if desired.",
+      "abdomen_peak_s": 0.68,
+      "eyes_peak_s": 0.98
+    }
+  ]
+}

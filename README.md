@@ -1,0 +1,243 @@
+# The Animals of Kemik (SE2AnimalsOfKemik)
+
+Space Engineers 2 prototype plugin: six alien animals for the planet Kemik, an animal trap, an animal
+containment and a saddle, and (in work) the contract "Animal Research Station" that introduces them.
+
+## Before you run it
+
+This is a prototype plugin, not part of the game. A plugin is code that runs inside Space
+Engineers 2 with the same access to your PC as any program you start, and it is not signed or
+checked by anyone. Only run it if you trust the person who gave you this zip, and back up any
+save you care about first.
+
+## Try it
+
+1. Unzip anywhere.
+2. Double-click `launch.cmd`. It finds Space Engineers 2 through Steam and starts it with the plugin.
+   If it can't find Steam, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
+3. Load a world and stand on the ground of Kemik. Press Numpad 2 to call the animals one kind after the
+   other, or Numpad Decimal to let them live there by themselves.
+
+Prefer starting from Steam? Add this to the game's Launch Options instead:
+`-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
+
+## State of the work
+
+| Part | State |
+|---|---|
+| Models, movements, sounds converted for the game (`Art\build.ps1` -> `Content\Kemik`) | done |
+| The six animals and how they behave | written, first version - not yet seen in game |
+| Trap, containment, saddle, riding - on test keys, drawn by the plugin | written, first version - not yet seen in game |
+| The three items as real inventory items made in the Gear Forge | not started |
+| Contract "Animal Research Station", its three bases, the ride, the finale | not started |
+| Synapsis Inhibitor Relay block | model converted; block not started |
+| Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
+| Languages | not started |
+
+## The animals
+
+- **Tricheliped** - three-legged, crab-like. Lives under the ground, hears steps (the faster you go, the further),
+  shots, a Skrillhop landing and a Windmare's stomp, comes up where it last heard something, walks slowly and
+  leaps at people. One strong hit or two hits kill it. After a kill it digs in and is gone.
+- **Vorathorn** (the tree) - grows out of the ground, waits, grabs whoever comes within 15 m (people and animals,
+  not its own kind) and holds them about 5 seconds. Hurt, it goes under and comes up again within 30 m of
+  the one who hurt it. Left alone, a grove grows one by one up to 10.
+- **Windmare** - herds that graze, wander and now and then stampede (they go around you). Saddled, one follows
+  you, crushes Trichelipeds (it stomps to call them up), bites hostile people and stands between you and
+  a Vorathorn. It can be ridden.
+- **Skrillhop** (the one-legged bird) - flocks of 3 to 9 that hop about, shriek, and eat Trichelipeds out of the ground.
+- **Glimmerwing** (the six-winged dragonfly) - always flying, harmless; it fits in the trap.
+- **Kemik Leviathan** - one, far off in the sky; rarely it dives through the ground and leaves a tunnel.
+
+The trap holds a Tricheliped or a Glimmerwing (the ones that fit its 1 m sphere) for a minute.
+
+## Keys
+
+| Default | What it does | id |
+|---|---|---|
+| Numpad 2 | The next kind of animal, ahead of you (Tricheliped, Vorathorn, Windmare herd, Skrillhop flock, Glimmerwings, Leviathan; with a Leviathan in the sky: it dives) | `summon` |
+| Numpad 3 | All animals and things gone | `clear` |
+| Numpad 4 | Throw an animal trap | `trap` |
+| Numpad 6 | Use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock a full trap to a containment, open / close a containment | `use` |
+| Numpad 9 | Put an animal containment in front of you | `containment` |
+| Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
+| W S A D | While riding: faster, slower / back, left, right | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
+
+To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
+
+## Tuning
+
+`tuning.json` next to the DLL is read again whenever it changes, e.g.
+`{"AnyPlanet": true, "WindmareHerd": 40, "VorathornSpawnRadius": 50}`. All names are in `Tuning.cs`.
+`AnyPlanet` lets the animals live on any planet, for testing away from Kemik.
+
+## Known limits
+
+- Prototype: single player only.
+- The animals have no body in the game's physics: you can walk through them, and the game's NPCs don't see them.
+- Riding moves your character with the Windmare; the game still thinks you are on foot.
+- `sprout.wav` and `ungrow.wav`, named in the Vorathorn's cue sheet, were not among the assets: both sounds are
+  stand-ins made by `Art\sounds.py`. Put the real files into `assets\alien-tree-audio-v2` and run `Art\build.ps1`.
+- Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
+
+## Logs
+
+- Plugin: `%APPDATA%\SpaceEngineers2\AnimalsOfKemik\`
+- Game: `%APPDATA%\SpaceEngineers2\Temp\Logs\` (search for "Plugin NOT loaded" if nothing happens)
+
+## Third-party
+
+Uses [Harmony](https://github.com/pardeike/Harmony) (`0Harmony.dll`), MIT licence - see
+`0Harmony-LICENSE.txt`.
+
+## Build from source
+
+`Art\build.ps1` converts `assets\` into `Content\Kemik` (needs Blender). `run-game.ps1` builds, deploys a copy
+to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in `dist\`.
+
+## Prompts and responses
+
+### Prompt 1
+
+> Create a new Space Engineers 2 prototype. Call it The Animals of Kemik. This prototype will need the air vents and space pressurization prototype. I have models of 6 alien animals that will only be available on the planet Kemik. I will describe their behaviors and you will need to incorporate then in the game. In addition, I have some models you willl need to add as items the player can carry and use, and these items will be manufactured in the Gear Forge. Finally, I need a contract for this that will be added for available at Kemik station, and until the player completes this contract, no animal will be available. Animals will be introduced as part of this contract.  I have already created folder F:\Development\SE2AnimalsOfKemik for you to put everything in, and the assets folder in there contain all the models I have already created for you to use.
+>
+> The first animal is the Tricheliped (use model "alien-tripod-v4.glb"). Audio Files are in folder alien-tripod-audio. Use the cue-sheet.json as a guide for the audio files for what animation they go with.  This animal is hostile to the player and any of the NPCs in the game. It moves slowly on the surface, but can burrow down. When underground, it locates the player or an npc by the sounds the player or an npc makes and will quickly come back to the surface at the location of the last sound it heard. It has a leaping attack. It cannot survive in an oxygen atmosphere or in a vacuum. This animal will be pretty common. Once it has a successful kill, it will burrow underground and despawn. The model has animations: scuttle, leaping attack, burrow, missed attack recovery. The tricheliped can be killed with one or two hits of any kind. This animal can be captured by the animal trap described below, and contained with the animal containment described below.
+>
+> For the second animal (use model "alien-tree-animated.glb"). Audio files are in folder alien-tree-audio-v2, and use cues.json as the guide for which sounds go with which animations. This animal does not attract the tricheliped. I don't have a name for it, so please come up with an alien name that is appropriate to the description. This animal only moves underground. It will spawn within 50 meters of the player (we might need to adjust that after testing). Only one will appear at a time, but if the player never approaches it, it will be joined, one at a time around 5 meters from any other of these animals, by more--up to 10. When it spawns in, play the sprout animation, then switch to the idle animation. If the player gets to within 15 meters of the animal, it will attack the player and hold him for about 5 seconds and cause a large amount of damage. if the animal is injured at all, play the "ungrow" animation where it will the disappear, only to relocate somewhere else within a 30 meter radius around the target--it will target either player or npc or any animal. Once relocated, the animal will again to the grow animation, then idle, and attack when a target is with 15 meters. It will continue doing this until it is killed. It has a large amount of hit points. Its occurrence will be pretty common.
+>
+> Animal 3 is a special animal and will required a hitbox to can block the player or any npc. This animal will be called the "Windmare". Use model "five-legged-mount-v2.glb" and audio files "" for the Windmare. If the player has a saddle item (described below) on him, he will be able to interact with the Windmare to place the saddle on the windmare's back. Once on the windmare, the player can mount the saddle and ride the Windmare like a horse, controlling it the same as a rover. The windmare is fast, having a top speed of 40 m/s. The windmare will generally ignore the player, unless the player puts a saddle on it. With the saddle on the windmare, the windmare will follow the player around and act to protect the player with its attacks. For the Tricheliped, it will do it's stomp to attract the Tricheliped, and once the Tricheliped comes to the surface, it will ues the ground_grab_lift_crunch animation, which will kill the tricheliped. For the second animal, it will get between the player and the second animal and try to keep the player away from that second animal--but that is the only action it will do concerning that second animal. When wild, this animal will be in herds--determine a size that is as large as possible but be small enough that the game does not struggle under the processing load--please report back as to the numbers you determine, and how much we could push that in a cinematic sequence. The herd will generally just wander, but could stampede for no reason. If it does stampede, all windmares will avoid trampling the player. its occurrence will be generally uncommon.
+>
+> The fourth alien animal is a bird-like animal that needs a name (model "alien-bird-v4.glb").  audio design is in the zip file "alien-bird-audio-kit.zip", which contains cues.json and a readme.txt to review. it has a single leg and is beaked. Its body is about twice as large as the player and has an exceptionally long neck. It will attack and eat the Tricheliped by shoving its entire head into the ground. It generally just wanders around in small herds of 3 to 9. It is harmless to the player. Its occurrence will be common. It moves around by hopping, and is not very fast. Its hopping can create a sound that will attract the tricheliped.
+>
+> The fifth alien animal is pretty much a six-winged, large (about 1 meter) dragon fly (model "alien-dragonfly-v10.glb").  Audio to match the animations is in the folder "dragonfly-flight-audio-v3".   Review the Readme.txt, and use cues.json for how to map the sounds to the animations. It is harmless to the player and ignores him. It can be captured by the animal trap and contained by the animal containment. It is always in a slow flight that will top-out at about 5m/s, though can go faster in dives.  There are many animations to use for the different flight patterns.
+>
+> The final animal is the Kemik Leviathan (model "alien-sky-leviathan-v2.glb"). There is only one. It will mostly fly at a distance from the player, when it is seen. It will ignore the player. On rare occasions, it will dive into the ground, burrowing through the ground and returning to flight, leaving a large tunnel in its wake. The Kemik Leviathan is 500m long.  Audio in folder leviathan-audio, use alien-sky-leviathan-cue-map.json.
+>
+> In addition to the animals, the player will have 3 new items that he can manufacture in the Gear Forge.
+> The first is the saddle (model "futuristic-saddle-v3.glb") as described above for the windmare.
+> The second is the animal trap (model "wildlife-capture-pod.glb", sounds "capture-pod-activate.wav", "capture-pod-dock.wav", "capture-pod-field-hold.wav", "capture-pod-transfer.wav"). This is a small hand-held device that when thrown, it activates whenever it is close to an animal and traps that animal within its glowing sphere for 1 minute, and then release it.
+> The third item is the animal containment (model "wildlife-containment-vessel-v2.glb"), audio: containment-hatch-close.wav and containment-hatch-open.wav. I need a mechanism where by once an animal is caught by the animal trap, the animal can be transferred to the animal containment. As long as the door to the animal containment is kept shut, the animal remains unharmed, but cannot escape.
+> The items go in the same inventory slots on the player's inventory as the rifle.
+>
+> None of these animals and items will be available to the player until the player fulfills a contract that needs added to Kemik Station, but I will need a way to test the animals and items until we are ready to test the contract activities.
+>
+> The contract will be titled, "Animal Research Station". The description will be:
+> "An animal research station has gone silent. You are tasked to investigate what happened and ensure that all specimens remain contained."
+>
+> As a reward for this contract, upon completion give the player 10,000 credits and access to manufacture the saddle, the animal trap, animal containment, and the Synapsis Inhibitor Relay block (a decorative block described below).  Also, once the player completes this contract, all animals will randomly roam around Kemik.
+>
+> With each base that this contract requires you to spawn in, do your best to "wow" me with the layout, however if this is too difficult, let me know and I'll design blueprints for you to use instead.
+>
+> When the player accepts this contract, you will need to spawn in the first of 3 bases and put an objective marker on it. The objective will be "Investigate research station".
+>
+> Place the base at least 20 km away from Kemik station, somewhere on the planet Kemik. The base will be heavily damaged, and will need a landing zone for spacecraft. Include lockers with health, suit power, oxygen, animal traps, and animal containment. Include a battery on the base for power. Add an LCD display. put buttons next to the display. Pressing the buttons will change the screen. The LCD display will start with showing information about animal trap and how it works with the animal containment. Pressing a button to change the display will give brief information about each of the six animals. Include an image of the animal on the LCD, except for the Kemik Leviathan--do not include an image of that. On a table with science equipment, include a dead Tricheliped so that it looks like it was about to be dissected.
+>
+> For the information about each animal, use the following:
+>
+> Tricheliped
+> Three-legged crab-like creature that will burrows into the ground
+>
+> <Name of 2nd animal here>
+> Tree-like creature that will rapidly grow out of the ground and wait for its prey to draw near, then strikes. If injured, it quickly returns to the soil and relocate elsewhere, close to the one who injured it.
+>
+> Windmare
+> Very quick animal. Apparently gentle.
+>
+> <Name of 4th animal>
+> Possibly a useless, osterich-like monpod bird, with a very annoying screetch. May be considered as a source of meat (earmuffs may be desired).
+>
+> <name of 5th animal>
+> Insect-like flying creature. Rather terrifying at site, but seems to be generally harmless.
+>
+> Kemik Leviathan
+> Little is known at this time. Size estimates are for about 500m in length.
+>
+> Also include in a container somewhere datapads with the following lore:
+>
+> Datapad:
+> Some of the specimens found are just incredible--like nothing I have ever seen before. Just today, Dr. Malcom brought in this strange, tree-like creature. Your first thought is that it is just a large plant of some kind, but it seems to have a mind of some type--and appears to even hunt after prey.
+> Anyway, the main containment facility is nearing its capacity. I have asked headquarters about either expanding or perhaps just creating a large containment camp around the facility for the livestock. For some reason, they aren't very interested. It seems the Big One is their main focus.
+>
+> Dr. R. Kellisburg
+>
+> Datapad:
+> Renegades have approached and demanded our surrender. The want to claim this facility for themselves. Dr. Kellisburg freaked out and in trying to get them to go away, told them about the other two sites. He almost blurted out about the Big One--I have no idea how bad that would be if the Renegades got ahold of that. Even so, they now know about the animals we've been capturing, and know about the windmares.
+>
+> Dr. D. Malcom
+>
+> Datapad:
+> The archealogical site uncovered something incredible! It seems to be a massive creature of some type--they so far know very little about it. Due to its size, and that we're on Kemik, we've catalogued it as "Kemik Leviathan". The diggers nicknamed it, "The Big One", and it is alive! It seems to be dormant at the moment, but they started getting readings that it might be waking up, so Dr. Kellisburg quickly had a synaptic suppression field set up to keep it in place, and he expects to get a larger permanent machine in place by the end of the week.
+>
+> J.S.
+>
+> Once the player has read at least one of the datapads, change the object to a location at least 10km away (and farther away from Kemik Station). Change the text to "Investigate containment center". Here, place the second of the three bases. This base will be in much better condition than the first. Include a landing pad, and lockers and containers that contain health, suit power, oxygen, animal traps, animal containment, a few rocket launchers, several rockets, and a couple of saddles.
+>
+> This base needs to be significantly bigger than the first.
+>
+> Use the Air vent and ship pressurization prototype to add an airlock into the base. Inside the base, include sealed rooms large enough for each of the first five animals, each with an airlock into the room. Inside the base will be an oxygen atmosphere, but in the rooms with the animals the air will be the same as the air of Kemik. Each of these sealed rooms will need windows so that the animals inside can be seen without being interacted with. None of the animals will be able to leave the sealed rooms or to go into the ground. The tree-like animal will remain in its fully grown state and will only attack if the player enters the room with the animal--the same for the Tricheliped. The room with the tricheliped will contain as many of these animals as is reasonable. Create a puzzle that the player will need to pass through the room with the Trichelipeds to proceed through the rest of the base. The puzzle is solved by depressurizing the room to a vacuum, or by pressurizing it to oxygen, as either of these kills all the Trichelipeds. Or the player could just enter and kill them all himself, though the Trichelipeds will then attack (but they will not be able to burrow).
+> Design the layout such that the last animal the player encounters is the windmare.
+>
+> At the entrance to the base include 3 NPCs that attack the player on sight. place 1 or 2 npcs throughout the base to attack the player, but the npcs can never spawn in a room with an animal, and the tricheliped room should be locked, away from the NPCs.   Once the player enters the base at the entrance through the air lock, spawn several large warheads on the player's ship and detonate them, then spawn 2 npc's beside the remains of the player's ship.  There should also be a survival kit just inside the entrance where the player will respawn at should he get killed.
+>
+> In various lockers and containers, include various datapads that includes the following lore:
+>
+> Datapad entry:
+> I have no idea what is wrong with Dr. Kellisburg. Why does he insist we put every animal we find into containment. Some of these beasts are quite deadly. We should just kill them to keep Kemik clear. These beasts had been locked away, deep underground for millenia and now our curiosity got the better of us. We are all doomed.
+>
+> Dr. Z. Doomsayr
+>
+> Datapad entry:
+> These windmares are absolutely amazing creatures--and incredibly fast. They seem very gentle toward me--I think it may even be possible to domesticate them. I designed a saddle, and was able to get it on one, and it didn't seem to mind. I might see about setting up a corral outside and see how it will take to being ridden. I want to ride the wind.
+>
+> Dr. Katherine Harbinger
+>
+> Datapad entry:
+> Dammit! Dr Kellisburg just couldn't handle it--it blurted out about the Big One, and now they've taken him to the archealogy site. If someone finds this--maybe there's still time--you need to hurry and stop them from releasing the Big One. There's no telling how bad it would get if that monster got loose. At least Dr. Kellisburg can't disable the suppression relay on his own, and the renegades are in for a suprise if they try to figure it out for themselves. As it stands--I'm done for. I can only hide here for so long before the renegades find me.
+>
+> J.S.
+>
+> The room with the windmares needs to be a vast room with as many windmares that will fit in the room as possible and reasonable. spawn small warheads just outside the far wall, far enough away that only the wall will get destroyed and no animal--keep the animals away from that wall as well. This part needs to be underground, which the rock between the back wall and the surface small enough to provide a clear path for the animals to escape. However, create a puzzle for the player and use the objectives where the player will need to figure out how to arm the warheads and detonate them.
+>
+> Once the player detonates the warheads, a path should now be clear to the outside; change the objective to "Saddle the windmare." with the objective marker being in this room. All windmares should remain in the room. Once the player saddles a windmare, change the object to "Mount the windmare". Once the player mounts the windmare, take control away from the player. Set the new objective about 5 km away and farther away from Kemik station. The new objective will be "Investigate the Leviathan containment". Then, have the entire herd of windmares go into a stampede and travel to that objective with the player riding his windmare.  When the stampede starts, for the game music use the file in folder "ambiance" called "Stampede of the Mustangs", which is about 3 minutes long, so be sure the trip to the objective takes longer. Have the background music be silent after "Stampede of the Mustangs" is done playing, and not resume with more music until the next battle starts. Include some cinematic camera views during the trip, but do not give the player any control until the objective is reached. Make sure to check the pathing so as to not run into problems on obstacles.
+>
+> At the final base location, Include a small station with a survival kit--and make this a spawn point for the player should he be killed. Have a small drone ship that has one gatling gun attack the player.   The windmare will not take damage until after the contract is complete.
+>
+> Have the drone ship target whichever is closer to it, whether windmare or player, and have the windmare intentionally try to keep closer to the drone than the player to draw the drone ship's attention. Be sure to include health, suit power, and oxygen in lockers and containers for the player.  using the music "The final Countdown" as the background music for this attack, but only one playthrough of the song--allow for normal music play after the song is done. Once inside, design a large freight elevator that uses wheels to stabilize it and atmospheric thrusters for up and down travel and have the elevator shaft go down deep. At the entrance to the base and to the elevator have npcs attack.
+>
+> The windmare will assist the player and attack and do a lot of damage, and until the contract is complete, the windmare will take no damage. Include some windows on the way that will show parts of the Kemik Leviathan, which will be unconscious and completely underground. At the bottom of the elevator shaft, have additional npcs attack the player.
+>
+> Once the player has cleared the npcs, he will be able to see a device (model "relay-07.glb"--"relay-07-integration.md" provides instruction, active-hum.wav is the sound to use for when the device is active ) that is linked to the Leviathan. This device is keeping the Leviathan disabled. You can make it a block available to the player as one of the rewards for completing this contract, but it is decorative only.  Call the device a "Synapsis Inhibitor Relay". Once the player disables or destroys the device, the leviathan will be freed--with some rumbling, have the leviathan move quickly through the rock and maneuver to come up immediately in front of the player--through the player onto the ground and back a bit away from where the leviathan comes up in front of the player. Have the leviathan continue up and start flying into the sky, orbiting around above the player until the player can get a good view of it, then have it fly away. Once the leviathan is in the sky, update the contract as complete, then play as the game music the file in folder "ambiance" called "Horizon's Triumph".
+>
+> Make sure direct access to the device is difficult, if not impossible, and create a puzzle by which the player must complete to disable the device.  Do not make it clear to the player that disabling the device is what will free the leviathan, but give hints that this is what the player needs to do.
+>
+> In the README for this project, include this full prompt, and add any additional prompts and your responses that may occur.
+>
+> When I run play-through tests, I will start with testing out the six animals to ensure their behavior is what I am looking for, then I will test each phase of the contract.  There will likely be multiple iterations to fine-tune this prototype.
+>
+> Create language localization for the supported languages: English, Brazilian Portuguese, Czech, French, German, Italian, Polish, Russian, Simplified Chinese, Slovak, Spanish, Turkish. I have no way of validating the languages other than English, so be sure they are correct.
+>
+> Be sure to save progress on the contract when the game is saved and load it back when the game is reloaded.   When the player goes back to Kemik Station to collect his reward, include with the rewards a datapad that just has the following text:
+>
+> Thank you for playing my prototype!
+>
+> Prototype by Confederate in Blue
+> Code by Claude Code
+> Models, animations, and sound design by Meshy.AI
+> Music score by Suno
+> Story and lore written by Confederate in Blue
+> Play tested by Confederate in Blue
+
+### Response 1 (summary)
+
+- Names chosen: **Vorathorn** (the tree), **Skrillhop** (the bird), **Glimmerwing** (the dragonfly).
+- The Windmare's sounds were taken from `mount-audio-pack.zip` (the file name was left blank in the prompt).
+- Delivered first, for testing the animals: everything under "State of the work" marked as written.
+- Herd size: see `CHANGELOG.md` and the plugin log, which reports frames per second against the number of models drawn.
+
+### Prompt 2
+
+> Yes, add it to the SE2Plugins\launch.cmd
+
+### Response 2 (summary)
+
+- Added `SE2AnimalsOfKemik.dll` to `F:\Development\SE2Plugins\launch.cmd`, so it loads together with the other plugins (Air Vent among them).

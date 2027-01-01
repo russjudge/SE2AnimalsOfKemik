@@ -1,0 +1,92 @@
+{
+  "model": "../alien-tripod-v4.glb",
+  "style": "Thin atmosphere: dry close-range chitin, grit and contact thumps; negligible air rush; no music or reverberation.",
+  "media": "Mono, 48 kHz, 16-bit PCM WAV. Relative levels baked; import without normalization.",
+  "mix": "Start at unity for these already-quiet files; spatialize at the creature, reserve the loudest sound for nearby contact, roll off quickly with distance, and keep any reverb send off.",
+  "cues": [
+    {
+      "id": "scuttle",
+      "clip": "Scuttle",
+      "mode": "LOOP",
+      "event_s": 0,
+      "file": "scuttle-loop.wav",
+      "loop_frames": 44800,
+      "contact_s": [
+        0,
+        0.311111,
+        0.622222
+      ],
+      "timing": "Follow animation phase and speed; stop or quickly fade on state exit."
+    },
+    {
+      "id": "leap",
+      "clip": "Leaping Attack",
+      "mode": "ONE_SHOT",
+      "event_s": 0,
+      "file": "leap-attack.wav",
+      "timing": "Baked launch at 0.30 s; tail ends before touchdown."
+    },
+    {
+      "id": "touchdown",
+      "clip": "Leaping Attack",
+      "mode": "ONE_SHOT",
+      "event_s": 1.1,
+      "file": "leap-touchdown.wav",
+      "timing": "Play once at landing on both hit and miss branches. Do not retrigger on recovery entry."
+    },
+    {
+      "id": "miss_recovery",
+      "clip": "Missed Attack Recovery",
+      "mode": "ONE_SHOT",
+      "event_s": 0,
+      "file": "missed-attack-recovery.wav",
+      "timing": "Only on miss: enter from Leaping Attack at 1.10 s and let the independent touchdown voice finish across the branch. Resume scuttle after 0.90 s."
+    },
+    {
+      "id": "burrow",
+      "clip": "Burrow",
+      "mode": "ONE_SHOT",
+      "event_s": 0,
+      "file": "burrow.wav",
+      "timing": "Rake events within file. Increasing damping is baked in; keep this voice audible as the rig goes underground unless the game supplies a separate ground emitter."
+    }
+  ],
+  "source": "Original procedural synthesis; no external recordings.",
+  "measurements": {
+    "scuttle-loop.wav": {
+      "frames": 44800,
+      "seconds": 0.933333,
+      "peak_dbfs": -23.0,
+      "rms_dbfs": -45.22,
+      "seam_step_dbfs": -240.0
+    },
+    "leap-attack.wav": {
+      "frames": 72000,
+      "seconds": 1.5,
+      "peak_dbfs": -17.5,
+      "rms_dbfs": -41.17,
+      "seam_step_dbfs": null
+    },
+    "leap-touchdown.wav": {
+      "frames": 18240,
+      "seconds": 0.38,
+      "peak_dbfs": -16.5,
+      "rms_dbfs": -36.11,
+      "seam_step_dbfs": null
+    },
+    "burrow.wav": {
+      "frames": 96000,
+      "seconds": 2.0,
+      "peak_dbfs": -21.0,
+      "rms_dbfs": -40.8,
+      "seam_step_dbfs": null
+    },
+    "missed-attack-recovery.wav": {
+      "frames": 43200,
+      "seconds": 0.9,
+      "peak_dbfs": -21.5,
+      "rms_dbfs": -43.35,
+      "seam_step_dbfs": null
+    }
+  }
+}

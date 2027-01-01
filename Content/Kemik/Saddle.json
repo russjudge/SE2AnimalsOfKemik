@@ -1,0 +1,129 @@
+{
+ "name": "Saddle",
+ "bones": [
+  "Saddle_Root",
+  "Stirrup_Strap_L",
+  "Stirrup_Iron_L",
+  "Stirrup_Strap_R",
+  "Stirrup_Iron_R"
+ ],
+ "min": [
+  -0.4910750687122345,
+  1.1361103057861328,
+  -0.7186298370361328
+ ],
+ "max": [
+  0.4910751283168793,
+  1.897511601448059,
+  -0.21816493570804596
+ ],
+ "glass": false,
+ "triangles": [
+  8996,
+  3598
+ ],
+ "clips": {
+  "rest": {
+   "seconds": 0.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "heads": {
+  "Saddle_Root": [
+   5.540301010992051e-17,
+   1.5529495477676392,
+   -0.4523999094963074
+  ],
+  "Stirrup_Strap_L": [
+   0.33869987726211553,
+   1.4564917087554932,
+   -0.5312497019767761
+  ],
+  "Stirrup_Iron_L": [
+   0.40600001811981207,
+   1.2871105670928955,
+   -0.6372499465942383
+  ],
+  "Stirrup_Strap_R": [
+   -0.3386998772621154,
+   1.4564917087554932,
+   -0.5312497019767761
+  ],
+  "Stirrup_Iron_R": [
+   -0.40600001811981196,
+   1.2871103286743164,
+   -0.6372499465942383
+  ]
+ },
+ "materials": {
+  "Graphite | ceramic composite": {
+   "plain": 0,
+   "colour": [
+    0.065,
+    0.095,
+    0.123
+   ],
+   "glow": 0
+  },
+  "Mechanism | dark steel": {
+   "plain": 1,
+   "colour": [
+    0.035,
+    0.045,
+    0.06
+   ],
+   "glow": 0
+  },
+  "Seat | charcoal microfoam": {
+   "plain": 2,
+   "colour": [
+    0.027,
+    0.035,
+    0.048
+   ],
+   "glow": 0
+  },
+  "Seat | structured inset": {
+   "plain": 3,
+   "colour": [
+    0.064,
+    0.082,
+    0.099
+   ],
+   "glow": 0
+  },
+  "Signal | ice cyan": {
+   "plain": 4,
+   "colour": [
+    0.022,
+    0.812,
+    1.0
+   ],
+   "glow": 0.25
+  },
+  "Titanium | satin alloy": {
+   "plain": 5,
+   "colour": [
+    0.29,
+    0.38,
+    0.45
+   ],
+   "glow": 0
+  },
+  "Webbing and tread | black elastomer": {
+   "plain": 6,
+   "colour": [
+    0.019,
+    0.025,
+    0.031
+   ],
+   "glow": 0
+  }
+ }
+}

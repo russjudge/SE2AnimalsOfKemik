@@ -1,0 +1,129 @@
+{
+  "sourceGlb": "alien-sky-leviathan-v4.glb",
+  "extras": {
+    "leviathanAudio": {
+      "schemaVersion": 1,
+      "metadataType": "customAnimationAudioCueMap",
+      "targetEngine": "VRAGE3",
+      "sounds": {
+        "leviathan.wingbeat.thump": {
+          "uri": "audio/leviathan-wingbeat-thump-one-shot.wav",
+          "mimeType": "audio/wav",
+          "clipDurationSeconds": 0.46,
+          "sha256": "10472ca1ce909188a062bc4ec05cca49420a25b37e2f2e0e6f6c010773b8ad31",
+          "mode": "spatialOneShot",
+          "emitterNode": "Spine_03",
+          "suggestedFmodEvent": "event:/Leviathan/WingbeatThump"
+        },
+        "leviathan.dive.air": {
+          "uri": "audio/leviathan-dive-air.wav",
+          "mimeType": "audio/wav",
+          "clipDurationSeconds": 6.0,
+          "sha256": "1512c7d3f58d53a9c965c3f95ebc9bac5adc099e2151aeb42eb851e89664db94",
+          "mode": "spatialOneShot",
+          "emitterNode": "Spine_00",
+          "suggestedFmodEvent": "event:/Leviathan/DiveAir"
+        },
+        "leviathan.dive.rockEntry": {
+          "uri": "audio/leviathan-dive-rock-rumble-v2.wav",
+          "mimeType": "audio/wav",
+          "clipDurationSeconds": 6.0,
+          "sha256": "fbc29b73a6892c6c820fda9d2426b53993d639d1b7da0cd7d3f0b6828eb44a14",
+          "mode": "spatialOneShot",
+          "emitterNode": "Spine_00",
+          "suggestedFmodEvent": "event:/Leviathan/DiveRockEntry"
+        },
+        "leviathan.dive.underground": {
+          "uri": "audio/leviathan-underground-rumble-loop.wav",
+          "mimeType": "audio/wav",
+          "clipDurationSeconds": 12.0,
+          "sha256": "8f87495a077c10bb659dc94c6ec221be04fa75d7df84befa78b4ee6be9b3a2a4",
+          "mode": "spatialLoop",
+          "emitterNode": "Spine_00",
+          "suggestedFmodEvent": "event:/Leviathan/UndergroundRumble"
+        }
+      },
+      "dispatch": {
+        "clock": "animationLocalTime",
+        "repeat": "oncePerAnimationCycle",
+        "blendPolicy": "dominantClipOnly"
+      }
+    }
+  },
+  "animations": [
+    {
+      "name": "Fly",
+      "extras": {
+        "leviathanAudio": {
+          "events": [
+            {
+              "cueId": "leviathan.wingbeat.thump",
+              "timeSeconds": 2.25,
+              "normalizedTime": 0.28125
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Dive",
+      "extras": {
+        "leviathanAudio": {
+          "events": [
+            {
+              "cueId": "leviathan.dive.air",
+              "timeSeconds": 0.0,
+              "normalizedTime": 0.0
+            }
+          ],
+          "dispatch": {
+            "repeat": "oncePerDiveActivation",
+            "gameplayEventScope": "activeBurrowSession",
+            "retainBurrowSessionAfterClipEnds": true
+          },
+          "gameplayEvents": [
+            {
+              "trigger": "headTerrainContact",
+              "playCueId": "leviathan.dive.rockEntry",
+              "fadeOutCueIds": [
+                "leviathan.dive.air"
+              ],
+              "fadeSeconds": 0.12
+            },
+            {
+              "trigger": "fullySubmerged",
+              "playCueId": "leviathan.dive.underground",
+              "fadeOutCueIds": [
+                "leviathan.dive.rockEntry"
+              ],
+              "fadeSeconds": 0.35
+            },
+            {
+              "trigger": "burrowEnded",
+              "fadeOutCueIds": [
+                "leviathan.dive.air",
+                "leviathan.dive.rockEntry",
+                "leviathan.dive.underground"
+              ],
+              "fadeSeconds": 0.25
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Climb",
+      "extras": {
+        "leviathanAudio": {
+          "events": [
+            {
+              "cueId": "leviathan.wingbeat.thump",
+              "timeSeconds": 2.35,
+              "normalizedTime": 0.27647058823529413
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

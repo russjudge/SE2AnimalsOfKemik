@@ -1,0 +1,114 @@
+using Keen.VRage.Core;
+using Keen.VRage.Core.Input;
+using Keen.VRage.DCS.Scenes;
+using Keen.VRage.Input;
+using Keen.VRage.Library.Utils;
+using SE2Core;
+
+namespace SE2AnimalsOfKemik.Game;
+
+/// <summary>
+/// The plugin's features and every game hook/member each one needs. SE2Core checks everything exists before
+/// patching, then patches only complete features (one ON/OFF log line each).
+///
+///   Models  - the models and materials, added to the game's world definitions as they load.
+///   Life    - the server tick that runs the animals, the trap and the containment.
+///   Shots   - bullets that hit animals. Blasts - the same for explosions.
+///   View    - the client tick that draws them.
+///   Sounds  - their voices.
+///   Keys    - keys for testing, and for riding.
+/// </summary>
+[FeatureDeclarations]
+internal static class Hooks
+{
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!;
+
+    public static void Declare()
+    {
+        Models = Feature.Define("Kemik models", Content.Declare);
+        Life = Feature.Define("Animals of Kemik", f => f.Prefix(typeof(Scene), "Tick", typeof(Hooks), nameof(SceneTickPrefix)), Models);
+        Shots = Feature.Define("Animals can be shot", Gunfire.Declare, Life);
+        Blasts = Feature.Define("Animals feel explosions", Gunfire.DeclareBlasts, Life);
+        Sounds = Feature.Define("Animal sounds", Voices.Declare, Life);
+        View = Feature.Define("Animals are drawn", f => f.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(SceneTickPostfix)), Life);
+        Keys = Feature.Define("Test and riding keys", _ => { }, Life);
+    }
+
+    private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
+    [
+        ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you"),
+        ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
+        ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "throw an animal trap"),
+        ("use", "Keyboard::Numpad6", Ask.Use, "use what is near: saddle / mount / dismount a Windmare, pick up / put down a trap, dock it to a containment, open / close the containment"),
+        ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "put an animal containment in front of you"),
+        ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off"),
+    ];
+    private static readonly DigitalInput[] AskKeys = Asks.Select(a => PluginKeys.Get(a.Id, a.Default)).ToArray();
+    private static readonly bool[] Down = new bool[Asks.Length];
+    private static readonly DigitalInput Ahead = PluginKeys.Get("ride_forward", "Keyboard::W"), Back = PluginKeys.Get("ride_back", "Keyboard::S"),
+        Left = PluginKeys.Get("ride_left", "Keyboard::A"), Right = PluginKeys.Get("ride_right", "Keyboard::D");
+    private static bool _watchingExit, _watchingKeys;
+
+    /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
+    public static void Tick()
+    {
+        if (!_watchingExit)
+        {
+            _watchingExit = true;
+            Singleton<VRageCore>.Instance.OnApplicationExiting += OnExit;
+        }
+        if (Tuning.Refresh(Path.Combine(Path.GetDirectoryName(typeof(Hooks).Assembly.Location) ?? AppContext.BaseDirectory, "tuning.json")) is { } news)
+            Log.Write(news);
+        // The main window exists: the game's input is up.
+        if (!_watchingKeys && Keys.On && Sessions.Client != null)
+        {
+            _watchingKeys = true;
+            Singleton<InputDeviceManager>.Instance.OnBeforeProcessInput += OnInput;
+            Log.Write("Keys: " + string.Join("; ", Asks.Select(a => $"{PluginKeys.Label(a.Id, a.Default)} = {a.Does}")) + ". Riding: W S A D.");
+        }
+        if (Sessions.Server == null || !Life.On)
+            ServerSide.Leave();
+        if (Sessions.Client == null || !View.On)
+            ClientView.Leave();
+    }
+
+    private static void OnInput(InputDeviceManager devices) => Keys.Run(() =>
+    {
+        if (devices.Keyboard is not { } kb || Board.Player == null)
+        {
+            ClientView.Forward = ClientView.Turn = 0;
+            return;
+        }
+        for (int i = 0; i < Asks.Length; i++)
+        {
+            bool down = kb.GetDigitalState(AskKeys[i]);
+            if (down && !Down[i])
+                Board.Orders.Enqueue(new Order(Asks[i].What));
+            Down[i] = down;
+        }
+        ClientView.Forward = (kb.GetDigitalState(Ahead) ? 1 : 0) - (kb.GetDigitalState(Back) ? 1 : 0);
+        ClientView.Turn = (kb.GetDigitalState(Right) ? 1 : 0) - (kb.GetDigitalState(Left) ? 1 : 0);
+    });
+
+    /// <summary>The game's own announcement that it quits, before it takes anything apart. Must never stop it from quitting.</summary>
+    private static void OnExit()
+    {
+        try { ClientView.Exit(); }
+        catch (Exception e) { Log.Write($"Cleaning up at exit failed: {e.Message}"); }
+    }
+
+    /// <summary>Every scene tick (client, server and others). Must stay cheap for scenes that aren't ours.</summary>
+    private static void SceneTickPrefix(Scene __instance)
+    {
+        var server = Sessions.Server;
+        if (server != null && ReferenceEquals(__instance, server.Scene))
+            ServerSide.Tick(server);
+    }
+
+    private static void SceneTickPostfix(Scene __instance)
+    {
+        var client = Sessions.Client;
+        if (client != null && ReferenceEquals(__instance, client.Scene))
+            ClientView.Tick(client);
+    }
+}

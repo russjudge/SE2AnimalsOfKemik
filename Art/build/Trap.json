@@ -1,0 +1,291 @@
+{
+ "name": "Trap",
+ "bones": [
+  "01 | Capture pod",
+  "02 | Capture field (diameter 0 > 6 m > 1 m)",
+  "03 | One-shot activation flash",
+  "Aqua status emitters",
+  "Brief radial light streaks",
+  "Chassis and impact boot",
+  "Emitter flash at pod rim",
+  "Expanding corona",
+  "Housing | four ceramic armor petals",
+  "Ion membrane",
+  "Orbiting field tracers",
+  "Safety collar | four tangerine panels",
+  "Segmented scan lines and beacons",
+  "Two soft halo layers",
+  "White core",
+  "Wildlife badge",
+  "Wildlife Capture Pod"
+ ],
+ "min": [
+  -1.0,
+  -0.8650000095367432,
+  -1.0
+ ],
+ "max": [
+  1.0,
+  1.1349999904632568,
+  1.0
+ ],
+ "glass": true,
+ "triangles": [
+  23472
+ ],
+ "clips": {
+  "activate": {
+   "seconds": 2.6,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "rest": {
+   "seconds": 0.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "heads": {
+  "01 | Capture pod": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "02 | Capture field (diameter 0 > 6 m > 1 m)": [
+   0.0,
+   0.13500000536441803,
+   0.0
+  ],
+  "03 | One-shot activation flash": [
+   0.0,
+   0.13899999856948853,
+   0.0
+  ],
+  "Aqua status emitters": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Brief radial light streaks": [
+   0.0,
+   0.13899999856948853,
+   0.0
+  ],
+  "Chassis and impact boot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Emitter flash at pod rim": [
+   0.0,
+   0.13300000131130219,
+   0.0
+  ],
+  "Expanding corona": [
+   0.0,
+   0.13899999856948853,
+   0.0
+  ],
+  "Housing | four ceramic armor petals": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Ion membrane": [
+   0.0,
+   0.13500000536441803,
+   0.0
+  ],
+  "Orbiting field tracers": [
+   0.0,
+   0.13500000536441803,
+   0.0
+  ],
+  "Safety collar | four tangerine panels": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Segmented scan lines and beacons": [
+   0.0,
+   0.13500000536441803,
+   0.0
+  ],
+  "Two soft halo layers": [
+   0.0,
+   0.13899999856948853,
+   0.0
+  ],
+  "White core": [
+   0.0,
+   0.13899999856948853,
+   0.0
+  ],
+  "Wildlife badge": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Wildlife Capture Pod": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "materials": {
+  "Activation | charged emitter strip": {
+   "plain": 0,
+   "colour": [
+    0.29,
+    1.0,
+    0.74
+   ],
+   "glow": 1.0
+  },
+  "Activation | white-hot light core": {
+   "plain": 1,
+   "colour": [
+    0.82,
+    1.0,
+    0.95
+   ],
+   "glow": 1.0
+  },
+  "Capture field | tracer beacons": {
+   "plain": 2,
+   "colour": [
+    0.394,
+    1.0,
+    0.83
+   ],
+   "glow": 0.552
+  },
+  "Dark brushed titanium": {
+   "plain": 3,
+   "colour": [
+    0.095,
+    0.16,
+    0.185
+   ],
+   "glow": 0
+  },
+  "Deep ocean \u2022 rubber and chassis": {
+   "plain": 4,
+   "colour": [
+    0.017,
+    0.045,
+    0.068
+   ],
+   "glow": 0
+  },
+  "Ivory ceramic \u2022 rescue housing": {
+   "plain": 5,
+   "colour": [
+    0.78,
+    0.855,
+    0.78
+   ],
+   "glow": 0
+  },
+  "Safety tangerine \u2022 armor": {
+   "plain": 6,
+   "colour": [
+    0.97,
+    0.215,
+    0.037
+   ],
+   "glow": 0
+  },
+  "Slate teal \u2022 heel": {
+   "plain": 7,
+   "colour": [
+    0.047,
+    0.17,
+    0.17
+   ],
+   "glow": 0
+  },
+  "Standby aqua \u2022 emitter": {
+   "plain": 8,
+   "colour": [
+    0.051,
+    1.0,
+    0.745
+   ],
+   "glow": 0.147
+  },
+  "Wildlife insignia \u2022 sea glass": {
+   "plain": 9,
+   "colour": [
+    0.158,
+    1.0,
+    0.684
+   ],
+   "glow": 0.047
+  },
+  "Activation | cyan flare edges": {
+   "glass": 0,
+   "colour": [
+    0.228,
+    2.05,
+    1.63
+   ],
+   "alpha": 0.8
+  },
+  "Activation | luminous cyan corona": {
+   "glass": 1,
+   "colour": [
+    0.201,
+    1.567,
+    1.217
+   ],
+   "alpha": 0.21
+  },
+  "Activation | outer halo": {
+   "glass": 2,
+   "colour": [
+    0.13,
+    1.083,
+    1.054
+   ],
+   "alpha": 0.08
+  },
+  "Capture field | dim orbital trace": {
+   "glass": 3,
+   "colour": [
+    0.014,
+    0.195,
+    0.189
+   ],
+   "alpha": 0.5
+  },
+  "Capture field | energized orbit": {
+   "glass": 4,
+   "colour": [
+    0.024,
+    0.499,
+    0.392
+   ],
+   "alpha": 0.85
+  },
+  "Capture field | translucent ion membrane": {
+   "glass": 5,
+   "colour": [
+    0.012,
+    0.207,
+    0.193
+   ],
+   "alpha": 0.1
+  }
+ }
+}

@@ -1,0 +1,58 @@
+{
+  "sample_rate_hz": 48000,
+  "channels": 1,
+  "pcm_bits": 16,
+  "playback": "Trigger at the animation start without trimming. Loop Idle only; fade it out on exit. Keep these close-range and position at the trunk. No hit cue is included.",
+  "cues": [
+    {
+      "clip": "Sprout",
+      "file": "../alien-tree-audio/sprout.wav",
+      "duration_seconds": 20,
+      "loop": false,
+      "trigger_offset_seconds": 0,
+      "peak_dbfs": -23,
+      "source": "procedural synthesis",
+      "description": "Sparse woody fibers flex as the trunk rises, with a few later branch creaks."
+    },
+    {
+      "clip": "Idle",
+      "file": "idle.wav",
+      "duration_seconds": 6,
+      "loop": true,
+      "trigger_offset_seconds": 0,
+      "peak_dbfs": -51,
+      "source": "procedural synthesis",
+      "description": "Almost inaudible branch friction; no distinct ticks or continuous wind bed."
+    },
+    {
+      "clip": "Attack_Extend",
+      "file": "attack-extend.wav",
+      "duration_seconds": 0.9,
+      "loop": false,
+      "trigger_offset_seconds": 0,
+      "peak_dbfs": -19,
+      "source": "procedural synthesis",
+      "description": "A damp, fibrous tendon stretch with a flutter of tissue, timed to the vine launch. No crack, hard impact, or large air whoosh."
+    },
+    {
+      "clip": "Miss_Retract",
+      "file": "miss-retract.wav",
+      "duration_seconds": 1.1,
+      "loop": false,
+      "trigger_offset_seconds": 0,
+      "peak_dbfs": -24,
+      "source": "procedural synthesis",
+      "description": "A damp, descending tissue pull that ends in a soft fleshy closure instead of a click."
+    },
+    {
+      "clip": "Ungrow",
+      "file": "../alien-tree-audio/ungrow.wav",
+      "duration_seconds": 8,
+      "loop": false,
+      "trigger_offset_seconds": 0,
+      "peak_dbfs": -25,
+      "source": "procedural synthesis",
+      "description": "Small inward branch creaks taper into a dry ground-level scrape."
+    }
+  ]
+}

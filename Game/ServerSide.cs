@@ -1,0 +1,336 @@
+using Keen.Game2.Simulation.GameSystems.ProjectileSystems;
+using Keen.VRage.Core.Game.Components;
+using Keen.Game2.Simulation.WorldObjects.Characters;
+using Keen.Game2.Simulation.WorldObjects.Characters.Damage;
+using Keen.Game2.Simulation.WorldObjects.Tools;
+using Keen.Game2.Simulation.WorldObjects.Tools.ToolDamage;
+using Keen.Game2.Simulation.WorldObjects.Tools.Voxels.TerrainBrushes;
+using Keen.Game2.Simulation.GameSystems.Ownership;
+using Keen.Game2.Simulation.GameSystems.Relations;
+using Keen.VRage.Core;
+using Keen.VRage.Core.Game.Data;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.DCS.Components;
+using Keen.VRage.Library.Definitions;
+using Keen.VRage.Library.Mathematics;
+using Keen.VRage.Library.Utils;
+using Keen.VRage.Physics.Character;
+using Keen.VRage.Physics.Data;
+using Keen.VRage.Voxels.Components;
+using Keen.VRage.Voxels.Storage.Operations;
+using Keen.VRage.Voxels.Storage.Planet;
+using SE2Core;
+
+namespace SE2AnimalsOfKemik.Game;
+
+/// <summary>Runs the animals on the server's own tick and gives them ground, people and the means to bite.</summary>
+internal sealed class ServerSide : ISurroundings
+{
+    private static readonly Guid WeaponDamage = new("19b07230-a7eb-400d-aa70-1a4eea2428e5");
+
+    private static ServerSide? _current;
+
+    private readonly Session _session;
+    private readonly Zoo _zoo;
+    private readonly PlanetTrackerSessionComponent? _planets;
+    private readonly IRelations? _relations;
+    private readonly DamageSourceDefinition _harm = null!;
+    private readonly Dictionary<Entity, Person> _known = new();
+    private readonly Dictionary<Entity, double> _grounded = new();
+    private List<Person> _people = new();
+    private VoxelPlanetComponent? _planet;
+    private WorldTransform _planetAt;
+    private Entity? _player;
+    private bool _kemik, _wasNear, _stopped, _digFailed;
+    private int _tick, _errors, _viewTick, _dug;
+    private PlayerView? _view;
+    private double _cost, _worst;
+    private Vector3D _lastSeat;
+    private bool _carried;
+
+    private ServerSide(Session server)
+    {
+        _session = server;
+        _zoo = new Zoo(this, Environment.TickCount, Log.Write);
+        _relations = server.SessionComponents.Components.OfType<IRelations>().FirstOrDefault();
+        _planets = server.SessionComponents.Components.OfType<PlanetTrackerSessionComponent>().FirstOrDefault();
+        if (!Singleton<DefinitionManager>.Instance.TryGetDefinition(WeaponDamage, out _harm!))
+            Log.Write("The game's damage kind 'Weapon' is gone: animals can't hurt anyone.");
+        Log.Write($"World running, planets {(_planets == null ? "NOT tracked: no animals" : "tracked")}.");
+    }
+
+    public static void Tick(Session server)
+    {
+        if (_current == null || !ReferenceEquals(_current._session, server))
+        {
+            Leave();
+            _current = new ServerSide(server);
+        }
+        _current.Step();
+    }
+
+    public static void Leave()
+    {
+        if (_current == null)
+            return;
+        _current = null;
+        Board.Clear();
+    }
+
+    /// <summary>The person a character of the game is to the animals (server thread).</summary>
+    public static Person? Who(Entity? body) => body != null && _current != null && _current._known.TryGetValue(body, out var p) ? p : null;
+
+    /// <summary>The character who holds a gun, or the ship a gun is on.</summary>
+    public static Entity Holder(Entity weapon) => weapon.TryGet<ToolComponent>()?.Holder ?? weapon.GetTopLevelParent() ?? weapon;
+
+    private void Step()
+    {
+        if (_stopped || _planets == null)
+            return;
+        try
+        {
+            _tick++;
+            if (_tick % 30 == 1)
+                FindPlanet();
+            // On the death screen the client has nobody to look from for a while. The animals stay where they are.
+            if (Board.Player is { } seen)
+                (_view, _viewTick) = (seen, _tick);
+            else if (_tick - _viewTick > 20 * 60)
+                _view = null;
+            if (_planet == null || !_kemik || _view is not { } view)
+            {
+                if (_zoo.Beasts.Count + _zoo.Things.Count > 0)
+                {
+                    _zoo.Clear();
+                    Board.Things = _zoo.Snapshot();
+                }
+                Board.Shots.Clear();
+                Board.Gunfire.Clear();
+                Board.Blasts.Clear();
+                Board.Orders.Clear();
+                return;
+            }
+            LookAround(view);
+            _zoo.Tuning = Tuning.Current;
+            if (_tick % 30 == 2 && Ground(view.At, out var g))
+            {
+                bool near = Vector3D.Distance(view.At, g) < Tuning.Current.MaxAltitude;
+                if (near != _wasNear)
+                    Log.Write(near ? "Near the ground of Kemik." : "Away from the ground of Kemik.");
+                _wasNear = near;
+            }
+            if (_tick % 6 == 0)
+                UseTool(view);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            _zoo.Step(_people, view, _wasNear);
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            (_cost, _worst) = (_cost + ms, Math.Max(_worst, ms));
+            if (_tick % 1800 == 0)
+            {
+                if (_zoo.Beasts.Count > 0)
+                    Log.Write($"{_zoo.Beasts.Count} animals ({string.Join(", ", _zoo.Beasts.GroupBy(b => b.Kind).Select(k => $"{k.Count()} {k.Key}"))}); they take {_cost / 1800:0.000} ms of each tick, {_worst:0.00} ms at most.");
+                _cost = _worst = 0;
+            }
+            Board.Things = _zoo.Snapshot();
+            Carry();
+        }
+        catch (Exception e)
+        {
+            // The feature would be switched off after a few errors; the animals stop instead, and the game goes on.
+            Log.Write($"Animals stumbled: {e}");
+            if (++_errors >= 10)
+            {
+                _stopped = true;
+                _zoo.Clear();
+                Board.Clear();
+                Log.Write("Too many errors: no animals until the world is loaded again.");
+            }
+        }
+    }
+
+    private void FindPlanet()
+    {
+        VoxelPlanetComponent? found = null;
+        if ((Board.Player ?? _view) is { } view)
+            if (_planets!.TryGetClosestPlanet(view.At) is { } closest && closest.Distance < closest.Planet.Component.MaxAltimeterRadius + 2000)
+                found = closest.Planet.Component;
+        bool kemik = found != null && (Tuning.Current.AnyPlanet || (found.Name ?? "").Contains("Kemik", StringComparison.OrdinalIgnoreCase));
+        if (ReferenceEquals(found, _planet) && found != null)
+        {
+            _planetAt = found.Data.GetWorldTransform();
+            if (kemik != _kemik)
+                Log.Write(kemik ? "Animals may live here now (tuning)." : "No animals here any more (tuning).");
+            _kemik = kemik;
+            return;
+        }
+        if (_zoo.Beasts.Count + _zoo.Things.Count > 0)
+        {
+            _zoo.Clear();
+            Board.Things = _zoo.Snapshot();
+        }
+        _planet = found;
+        _kemik = kemik;
+        _wasNear = false;
+        if (found == null)
+            return;
+        _planetAt = found.Data.GetWorldTransform();
+        Log.Write($"Planet '{found.Name}' ({found.Generator.Guid}): {(_kemik ? "Kemik" : "no animals here (set \"AnyPlanet\": true in tuning.json to test elsewhere)")}.");
+    }
+
+    // ------------------------------------------------------------------ people
+
+    private void LookAround(PlayerView view)
+    {
+        if (_player?.CompositionData == null || Vector3D.Distance(_player.Data.GetWorldTransform().Position, view.At) > 60)
+            _player = null;
+        if (_tick % 20 == 0 || _player == null && _tick % 5 == 0)
+        {
+            var here = new HashSet<Entity>();
+            Entity? nearest = null;
+            double best = 6;
+            foreach (var e in _session.GetEntitiesOfType<CharacterComponent>())
+            {
+                var at = e.Data.GetWorldTransform().Position;
+                double d = Vector3D.Distance(at, view.At);
+                if (d > 600)
+                    continue;
+                here.Add(e);
+                if (!_known.ContainsKey(e))
+                    _known[e] = new Person { Body = e, Feet = at };
+                if (d < best && Living(e))
+                    (nearest, best) = (e, d);
+            }
+            foreach (var gone in _known.Keys.Where(k => !here.Contains(k)).ToList())
+            {
+                _known.Remove(gone);
+                _grounded.Remove(gone);
+            }
+            if (nearest != null && !ReferenceEquals(nearest, _player) && (_player == null || IsNewBody(best, view)))
+                _player = nearest;
+        }
+        var people = new List<Person>(_known.Count + 1);
+        var mine = _player?.CompositionData == null ? null : _player.TryGet<OwnershipComponent>();
+        foreach (var (e, p) in _known)
+        {
+            if (e.CompositionData == null)
+                continue;
+            var pose = e.Data.GetWorldTransform();
+            var up = Vector3D.Normalize(pose.Position - _planetAt.Position);
+            var moved = (pose.Position - p.Feet) * 60;
+            p.Velocity = moved.Length() > 400 ? new Vector3D(0, 0, 0) : p.Velocity + (moved - p.Velocity) * .2;
+            p.Feet = pose.Position;
+            p.Middle = BoundingBoxData.TryGetWorldAABB(e.Data) is { } box ? box.Center : p.Feet + up * .9;
+            p.Eyes = p.Feet + up * 1.6;
+            p.Alive = Living(e);
+            p.IsPlayer = ReferenceEquals(e, _player);
+            p.Hostile = !p.IsPlayer && _relations != null && mine != null && e.TryGet<OwnershipComponent>() is { } theirs && _relations.GetRelationFromOwners(mine.Owner, theirs.Owner) == RelationState.Hostile;
+            if (e.Data.TryGet<CharacterPhysicsState>(out var state) && state.Supported)
+                _grounded[e] = _tick;
+            p.OnFoot = _grounded.TryGetValue(e, out double when) && _tick - when < 120;
+            if (p.IsPlayer)
+            {
+                p.Look = view.Look;
+                p.OnFoot &= view.OnFoot && !_carried;
+            }
+            // Steps are heard through the ground; the faster, the further.
+            double speed = (p.Velocity - up * Vector3D.Dot(p.Velocity, up)).Length();
+            p.Noise = !p.OnFoot || _tick - when > 10 ? 0 : speed > 5.5 ? 45 : speed > 1.5 ? 25 : 0;
+            people.Add(p);
+        }
+        // Without a body of their own (in a vehicle, or respawning) the player is still somewhere.
+        if (_player == null || !_known.ContainsKey(_player))
+            people.Add(new Person { Body = this, Feet = view.At, Middle = view.At, Eyes = view.Eyes, Look = view.Look, IsPlayer = true, Alive = true, OnFoot = false });
+        _people = people;
+    }
+
+    private static bool Living(Entity e) => e.TryGet<CharacterLifeComponent>()?.IsAlive != false;
+
+    /// <summary>The player respawned near their old body: somebody living stands exactly where the player is, and the old body doesn't.</summary>
+    private bool IsNewBody(double distance, PlayerView view)
+    {
+        double old = Vector3D.Distance(_player!.Data.GetWorldTransform().Position, view.At);
+        return view.OnFoot && (distance < 2 && old > distance + 3 || distance < .5 && !Living(_player));
+    }
+
+    /// <summary>Welder, grinder and drill reach the animals too, though these have no body the game's tools could find.</summary>
+    private void UseTool(PlayerView view)
+    {
+        if (_player?.CompositionData == null || !view.OnFoot || _zoo.Beasts.Count == 0 || _player.TryGet<ToolsComponent>()?.CurrentTool is not { } tool)
+            return;
+        if (tool.TryGet<ToolComponent>() is { IsActive: true } && tool.TryGet<ToolDamageComponent>() != null)
+            Board.Shots.Enqueue(new Shot(view.Eyes, view.Look, 3.5, 6, Who(_player)));
+    }
+
+    /// <summary>A mount carries the player, a Vorathorn holds them: the player's body is pushed to where it has to be.</summary>
+    private void Carry()
+    {
+        var seat = Board.Seat;
+        Vector3D? want = seat?.Item1;
+        if (want == null && Board.Held && _player?.CompositionData != null)
+            want = _carried ? _lastSeat : _player.Data.GetWorldTransform().Position;
+        if (want is not { } to || _player?.CompositionData == null || !Living(_player) || !_player.Data.Has<RigidBodyData>())
+        {
+            _carried = false;
+            return;
+        }
+        var at = _player.Data.GetWorldTransform().Position;
+        var moves = _carried && seat != null ? (to - _lastSeat) * 60 : new Vector3D(0, 0, 0);
+        var pull = (to - at) * 12;
+        if (pull.Length() > 60)
+            pull *= 60 / pull.Length();
+        ref var body = ref _player.Data.GetWritePtr<RigidBodyData>();
+        body.LinearVelocity = (Vector3)(moves + pull);
+        (_lastSeat, _carried) = (to, true);
+    }
+
+    // ------------------------------------------------------------------ what the animals ask for
+
+    public Vector3D PlanetCentre => _planetAt.Position;
+
+    public bool Ground(Vector3D at, out Vector3D point)
+    {
+        point = at;
+        if (_planet?.Entity.CompositionData == null)
+            return false;
+        var local = (Vector3)WorldTransform.TransformInv(at, _planetAt);
+        if (!_planet.QuerySurfacePosition(local, out SampledPlanetPosition p))
+            return false;
+        point = WorldTransform.Transform((Vector3D)p.SurfacePosition, in _planetAt);
+        return true;
+    }
+
+    public void Hurt(Person who, double damage, Vector3D at, Vector3 way)
+    {
+        if ((object?)_harm != null && who.Body is Entity { CompositionData: not null } e)
+            e.TryGet<CharacterHitReceiverComponent>()?.ReceiveToolDamage((float)damage, _harm, at, way, 0, null);
+    }
+
+    /// <summary>Outside it is the air of Kemik. Sealed rooms come with the contract's bases.</summary>
+    public Air AirAt(Vector3D at) => Rooms.AirAt?.Invoke(at) ?? Air.Kemik;
+
+    public void Dig(Vector3D at, double radius)
+    {
+        if (_digFailed || _planet?.Entity.CompositionData == null)
+            return;
+        try
+        {
+            var op = new OperationCutOut();
+            var ball = TerrainBrushHelper.GetSphere((float)radius);
+            var where = new WorldTransform(at, Quaternion.Identity);
+            _planet.Entity.Get<VoxelOperationsComponent>().ApplyVoxelOperator(ref op, ball, in where);
+            if (_dug++ == 0)
+                Log.Write($"First rock taken away: a ball of {radius:0} m.");
+        }
+        catch (Exception e)
+        {
+            _digFailed = true;
+            Log.Write($"Rock can't be taken away, the Leviathan leaves no tunnel: {e.Message}");
+        }
+    }
+}
+
+/// <summary>Filled in by whoever knows what air a sealed room holds.</summary>
+internal static class Rooms
+{
+    public static Func<Vector3D, Air?>? AirAt { get; set; }
+}

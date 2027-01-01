@@ -1,0 +1,98 @@
+using System.Text.Json;
+
+namespace SE2AnimalsOfKemik;
+
+/// <summary>Numbers to play with while the game runs: tuning.json beside the DLL, read again when it changes.</summary>
+public sealed record Tuning
+{
+    /// <summary>Animals also appear on planets other than Kemik (for testing).</summary>
+    public bool AnyPlanet { get; init; }
+    /// <summary>How far above the ground the player may be for animals to appear, and how far away they are removed.</summary>
+    public double MaxAltitude { get; init; } = 300;
+    public double GoneBeyond { get; init; } = 600;
+    public double SoundVolume { get; init; } = 2.5;
+    public double MusicVolume { get; init; } = .7;
+
+    // Tricheliped
+    public int Trichelipeds { get; init; } = 6;
+    public double TrichelipedWalk { get; init; } = 1.2;
+    public double TrichelipedDig { get; init; } = 9;
+    public double TrichelipedDamage { get; init; } = 35;
+    /// <summary>Metres its leap covers as recorded; it leaps from this far or nearer.</summary>
+    public double TrichelipedLeap { get; init; } = 5.25;
+
+    // Vorathorn
+    public double VorathornMinutes { get; init; } = 5;
+    public double VorathornSpawnRadius { get; init; } = 50;
+    public double VorathornReach { get; init; } = 15;
+    /// <summary>How long the vine takes to pull its catch in, what that costs the catch, and how long the catch is then left alone by all of them.</summary>
+    public double VorathornPullSeconds { get; init; } = 1.6;
+    public double VorathornDamage { get; init; } = 60;
+    public double VorathornGraceSeconds { get; init; } = 4;
+    public double VorathornHealth { get; init; } = 600;
+    public double VorathornJoinSeconds { get; init; } = 45;
+    public int VorathornMost { get; init; } = 10;
+    public double VorathornRelocateRadius { get; init; } = 30;
+    /// <summary>How much faster than recorded (20 s) it grows the first time, and each time it moves.</summary>
+    public double VorathornSproutRate { get; init; } = 1;
+    public double VorathornResproutRate { get; init; } = 4;
+
+    // Windmare
+    public int WindmareHerd { get; init; } = 12;
+    /// <summary>Chance that a herd is about, looked at every few minutes.</summary>
+    public double WindmareChance { get; init; } = .35;
+    public double WindmareTopSpeed { get; init; } = 40;
+    public double WindmareStampedeMinutes { get; init; } = 6;
+    public double WindmareBite { get; init; } = 100;
+
+    // Skrillhop
+    public int SkrillhopHerds { get; init; } = 2;
+    public int SkrillhopFlockMin { get; init; } = 2;
+    public int SkrillhopFlockMax { get; init; } = 4;
+    public double SkrillhopSpeed { get; init; } = 2.2;
+
+    // Glimmerwing
+    public int Glimmerwings { get; init; } = 5;
+    public double GlimmerwingSpeed { get; init; } = 5;
+
+    // Leviathan
+    public double LeviathanSpeed { get; init; } = 70;
+    public double LeviathanDistance { get; init; } = 2200;
+    public double LeviathanAltitude { get; init; } = 900;
+    public double LeviathanDiveMinutes { get; init; } = 30;
+    public double LeviathanTunnelRadius { get; init; } = 28;
+
+    // Trap
+    public double TrapSeconds { get; init; } = 120;
+    public double TrapReach { get; init; } = 3;
+
+    public static volatile Tuning Current = new();
+    private static DateTime _read;
+
+    /// <summary>What to log, if the file changed.</summary>
+    public static string? Refresh(string file)
+    {
+        try
+        {
+            var at = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : default;
+            if (at == _read)
+                return null;
+            _read = at;
+            if (at == default)
+            {
+                Current = new Tuning();
+                return "tuning.json is gone; back to the built-in numbers.";
+            }
+            var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
+            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 80 && t.SkrillhopHerds is >= 0 and <= 6
+                  && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
+                return "tuning.json holds a number that makes no sense; keeping the previous ones.";
+            Current = t;
+            return $"Tuning: {t}";
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return $"tuning.json can't be read, keeping the previous numbers: {e.Message}";
+        }
+    }
+}

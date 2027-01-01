@@ -1,0 +1,90 @@
+using System.Collections.Concurrent;
+using Keen.VRage.Library.Mathematics;
+
+namespace SE2AnimalsOfKemik;
+
+public enum Species { Tricheliped, Vorathorn, Windmare, Skrillhop, Glimmerwing, Leviathan }
+
+/// <summary>What fills the place a creature is in.</summary>
+public enum Air { Kemik, Oxygen, Vacuum }
+
+/// <summary>The player or one of the game's own NPCs, as the animals see them this tick.</summary>
+public sealed class Person
+{
+    /// <summary>The game's object, for whoever has to hurt them.</summary>
+    public required object Body { get; init; }
+    public Vector3D Feet, Middle, Eyes;
+    public Vector3 Look = Vector3.Forward;
+    public Vector3D Velocity;
+    public bool IsPlayer, Alive = true;
+    /// <summary>An enemy of the player.</summary>
+    public bool Hostile;
+    /// <summary>On the ground on their own feet: not in a vehicle, not flying.</summary>
+    public bool OnFoot = true;
+    /// <summary>Metres from which what they do can be heard through the ground.</summary>
+    public double Noise;
+}
+
+/// <summary>What the animals need from the game. Server thread only.</summary>
+public interface ISurroundings
+{
+    Vector3D PlanetCentre { get; }
+    /// <summary>The planet's surface below (or above) a point.</summary>
+    bool Ground(Vector3D at, out Vector3D point);
+    void Hurt(Person who, double damage, Vector3D at, Vector3 way);
+    Air AirAt(Vector3D at);
+    /// <summary>Takes a ball of rock away.</summary>
+    void Dig(Vector3D at, double radius);
+    /// <summary>The nearest point of a grid that stands still, within so many metres.</summary>
+    Vector3D? Post(Vector3D at, double within);
+}
+
+/// <summary>A bullet's path, or a tool's.</summary>
+public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
+public readonly record struct Blast(Vector3D At, double Radius, double Damage);
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch }
+/// <summary>From the keys and, later, from the items in the player's hands.</summary>
+public readonly record struct Order(Ask What);
+public sealed record PlayerView(Vector3D At, Vector3D Eyes, Vector3 Look, bool OnFoot, float Forward, float Turn);
+
+/// <summary>One model as the client draws it: an animal, or a thing (trap, containment, saddle).</summary>
+public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 Up, Vector3 Facing, string Clip, int Serial, float Age, float Rate, bool Snap, float Stretch, string Sound, float Loud, bool Saddled, float Bend = 0);
+
+/// <summary>Something to hear once.</summary>
+public readonly record struct Event(string Sound, Vector3D At, double Loud);
+
+/// <summary>The only thing the server's thread and the client's thread share.</summary>
+public static class Board
+{
+    public static volatile IReadOnlyList<Shown> Things = Array.Empty<Shown>();
+    public static volatile PlayerView? Player;
+    /// <summary>The player is held where they are (a Vorathorn's grip) or rides (the mount carries them).</summary>
+    public static volatile bool Riding;
+    /// <summary>Where the player is pulled to this tick (a Vorathorn's vine, or off the saddle).</summary>
+    public static volatile Tuple<Vector3D>? Drag;
+    /// <summary>Where the rider sits this tick, and which way the mount faces.</summary>
+    public static volatile Tuple<Vector3D, Vector3, Vector3>? Seat;
+    /// <summary>What to show on screen for a moment (null: nothing).</summary>
+    public static volatile string? Hint;
+    public static readonly ConcurrentQueue<Event> Events = new();
+    public static readonly ConcurrentQueue<Shot> Shots = new();
+    public static readonly ConcurrentQueue<Vector3D> Gunfire = new();
+    public static readonly ConcurrentQueue<Blast> Blasts = new();
+    public static readonly ConcurrentQueue<Order> Orders = new();
+
+    /// <summary>The world is gone.</summary>
+    public static void Clear()
+    {
+        Things = Array.Empty<Shown>();
+        Player = null;
+        Riding = false;
+        Seat = null;
+        Drag = null;
+        Hint = null;
+        Events.Clear();
+        Shots.Clear();
+        Gunfire.Clear();
+        Blasts.Clear();
+        Orders.Clear();
+    }
+}

@@ -1,0 +1,1 @@
+<Project><PropertyGroup><BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())se2-kemik-vrmbuilder\obj\</BaseIntermediateOutputPath></PropertyGroup></Project>

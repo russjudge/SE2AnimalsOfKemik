@@ -1,0 +1,287 @@
+using System.Diagnostics;
+using Keen.VRage.Library.Utils;
+using Keen.VRage.Library.Definitions;
+using Keen.Game2.Client.GameSystems.PlayerControl;
+using Keen.Game2.Simulation.WorldObjects.Characters;
+using Keen.VRage.Core;
+using Keen.VRage.Core.Game.Data;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.Library.Filesystem;
+using Keen.VRage.Library.Mathematics;
+using Keen.VRage.Library.Memory;
+using Keen.VRage.Render.Contracts;
+using Keen.VRage.Render.Data;
+using Keen.VRage.Render.EngineComponents;
+using SE2Core;
+
+namespace SE2AnimalsOfKemik.Game;
+
+/// <summary>Draws and moves what the server's animals and things do, and lets them be heard. Client thread only.</summary>
+internal static class ClientView
+{
+    private sealed class Look
+    {
+        public required Rig Rig;
+        public required string Model;
+        public RootEntity Root;
+        public ModelEntity Body, Saddle;
+        public Vector3D At, Last, Velocity;
+        public Vector3 Up, Facing;
+        public Rig.Clip? Now, Before;
+        public float Time, TimeBefore, Mix = 1, Stretch = 1, StretchBefore = 1;
+        public int Serial = -1;
+        public bool Seen;
+        public float[] Pose = [];
+    }
+
+    private static readonly Dictionary<int, Look> Looks = new();
+    private static readonly Dictionary<string, Rig> Rigs = new();
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+    private static Session? _client;
+    private static ClientPlayersSessionComponent? _players;
+    private static double _last, _last0, _since, _slowest;
+    private static int _frames;
+    private static bool _exiting, _said;
+    private static int _errors;
+    /// <summary>Set by the keys: how the rider steers.</summary>
+    public static volatile float Forward, Turn;
+
+    public static void Tick(Session client)
+    {
+        if (_exiting || _errors >= 10)
+            return;
+        try
+        {
+            if (!ReferenceEquals(client, _client))
+            {
+                Leave();
+                _client = client;
+                _players = client.SessionComponents.Components.OfType<ClientPlayersSessionComponent>().FirstOrDefault();
+            }
+            double now = Clock.Elapsed.TotalSeconds;
+            float dt = (float)Math.Clamp(now - _last, 0, .1);
+            _last = now;
+            var camera = See();
+            Draw(dt, camera);
+            // How the game keeps up with what is drawn: the answer to "how big can a herd be".
+            (_frames, _slowest) = (_frames + 1, Math.Max(_slowest, now - _last0));
+            _last0 = now;
+            if (now - _since > 30)
+            {
+                if (Looks.Count > 0 && _frames > 1)
+                    Log.Write($"{Looks.Count} models drawn ({string.Join(", ", Looks.Values.GroupBy(l => l.Model).Select(g => $"{g.Count()} {g.Key}"))}): {_frames / (now - _since):0} frames a second, slowest frame {_slowest * 1000:0} ms.");
+                (_since, _frames, _slowest) = (now, 0, 0);
+            }
+            if (camera is not { } c)
+                return;
+            while (Board.Events.TryDequeue(out var e))
+                Hooks.Sounds.Run(() => Voices.Play(e.Sound, e.At, e.Loud, c.Position, c.Orientation));
+            Hooks.Sounds.Run(() => Voices.Update(c.Position, c.Orientation));
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Drawing the animals failed: {e}");
+            if (++_errors == 10)
+            {
+                Leave();
+                Log.Write("Too many errors: animals are no longer drawn.");
+            }
+        }
+    }
+
+    /// <summary>Tells the server's side where the player is and looks, and returns the camera.</summary>
+    private static WorldTransform? See()
+    {
+        var player = _players?.LocalPlayerController;
+        var body = player?.GetTopObservableEntity();
+        var eye = player?.CameraSystem?.RenderCameraEntity;
+        if (body?.CompositionData == null || eye?.CompositionData == null)
+        {
+            Board.Player = null;
+            return null;
+        }
+        var camera = eye.Data.GetWorldTransform();
+        Board.Player = new PlayerView(body.Data.GetWorldTransform().Position, camera.Position, Vector3.Transform(Vector3.Forward, camera.Orientation), body.TryGet<CharacterComponent>() != null, Forward, Turn);
+        return camera;
+    }
+
+    private static void Draw(float dt, WorldTransform? camera)
+    {
+        var things = Board.Things;
+        if (!Content.Ready || things.Count == 0 && Looks.Count == 0)
+            return;
+        foreach (var l in Looks.Values)
+            l.Seen = false;
+        int made = 0;
+        for (int i = 0; i < things.Count; i++)
+        {
+            var s = things[i];
+            if (!Looks.TryGetValue(s.Id, out var l))
+            {
+                if (made++ >= 3)
+                    continue; // a herd appears over a few frames
+                l = Make(s);
+                Looks[s.Id] = l;
+            }
+            l.Seen = true;
+            Follow(l, s, dt);
+            Animate(l, s, dt);
+            Show(l, s);
+            if (camera is { } c)
+            {
+                var (id, sound, serial, loops, at, loud) = (s.Id, s.Sound, s.Serial, l.Now!.Loops || s.Rate == 0, l.At, s.Loud);
+                Hooks.Sounds.Run(() => Voices.Say(id, sound, serial, loops, at, loud, c.Position, c.Orientation));
+            }
+        }
+        List<int>? gone = null;
+        foreach (var (id, l) in Looks)
+            if (!l.Seen)
+                (gone ??= new()).Add(id);
+        if (gone != null)
+            foreach (int id in gone)
+            {
+                Remove(Looks[id]);
+                Looks.Remove(id);
+                Hooks.Sounds.Run(() => Voices.Forget(id));
+            }
+    }
+
+    private static Rig RigOf(string model) => Rigs.TryGetValue(model, out var r) ? r : Rigs[model] = Rig.Read(Path.Combine(Content.Folder, model + ".anim"));
+
+    private static ModelEntity Model(string name, RootEntity root)
+    {
+        Guid model = Content.Model(name);
+        return RenderEngineComponent.Instance.RenderContracts.CreateModelEntity("Kemik " + name, new ResourceHandle(in model), RelativeTransform.Identity, root, RenderFlags.Visible);
+    }
+
+    private static Look Make(in Shown s)
+    {
+        var rig = RigOf(s.Model);
+        var l = new Look { Rig = rig, Model = s.Model, At = s.At, Last = s.At, Up = s.Up, Facing = s.Facing, Pose = new float[rig.Bones.Length * 10] };
+        var pose = new WorldTransform(s.At, Rig.Facing(s.Facing, s.Up));
+        l.Root = RenderEngineComponent.Instance.RenderContracts.CreateRootEntity("Kemik " + s.Model, in pose);
+        l.Body = Model(s.Model, l.Root);
+        if (!_said)
+        {
+            _said = true;
+            Log.Write($"First model drawn: {s.Model}, {rig.Bones.Length} bones.");
+        }
+        return l;
+    }
+
+    /// <summary>The server ticks at its own pace; between its reports the animal keeps moving as it did.</summary>
+    private static void Follow(Look l, in Shown s, float dt)
+    {
+        if (dt <= 0)
+            return;
+        bool jump = s.Snap && s.Serial != l.Serial;
+        var velocity = (s.At - l.Last) / dt;
+        l.Last = s.At;
+        if (jump)
+        {
+            (l.At, l.Velocity, l.Up, l.Facing) = (s.At, new Vector3D(0, 0, 0), s.Up, s.Facing);
+            return;
+        }
+        if (velocity.Length() < 120)
+            l.Velocity += (velocity - l.Velocity) * Math.Min(1, dt * 8);
+        l.At += l.Velocity * dt;
+        var off = s.At - l.At;
+        l.At = off.Length() > 12 ? s.At : l.At + off * (1 - Math.Exp(-14 * dt));
+        float k = 1 - MathF.Exp(-10 * dt);
+        l.Up = Vector3.Normalize(l.Up + (s.Up - l.Up) * k);
+        var facing = l.Facing + (s.Facing - l.Facing) * k;
+        l.Facing = facing.Length() < .05f ? s.Facing : Vector3.Normalize(facing);
+    }
+
+    private static void Animate(Look l, in Shown s, float dt)
+    {
+        var rig = l.Rig;
+        var clip = rig.Get(s.Clip);
+        if (s.Serial != l.Serial || !ReferenceEquals(clip, l.Now))
+        {
+            bool blend = l.Now != null && !s.Snap;
+            if (blend)
+                (l.Before, l.TimeBefore, l.StretchBefore, l.Mix) = (l.Now, l.Time, l.Stretch, 0);
+            else
+                (l.Before, l.Mix) = (null, 1);
+            (l.Now, l.Time, l.Serial, l.Stretch) = (clip, s.Age, s.Serial, s.Stretch);
+        }
+        else
+        {
+            l.Time += dt * s.Rate;
+            // The server's clock is the one that counts.
+            float off = s.Age - l.Time;
+            l.Time = MathF.Abs(off) > .3f ? s.Age : l.Time + off * Math.Min(1, dt * 4);
+        }
+        l.Mix = Math.Min(1, l.Mix + dt / .2f);
+        if (l.Mix < 1 && l.Before != null)
+        {
+            float ease = l.Mix * l.Mix * (3 - 2 * l.Mix);
+            rig.Sample(l.Before, l.TimeBefore, 1, l.Pose, l.StretchBefore);
+            rig.Sample(clip, l.Time, ease, l.Pose, l.Stretch);
+        }
+        else
+            rig.Sample(clip, l.Time, 1, l.Pose, l.Stretch);
+    }
+
+    private static void Show(Look l, in Shown s)
+    {
+        var pose = new WorldTransform(l.At, Rig.Facing(l.Facing, l.Up));
+        l.Root.UpdateTransform(in pose);
+        int n = l.Rig.Bones.Length;
+        // The renderer takes the buffer over and gives it back to the pool itself.
+        var bones = Keen.VRage.Library.Memory.Buffer.CreateCleared<Matrix>(n, Allocator.Pool);
+        for (int i = 0; i < n; i++)
+            bones[i] = Rig.Whole(l.Pose, i);
+        l.Body.SetBoneTransformations(bones);
+        if (s.Saddled != l.Saddle.IsValid)
+        {
+            if (s.Saddled && Content.Has("Saddle"))
+                l.Saddle = Model("Saddle", l.Root);
+            else if (l.Saddle.IsValid)
+            {
+                l.Saddle.Dispose();
+                l.Saddle = default;
+            }
+        }
+        if (!l.Saddle.IsValid)
+            return;
+        // The saddle sits where the model's own seat is, and goes along with the back.
+        var saddle = RigOf("Saddle");
+        int socket = l.Rig.Bone("RiderSocket");
+        var carried = socket < 0 ? Matrix.Identity : Matrix.CreateTranslation(-l.Rig.Heads[socket]) * Rig.Whole(l.Pose, socket);
+        var parts = Keen.VRage.Library.Memory.Buffer.CreateCleared<Matrix>(saddle.Bones.Length, Allocator.Pool);
+        for (int i = 0; i < saddle.Bones.Length; i++)
+            parts[i] = Matrix.CreateTranslation(saddle.Heads[i]) * carried;
+        l.Saddle.SetBoneTransformations(parts);
+    }
+
+    private static void Remove(Look l)
+    {
+        if (l.Saddle.IsValid)
+            l.Saddle.Dispose();
+        if (l.Body.IsValid)
+            l.Body.Dispose();
+        if (l.Root.IsValid)
+            l.Root.Dispose();
+    }
+
+    public static void Leave()
+    {
+        foreach (var l in Looks.Values)
+            Remove(l);
+        Looks.Clear();
+        Hooks.Sounds.Run(Voices.Quiet);
+        _client = null;
+        _players = null;
+        Board.Player = null;
+    }
+
+    /// <summary>The game is about to quit: the renderer still listens now, soon it doesn't. Nothing is made after this.</summary>
+    public static void Exit()
+    {
+        _exiting = true;
+        Leave();
+        Hooks.Sounds.Run(Voices.Exit);
+    }
+}

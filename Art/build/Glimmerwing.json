@@ -1,0 +1,250 @@
+{
+ "name": "Glimmerwing",
+ "bones": [
+  "Body",
+  "ForeWing.L",
+  "ForeWing.R",
+  "HindWing.L",
+  "HindWing.R",
+  "MiddleWing.L",
+  "MiddleWing.R"
+ ],
+ "min": [
+  -0.6142823696136475,
+  0.0,
+  -0.26929885149002075
+ ],
+ "max": [
+  0.6142823696136475,
+  0.37863317131996155,
+  0.7359724044799805
+ ],
+ "glass": true,
+ "triangles": [
+  48392,
+  19346,
+  5799
+ ],
+ "clips": {
+  "bank_left": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "bank_right": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "climb_flight": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "dive_flight": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "dive_to_glide": {
+   "seconds": 1.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    -0.0014603137969970703,
+    0.0
+   ]
+  },
+  "forward_flight": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "glide_bank_left": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "glide_bank_right": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "glide_flight": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "glide_to_hover": {
+   "seconds": 2.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0014603137969970703,
+    0.0
+   ]
+  },
+  "hover": {
+   "seconds": 2.0,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "hover_to_glide": {
+   "seconds": 2.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    -0.0014603137969970703,
+    0.0
+   ]
+  },
+  "rest": {
+   "seconds": 0.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "heads": {
+  "Body": [
+   0.0,
+   0.33213478326797485,
+   0.0
+  ],
+  "ForeWing.L": [
+   -0.04928233567625284,
+   0.31503682769834995,
+   -0.07744366303086281
+  ],
+  "ForeWing.R": [
+   0.049282340332865715,
+   0.31503682769834995,
+   -0.07744366303086281
+  ],
+  "HindWing.L": [
+   -0.048276581801474094,
+   0.3431981597095728,
+   0.07543216925114393
+  ],
+  "HindWing.R": [
+   0.04827657714486122,
+   0.3431981597095728,
+   0.07543216925114393
+  ],
+  "MiddleWing.L": [
+   -0.052299629896879196,
+   0.348226984962821,
+   0.0
+  ],
+  "MiddleWing.R": [
+   0.052299629896879196,
+   0.348226984962821,
+   0.0
+  ]
+ },
+ "materials": {
+  "Crimson | compound eyes": {
+   "tile": 0,
+   "image": "Image_0",
+   "emission": null,
+   "strength": 1.251263976097107
+  },
+  "Obsidian | wing spars": {
+   "plain": 0,
+   "colour": [
+    0.049,
+    0.035,
+    0.073
+   ],
+   "glow": 0
+  },
+  "Pewter violet | fine venation": {
+   "plain": 1,
+   "colour": [
+    0.16,
+    0.119,
+    0.21
+   ],
+   "glow": 0
+  },
+  "Amethyst frost | membrane edge": {
+   "glass": 0,
+   "colour": [
+    0.147,
+    0.102,
+    0.186
+   ],
+   "alpha": 0.64
+  },
+  "Black plum | pterostigma": {
+   "glass": 1,
+   "colour": [
+    0.07,
+    0.034,
+    0.072
+   ],
+   "alpha": 0.87
+  },
+  "Smoke violet | wing membrane": {
+   "glass": 2,
+   "colour": [
+    0.09,
+    0.062,
+    0.123
+   ],
+   "alpha": 0.5
+  }
+ }
+}

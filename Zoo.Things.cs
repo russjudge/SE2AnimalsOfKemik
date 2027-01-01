@@ -1,0 +1,348 @@
+using Keen.VRage.Library.Mathematics;
+
+namespace SE2AnimalsOfKemik;
+
+public sealed partial class Zoo
+{
+    // ------------------------------------------------------------------ what the player asks for
+
+    private void Obey(Order o)
+    {
+        if (_view is not { } view) return;
+        var up = UpAt(view.At);
+        var look = Level((Vector3D)view.Look, up);
+        if (look.Length() < .5) look = Any(up);
+        switch (o.What)
+        {
+            case Ask.Clear:
+                Clear();
+                log("All animals and things removed.");
+                break;
+            case Ask.Roam:
+                Roam = !Roam;
+                log(Roam ? "Animals now roam Kemik by themselves." : "Animals no longer appear by themselves.");
+                Board.Events.Enqueue(new Event(Roam ? "trap_dock" : "hatch_close", view.At, 1));
+                break;
+            case Ask.Summon:
+                var kind = (Species)(_next++ % 6);
+                switch (kind)
+                {
+                    case Species.Tricheliped: Burrowed(OnGround(view.At + look * 25)); break;
+                    case Species.Vorathorn: Grove(OnGround(view.At + look * 30)); break;
+                    case Species.Windmare: Mares(OnGround(view.At + look * 60), Tuning.WindmareHerd); break;
+                    case Species.Skrillhop: Flock(OnGround(view.At + look * 40)); break;
+                    case Species.Glimmerwing: for (int i = 0; i < 3; i++) Dragonfly(Around(OnGround(view.At + look * 15), 1, 8)); break;
+                    case Species.Leviathan:
+                        if (Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) is { } l) { if (l.State == "cruise") Dive(l); }
+                        else Sky();
+                        break;
+                }
+                log($"Summoned: {kind}.");
+                break;
+            case Ask.Dive:
+                if (Beasts.FirstOrDefault(b => b.Kind == Species.Leviathan) is { State: "cruise" } lev) Dive(lev);
+                break;
+            case Ask.ThrowTrap:
+                var t = new Thing(++_ids, "Trap") { At = view.Eyes + (Vector3D)view.Look * .6, Up = up, Facing = look, State = "fly" };
+                t.Vel = (Vector3D)view.Look * 13 + up * 3;
+                Things.Add(t);
+                break;
+            case Ask.PlaceContainment:
+                Things.Add(new Thing(++_ids, "Containment") { At = OnGround(view.At + look * 2.8), Up = up, Facing = -look, State = "closed" });
+                Say("thud", view.At + look * 2.8, .8);
+                break;
+            case Ask.Saddle:
+                Beast? mare = null;
+                double near = 6;
+                foreach (var b in Beasts)
+                    if (b.Kind == Species.Windmare && !b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) is var d && d < near) (mare, near) = (b, d);
+                if (mare == null) break;
+                mare.Saddled = true;
+                mare.Herd?.Members.Remove(mare);
+                mare.Herd = null;
+                mare.State = "";
+                Say("trap_dock", mare.Middle, 1);
+                log("A Windmare is saddled.");
+                break;
+            case Ask.Use:
+                Use(view, up, look);
+                break;
+            case Ask.Unsaddle: Unsaddle(view); break;
+            case Ask.Hitch: Hitch(view); break;
+        }
+    }
+
+    /// <summary>What the use key would do now: "mount", "dismount", "pickup", "drop", "dock", "open", "close", or null.</summary>
+    private (string What, object? On)? Usable(PlayerView view)
+    {
+        if (Mount != null) return ("dismount", Mount);
+        Thing? vessel = null;
+        double near = 3.6;
+        foreach (var t in Things)
+            if (t.Model == "Containment" && Vector3D.Distance(t.At, view.At) is var d && d < near) (vessel, near) = (t, d);
+        if (Carried != null)
+            return vessel is { Captive: null, Open: false } && Carried.Captive != null ? ("dock", vessel) : ("drop", Carried);
+        Thing? trap = null;
+        double reach = 2.6;
+        foreach (var t in Things)
+            if (t.Model == "Trap" && t.State is "idle" or "hold" && Vector3D.Distance(t.At, view.At) is var d && d < reach) (trap, reach) = (t, d);
+        if (trap != null) return ("pickup", trap);
+        if (vessel != null) return (vessel.Open ? "close" : "open", vessel);
+        foreach (var b in Beasts)
+            if (b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) < 4.5) return ("mount", b);
+        return null;
+    }
+
+    private string? Hint() => _view != null && Usable(_view) is { } u ? u.What : null;
+
+    private void Use(PlayerView view, Vector3D up, Vector3D look)
+    {
+        if (Usable(view) is not { } u) { Obey(new Order(Ask.Saddle)); return; }
+        switch (u.What)
+        {
+            case "dismount": Dismount(); break;
+            case "mount":
+                Mount = (Beast)u.On!;
+                Mount.State = "";
+                Mount.Hitched = false;
+                _mountSpeed = 0;
+                log("Mounted.");
+                break;
+            case "pickup":
+                Carried = (Thing)u.On!;
+                Carried.State = Carried.State == "hold" ? "carried-full" : "carried";
+                Say("trap_dock", Carried.At, .6);
+                break;
+            case "drop":
+                Carried!.At = OnGround(view.At + look * 1.2);
+                Carried.State = Carried.Captive != null ? "hold" : "idle";
+                Carried.Until = Math.Max(Carried.Until, Now + 1);
+                Carried = null;
+                break;
+            case "dock":
+                var vessel = (Thing)u.On!;
+                var trap = Carried!;
+                (vessel.Captive, trap.Captive) = (trap.Captive, null);
+                vessel.Captive!.Keeper = vessel;
+                Say("trap_dock", vessel.At, 1.5);
+                Say("trap_transfer", vessel.At, 1.5);
+                trap.At = OnGround(view.At + look * 1.2);
+                Spend(trap);
+                log($"A {vessel.Captive.Kind} is now in a containment vessel.");
+                break;
+            case "open":
+            case "close":
+                var v = (Thing)u.On!;
+                v.Open = !v.Open;
+                Play(v, "open_hatch", v.Open ? "hatch_open" : "hatch_close", 1.5, v.Open ? 1 : -1, v.Open ? 0 : 1.8);
+                if (v.Open && v.Captive is { } freed)
+                {
+                    v.Captive = null;
+                    Free(freed, OnGround(v.At + v.Facing * 2.6));
+                }
+                break;
+        }
+    }
+
+    private void Free(Beast b, Vector3D at)
+    {
+        b.Keeper = null;
+        b.At = b.Kind == Species.Glimmerwing ? at + UpAt(at) * 1.5 : at;
+        b.Up = UpAt(at);
+        if (b.Kind == Species.Tricheliped)
+        {
+            (b.State, b.Until, b.Next) = ("walk", Now + Rnd(10, 16), Now + 2);
+            Play(b, "scuttle", "tri_scuttle", 1, 1, 0, true);
+        }
+        else
+        {
+            (b.State, b.Goal, b.Next) = ("fly", at, 0);
+            Play(b, "forward_flight", "fly_forward_flight", .6, 1, 0, true);
+        }
+    }
+
+    // ------------------------------------------------------------------ riding
+
+    /// <summary>Where the rider is on its back: the saddle's own place on the model.</summary>
+    private static Vector3D SeatOf(Beast b) { var up = b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up; return b.At + up * 1.0 + b.Facing * .45; }
+
+    private void Ride(Beast b)
+    {
+        var view = _view!;
+        double top = Tuning.WindmareTopSpeed, want = view.Forward > 0 ? top * view.Forward : view.Forward < 0 ? -2.5 : 0;
+        _mountSpeed += Math.Clamp(want - _mountSpeed, -16 * Dt, (want < _mountSpeed ? 16 : 7) * Dt);
+        // It goes where the rider looks; A and D turn it further.
+        double agile = 2.4 - 1.5 * Math.Min(1, Math.Abs(_mountSpeed) / top);
+        var look = Level((Vector3D)view.Look, b.Up);
+        if (look.Length() > .5 && Vector3D.Dot(look, b.Facing) < .9995) Turn(b, look, agile);
+        if (Math.Abs(view.Turn) > .05)
+        {
+            double rate = agile * view.Turn * Dt;
+            var side = Vector3D.Cross(b.Up, b.Facing);
+            b.Facing = Vector3D.Normalize(b.Facing * Math.Cos(rate) - side * Math.Sin(rate));
+        }
+        if (_mountSpeed >= 0) Gait(b, _mountSpeed);
+        else
+        {
+            b.At = OnGround(b.At + b.Facing * (_mountSpeed * Dt));
+            b.Up = UpAt(b.At);
+            b.Facing = Level(b.Facing, b.Up);
+            Keep(b, "walk", "mare_walk", 1, 1);
+        }
+        Board.Seat = Tuple.Create(SeatOf(b), (Vector3)b.Up, (Vector3)b.Facing);
+    }
+
+    /// <summary>The mount runs by itself (the stampede of the contract): where to, and how fast.</summary>
+    public void Carry(Beast b, Vector3D goal, double speed)
+    {
+        GoTo(b, goal, speed, 3);
+        Board.Seat = Tuple.Create(SeatOf(b), (Vector3)b.Up, (Vector3)b.Facing);
+    }
+
+    public void Dismount()
+    {
+        if (Mount is { } b)
+        {
+            log("Dismounted.");
+            // Down on its left side, clear of it.
+            _drop = OnGround(b.At - Vector3D.Cross(b.Facing, b.Up) * 2.4) + b.Up * .1;
+            _dropUntil = Now + .7;
+        }
+        Mount = null;
+        Board.Seat = null;
+    }
+
+    private Beast? SaddledNear(PlayerView view, double within)
+    {
+        Beast? mare = null;
+        foreach (var b in Beasts)
+            if (b.Saddled && !b.Dead && Vector3D.Distance(b.At, view.At) is var d && d < within) (mare, within) = (b, d);
+        return mare;
+    }
+
+    private void Unsaddle(PlayerView view)
+    {
+        if (SaddledNear(view, 6) is not { } b) return;
+        if (ReferenceEquals(b, Mount)) Dismount();
+        (b.Saddled, b.Hitched, b.State, b.Target) = (false, false, "", null);
+        // Wild again: back to a herd that is near, or on its own.
+        Herd? herd = null;
+        double near = 200;
+        foreach (var o in Beasts)
+            if (o.Kind == Species.Windmare && o.Herd is { } h && Vector3D.Distance(h.Centre, b.At) is var d && d < near) (herd, near) = (h, d);
+        herd ??= new Herd { Centre = b.At, Heading = b.Facing, Until = Now + Rnd(30, 90) };
+        (b.Herd, b.Slot, b.SlotFar, b.Next) = (herd, _r.NextDouble() * Math.PI * 2, Rnd(4, 10), Now + Rnd(2, 8));
+        herd.Members.Add(b);
+        Say("trap_dock", b.Middle, 1);
+        log("The saddle is off: the Windmare is wild again.");
+    }
+
+    private void Hitch(PlayerView view)
+    {
+        if (SaddledNear(view, 8) is not { } b) return;
+        if (b.Hitched) { b.Hitched = false; Say("hatch_open", b.Middle, .6); log("The Windmare is untied: it follows again."); return; }
+        if (world.Post(b.At, 12) is not { } post) { log("Nothing to tie the Windmare to: there is no station or other standing grid within 12 m of it."); Say("hit", b.Middle, .4); return; }
+        if (ReferenceEquals(b, Mount)) Dismount();
+        (b.Hitched, b.Post, b.State) = (true, post, "");
+        Say("hatch_close", b.Middle, .6);
+        log("The Windmare is tied up: it stays here.");
+    }
+
+    // ------------------------------------------------------------------ trap and containment
+
+    private static bool Catchable(Beast b) => !b.Dead && !b.Hidden && b.Keeper == null && b.Kind is Species.Tricheliped or Species.Glimmerwing && b.State is not ("leap" or "dig" or "rise");
+
+    private void Move(Thing t)
+    {
+        if (t.Model == "Containment")
+        {
+            if (t.Captive is { } inside)
+            {
+                (inside.At, inside.Up, inside.Facing, inside.Hidden) = (t.At + t.Up * .3, t.Up, t.Facing, false);
+                inside.Rate = .25;
+                if (inside.Dead) { t.Captive = null; inside.Keeper = null; inside.Done = true; }
+            }
+            return;
+        }
+        var view = _view!;
+        switch (t.State)
+        {
+            case "fly":
+                t.Vel -= UpAt(t.At) * (9.8 * Dt);
+                t.At += t.Vel * Dt;
+                if (world.Ground(t.At, out var g) && Vector3D.Dot(t.At - g, UpAt(g)) <= .02)
+                {
+                    (t.At, t.State, t.Up) = (g, "idle", UpAt(g));
+                    Say("thud", g, .5);
+                }
+                Spring(t);
+                break;
+            case "idle":
+                if (Now > t.Until && (_tick + t.Id) % 6 == 0) Spring(t);
+                break;
+            case "spring":
+                if (t.Captive is { Dead: true } lost) { lost.Keeper = null; lost.Done = true; t.Captive = null; Spend(t); break; }
+                if (t.Captive is { } pulled)
+                {
+                    var want = t.At + t.Up * .55;
+                    pulled.At += (want - pulled.At) * Math.Min(1, 3 * Dt);
+                    pulled.Up = t.Up;
+                }
+                if (Now > t.Until)
+                {
+                    (t.State, t.Until) = ("hold", Now + Tuning.TrapSeconds);
+                    Play(t, "activate", "trap_hold", 1, 0, 2.6);
+                }
+                break;
+            case "spent":
+                if (Now > t.Until) t.Gone = true;
+                break;
+            case "hold":
+            case "carried-full":
+            case "carried":
+                if (t.State != "hold")
+                {
+                    var up = UpAt(view.At);
+                    t.At = view.Eyes + (Vector3D)view.Look * .9 - up * .45;
+                    t.Up = up;
+                }
+                if (t.Captive is { } held)
+                {
+                    (held.At, held.Up, held.Rate) = (t.At + t.Up * (t.State == "hold" ? .55 : .1), t.Up, .3);
+                    if (Now > t.Until || held.Dead)
+                    {
+                        // The field lets go.
+                        t.Captive = null;
+                        if (!held.Dead) Free(held, OnGround(t.At));
+                        else { held.Keeper = null; held.Done = true; }
+                        Say("hatch_open", t.At, 1);
+                        if (t.State != "hold") t.At = OnGround(t.At);
+                        Spend(t);
+                    }
+                }
+                break;
+        }
+    }
+
+    /// <summary>A trap catches once: its field drops, and it is gone.</summary>
+    private void Spend(Thing t)
+    {
+        if (ReferenceEquals(t, Carried)) Carried = null;
+        (t.State, t.Until) = ("spent", Now + .9);
+        Play(t, "activate", "", 1, -3, 2.6);
+    }
+
+    private void Spring(Thing t)
+    {
+        foreach (var b in Beasts)
+        {
+            if (!Catchable(b) || Vector3D.Distance(b.Middle, t.At) > Tuning.TrapReach) continue;
+            if (t.State == "fly") { t.State = "idle"; t.At = OnGround(t.At); t.Up = UpAt(t.At); }
+            (t.State, t.Captive, t.Until, b.Keeper) = ("spring", b, Now + 2.6, t);
+            b.State = "caught";
+            Play(t, "activate", "trap_activate", 2);
+            log($"A trap caught a {b.Kind}.");
+            return;
+        }
+    }
+}

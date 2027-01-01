@@ -1,0 +1,307 @@
+{
+ "name": "Containment",
+ "bones": [
+  "01 | Vessel structure",
+  "02 | Chamber interior",
+  "03 | Front hatch",
+  "04 | Field transfer dock",
+  "Chamber_Receive",
+  "Corner buffers and removable collars",
+  "Cushioned hatch and latch handles",
+  "Field_Center_1m",
+  "Fixed hinge shoulders and guide sleeves",
+  "Ground skids and impact feet",
+  "Hatch hinge leaves",
+  "Hatch observation panel",
+  "Hatch | assembly offset",
+  "Hatch | left hinge pivot",
+  "Hatch | telescoping hinge carriage",
+  "Ivory armor and external rails",
+  "Side observation panels",
+  "Telescoping guide shafts",
+  "Transfer interface | collar and dampers",
+  "Transfer_Contact",
+  "Two traveling hinge pin barrels",
+  "Washable padded chamber liner",
+  "Wildlife badge and hatch indicators",
+  "Wildlife Containment Vessel"
+ ],
+ "min": [
+  -0.6850000023841858,
+  0.0,
+  -1.3029999732971191
+ ],
+ "max": [
+  0.6850000023841858,
+  1.4450000524520874,
+  0.8679999709129333
+ ],
+ "glass": true,
+ "triangles": [
+  18296,
+  7304
+ ],
+ "clips": {
+  "open_hatch": {
+   "seconds": 1.8,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "rest": {
+   "seconds": 0.0,
+   "loop": false,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "heads": {
+  "01 | Vessel structure": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "02 | Chamber interior": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "03 | Front hatch": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "04 | Field transfer dock": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Chamber_Receive": [
+   -2.4492935435487283e-18,
+   0.46000000834465027,
+   0.019999999552965164
+  ],
+  "Corner buffers and removable collars": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Cushioned hatch and latch handles": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Field_Center_1m": [
+   1.9533116796774543e-16,
+   0.5,
+   -1.5950000286102295
+  ],
+  "Fixed hinge shoulders and guide sleeves": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Ground skids and impact feet": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hatch hinge leaves": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hatch observation panel": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hatch | assembly offset": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hatch | left hinge pivot": [
+   0.6579999923706056,
+   0.7599999904632568,
+   -0.8220000267028807
+  ],
+  "Hatch | telescoping hinge carriage": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Ivory armor and external rails": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Side observation panels": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Telescoping guide shafts": [
+   9.83391347013727e-17,
+   0.0,
+   -0.8029999732971191
+  ],
+  "Transfer interface | collar and dampers": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Transfer_Contact": [
+   1.3409882801037778e-16,
+   0.5,
+   -1.0950000286102295
+  ],
+  "Two traveling hinge pin barrels": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Washable padded chamber liner": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Wildlife badge and hatch indicators": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Wildlife Containment Vessel": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "materials": {
+  "Aqua | transfer emitters": {
+   "plain": 0,
+   "colour": [
+    0.051,
+    1.0,
+    0.745
+   ],
+   "glow": 0.176
+  },
+  "Dark brushed titanium": {
+   "plain": 1,
+   "colour": [
+    0.095,
+    0.16,
+    0.185
+   ],
+   "glow": 0
+  },
+  "Deep ocean | rubber and frame": {
+   "plain": 2,
+   "colour": [
+    0.017,
+    0.045,
+    0.068
+   ],
+   "glow": 0
+  },
+  "Dock | active contact glass": {
+   "plain": 3,
+   "colour": [
+    0.073,
+    1.0,
+    0.661
+   ],
+   "glow": 0.411
+  },
+  "Interior | cushioned soft floor": {
+   "plain": 4,
+   "colour": [
+    0.16,
+    0.27,
+    0.23
+   ],
+   "glow": 0
+  },
+  "Interior | dim ambient strip": {
+   "plain": 5,
+   "colour": [
+    0.153,
+    1.0,
+    0.733
+   ],
+   "glow": 0.083
+  },
+  "Interior | washable foam liner": {
+   "plain": 6,
+   "colour": [
+    0.11,
+    0.235,
+    0.207
+   ],
+   "glow": 0
+  },
+  "Ivory ceramic | rescue housing": {
+   "plain": 7,
+   "colour": [
+    0.78,
+    0.855,
+    0.78
+   ],
+   "glow": 0
+  },
+  "Mint | wildlife markings": {
+   "plain": 8,
+   "colour": [
+    0.158,
+    1.0,
+    0.684
+   ],
+   "glow": 0.047
+  },
+  "Safety tangerine | impact collar": {
+   "plain": 9,
+   "colour": [
+    0.97,
+    0.215,
+    0.037
+   ],
+   "glow": 0
+  },
+  "Slate teal | skids and liner": {
+   "plain": 10,
+   "colour": [
+    0.047,
+    0.17,
+    0.17
+   ],
+   "glow": 0
+  },
+  "Front observation window": {
+   "glass": 0,
+   "colour": [
+    0.028,
+    0.094,
+    0.086
+   ],
+   "alpha": 0.2
+  },
+  "Lightly tinted observation glazing": {
+   "glass": 1,
+   "colour": [
+    0.026,
+    0.101,
+    0.101
+   ],
+   "alpha": 0.22
+  }
+ }
+}
