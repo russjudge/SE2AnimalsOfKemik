@@ -35,3 +35,10 @@
 - Killed Windmares and Skrillhops keel over and killed Glimmerwings tumble to the ground; they lie for 40 s. `WindmareHealth` 300 (was 400).
 - `VorathornMost` 15.
 - Leviathan: flies between places anywhere within `LeviathanDistance` (now 3000 m, the farthest it goes) of the player, overhead included; spawns within a second when roaming is on, wherever on Kemik the player is.
+- Trichelipeds come as a pack (`TrichelipedPackMin` 2, `TrichelipedPackMax` 4); once the pack is dead or gone none come for `TrichelipedBreakMinutes` (15). `Trichelipeds` removed from tuning.
+- Riding: mouse steering a third as sensitive (`RideMouse` 0.0008), eased, and no faster than the keys.
+- Riding: the mount stands on the ground as the game's physics has it (`ISurroundings.Solid`): it falls into tunnels and holes, lands, and is stopped by ledges and walls; a hard landing throws the rider and hurts both (`WindmareFallThrow`).
+- Riding: the mount looks ahead and jumps low obstacles, goes round tall ones, and stops when it can do neither (`WindmareJump`). New feature "Rocks and trees are known" (`Game\Woods.cs`): the planet's rocks and trees from the game's own list.
+- New feature "Windmare boxes take no damage": the game's damage to the plugin's two blocks is skipped (crashes took a share of their health whatever it was). A box that is held back by something holds the mount back too.
+- New feature "The saddle lights up" (`Game\Glow.cs`): the saddle on a Windmare is highlighted while the player aims at the place to get on.
+- Getting off, or being thrown, puts the rider on the floor beside the mount (a tunnel's floor, a deck), not on the planet's surface above or below; saddled Windmares in a tunnel stay in it.

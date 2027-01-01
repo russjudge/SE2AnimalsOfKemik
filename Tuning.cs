@@ -14,7 +14,10 @@ public sealed record Tuning
     public double MusicVolume { get; init; } = .7;
 
     // Tricheliped
-    public int Trichelipeds { get; init; } = 6;
+    /// <summary>They come as a pack of so many; once the pack is dead or gone, none come for so many minutes.</summary>
+    public int TrichelipedPackMin { get; init; } = 2;
+    public int TrichelipedPackMax { get; init; } = 4;
+    public double TrichelipedBreakMinutes { get; init; } = 15;
     public double TrichelipedWalk { get; init; } = 1.2;
     public double TrichelipedDig { get; init; } = 9;
     public double TrichelipedDamage { get; init; } = 35;
@@ -49,8 +52,12 @@ public sealed record Tuning
     public double WindmareHealth { get; init; } = 300;
     /// <summary>Ridden into another Windmare faster than this (m/s), the rider is thrown (0: never).</summary>
     public double WindmareThrowSpeed { get; init; } = 14;
+    /// <summary>The mount jumps what is low enough and goes round the rest (false: it only stops in front of it).</summary>
+    public bool WindmareJump { get; init; } = true;
+    /// <summary>Coming down faster than this (m/s; 16 is a fall of 13 m) throws the rider and hurts both.</summary>
+    public double WindmareFallThrow { get; init; } = 16;
     /// <summary>How far the mount turns for each count the mouse moves sideways, in radians (0: the mouse doesn't steer).</summary>
-    public double RideMouse { get; init; } = .0025;
+    public double RideMouse { get; init; } = .0008;
     /// <summary>The camera behind the rider (third person): metres behind, metres above the seat's block it looks at,
     /// and how steeply it looks down (degrees, negative: from above; read when the rider gets on).</summary>
     public double RideCameraBack { get; init; } = 7;
@@ -108,7 +115,7 @@ public sealed record Tuning
                 return "tuning.json is gone; back to the built-in numbers.";
             }
             var t = JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) ?? new Tuning();
-            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.Trichelipeds is >= 0 and <= 40 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 0 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
+            if (!(t.MaxAltitude > 0 && t.GoneBeyond > 100 && t.SoundVolume >= 0 && t.TrichelipedPackMin >= 0 && t.TrichelipedPackMax >= t.TrichelipedPackMin && t.TrichelipedPackMax <= 40 && t.TrichelipedBreakMinutes >= 0 && t.WindmareFallThrow > 0 && t.WindmareHerd is >= 1 and <= 150 && t.WindmareStampedeHerd is >= 1 and <= 300 && t.LeviathanBreachDistance is >= 0 and <= 2000 && t.SkrillhopHerds is >= 0 and <= 6
                   && t.Glimmerwings is >= 0 and <= 40 && t.VorathornMost is >= 1 and <= 30 && t.WindmareHealth > 0 && t.WindmareThrowSpeed >= 0 && t.RideMouse is >= 0 and <= .05 && t.RideCameraBack is >= 1 and <= 60 && t.RideCameraHeight is >= -3 and <= 10 && t.RideCameraPitch is >= -85 and <= 75 && t.LeviathanDistance is >= 500 and <= 20000 && t.LeviathanAltitude is >= 200 and <= 5000 && t.LeviathanSpeed > 0 && t.TrapSeconds > 0 && t.VorathornSproutRate > 0 && t.VorathornResproutRate > 0 && t.VorathornPullSeconds > .2 && t.SkrillhopFlockMin >= 1 && t.SkrillhopFlockMax >= t.SkrillhopFlockMin && t.SkrillhopFlockMax <= 20))
                 return "tuning.json holds a number that makes no sense; keeping the previous ones.";
             Current = t;

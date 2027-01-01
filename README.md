@@ -38,7 +38,9 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 
 - **Tricheliped** - three-legged, crab-like. Lives under the ground, hears steps (the faster you go, the further),
   shots, a Skrillhop landing and a Windmare's stomp, comes up where it last heard something, walks slowly and
-  leaps at people. One strong hit or two hits kill it. After a kill it digs in and is gone.
+  leaps at people. One strong hit or two hits kill it. After a kill it digs in and is gone. When animals roam by
+  themselves they come as a pack of 2 to 4 (`TrichelipedPackMin` / `TrichelipedPackMax`); once the whole pack is dead
+  or gone, none come for about 15 minutes (`TrichelipedBreakMinutes`).
 - **Vorathorn** (the tree) - grows out of the ground, waits, grabs whoever comes within 15 m (people and animals,
   not its own kind), pulls them in and lets go; its catch then has a few seconds before any Vorathorn tries again.
   Only one of them goes for a target at a time. Hurt, it goes under and comes up again within 30 m of
@@ -71,7 +73,7 @@ when it lets go, or when its catch has been moved into a containment, its field 
 | Shift + Numpad 6 | Tie the saddled Windmare near you to a station (any grid that stands still) within 12 m of it, or untie it. Tied, it stays. | `hitch_with` (the key held with `use`) |
 | Numpad 9 | Put an animal containment in front of you | `containment` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
-| W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare that far (`RideMouse` in tuning: radians per count of the mouse, 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
+| W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
 To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": "Keyboard::F6"}`.
@@ -83,7 +85,9 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 `AnyPlanet` lets the animals live on any planet, for testing away from Kemik.
 
 Riding: `RideMouse` (how far the mount turns per count of the mouse), `WindmareThrowSpeed` (ridden into another Windmare
-faster than this, 14 m/s, you are thrown; 0: never), and the third-person camera: `RideCameraBack` (7 m behind),
+faster than this, 14 m/s, you are thrown; 0: never), `WindmareJump` (false: the mount only goes round or stops, it
+doesn't jump), `WindmareFallThrow` (coming down faster than this, 16 m/s - a fall of 13 m - throws you and hurts you
+both), and the third-person camera: `RideCameraBack` (7 m behind),
 `RideCameraHeight` (1.15 m above the seat's block: a little over the rider's head) and `RideCameraPitch` (-5 degrees: it
 looks down slightly). Height and distance follow the file at once; the pitch is read when you get on.
 
@@ -112,6 +116,13 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - While you ride, only your mount is solid. Two of those boxes running into each other are two grids crashing, to
   the game: that is what blew up and threw the rider. The boxes are now made so that nothing damages them, and what the
   mount runs into is handled by the plugin: at a walk Windmares shove past each other, at speed you are thrown.
+- The mount stands on the ground as the game's physics has it (so it falls into the Leviathan's tunnels and steps
+  onto rocks and decks), looks ahead for rocks, trees and walls, jumps what is lower than about 2 m when it is going
+  at 6 m/s or more, goes round the rest and stops when it can do neither. There is no jump movement in the model: it
+  keeps galloping in the air. Other Windmares still walk on the planet's own surface unless they wear a saddle.
+  A mount that has fallen into a tunnel walks out along its floor; if the fall was deep, you were thrown and both hurt.
+- The saddle lights up like any block of the game when you aim at the place to get on. It is the plugin's own saddle
+  model that lights up (the seat itself is never drawn), in the colour of the game's highlight.
 - Roaming (and later: the contract being done) is not stored in the save yet; after loading, switch it on again.
 - NPCs do not see the animals yet.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
@@ -423,3 +434,36 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
 - Leviathan: flies from place to place anywhere within 3000 m of the player (`LeviathanDistance`), overhead
   included; it is put back in range if the player is suddenly elsewhere; with roaming on it appears within a second.
 - Noted for the contract stage: the contract is offered and rewarded at Dustspire Junction, not Kemik Station.
+
+### Prompt 9
+
+> I went to post-contract and the frequency of occurrence of the Tricheliped is way too frequent. I was constantly attacked by them. having multiples together for an attack is fine, but once the group is killed they need to give the player a break--perhaps 15 minutes.
+>
+> concerning the saddle on the windmare--there is no visual indicator for the interaction box on the saddle when it is mounted on the windmare--that needs to be there.
+>
+> Turning with mouse is working, but it is too quick and sensitive--need to slow down the turning.
+>
+> I don't know what to make of this--while I was mounted on a windmare it ran over a tunnel made by the leviathan and did not fall into it. That isn't right.
+>
+> when riding the windmare, it collided with rocks and things way too easily--can you add some intelligence to the windmare that it will jump over or go around obstacles instead of blasting those obstacles to smithereens?
+
+### Response 9 (summary)
+
+- Trichelipeds: they were topped up to six every second. Now a pack of 2 to 4 comes up together, and once all of it
+  is dead or gone none come for about 15 minutes (`TrichelipedPackMin`, `TrichelipedPackMax`,
+  `TrichelipedBreakMinutes`; `Trichelipeds` is gone from tuning). Numpad 2 still summons one at once.
+- Saddle: when you aim at the place to get on, the saddle on the Windmare lights up as the game's blocks do (new
+  feature "The saddle lights up", `Game\Glow.cs`).
+- Mouse: a third as sensitive (`RideMouse` 0.0008), eased in, and never faster than A and D turn the mount.
+- Tunnels: the mount used the planet's surface as the generator gives it, which knows nothing of what was dug. It now
+  stands on the ground as the game's physics has it: where the ground is gone it falls, lands on the tunnel's floor
+  and walks on down there. Coming down faster than 16 m/s throws the rider and hurts both (`WindmareFallThrow`).
+- Obstacles: the mount looks ahead (further the faster it goes), jumps what is lower than about 2 m, goes round
+  what is taller on the side that is more open, and slows down and stops in front of what it can do neither with
+  (`WindmareJump`). Rocks and trees are read from the planet's own list (`Game\Woods.cs`), since the game only
+  makes them solid close to a moving body. If its box is caught on something all the same, the mount is held back
+  to where the box is instead of ramming through.
+- The log of the last round showed the boxes still being damaged by rocks ("60 % left", "0 % left") although their
+  definitions allowed none: the game takes a share of a block's health per crash, whatever its health is. The
+  plugin now skips the game's damage to its own two blocks (new feature "Windmare boxes take no damage"); replacing a
+  damaged box stays as the fallback.

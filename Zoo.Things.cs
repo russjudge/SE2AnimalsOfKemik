@@ -109,7 +109,7 @@ public sealed partial class Zoo
         Mount = b;
         b.State = "";
         b.Hitched = false;
-        (_mountSpeed, _turnOwed, _swingKnown) = (0, 0, false);
+        (_mountSpeed, _turnOwed, _swingKnown, _aloft, _rise, _dodge) = (0, 0, false, false, 0, 0);
         log(said);
     }
 
@@ -218,13 +218,22 @@ public sealed partial class Zoo
         double swung = _swingKnown ? view.Swing - _swing : 0;
         (_swing, _swingKnown) = (view.Swing, true);
         if (!view.Steer) _turnOwed = 0;
-        else if (Math.Abs(swung) < 3) _turnOwed = Math.Clamp(_turnOwed + swung, -1.6, 1.6);
+        else if (Math.Abs(swung) < 3) _turnOwed = Math.Clamp(_turnOwed + swung, -1, 1);
         double rate = agile * view.Turn * Dt;
         if (Math.Abs(_turnOwed) > 1e-5)
         {
-            double step = Math.Clamp(_turnOwed, -agile * 1.5 * Dt, agile * 1.5 * Dt);
+            // Eased: a good part of what is left each moment, never faster than the keys turn it.
+            double step = Math.Clamp(_turnOwed * 5 * Dt, -agile * Dt, agile * Dt);
             _turnOwed -= step;
             rate += step;
+        }
+        rate += Avoid(b, agile);
+        // Its box is caught on something it went through: back to where the box is, and slowly.
+        if (Board.Stuck is { } held && !_aloft)
+        {
+            var back = held.Item1 - b.Up * Vector3D.Dot(held.Item1, b.Up);
+            b.At = Foot(b, b.At + back * .25);
+            _mountSpeed = Math.Clamp(_mountSpeed, -1, 1.5);
         }
         if (Math.Abs(rate) > 1e-7)
         {
@@ -235,12 +244,114 @@ public sealed partial class Zoo
         if (_mountSpeed >= 0) Gait(b, _mountSpeed);
         else
         {
-            b.At = OnGround(b.At + b.Facing * (_mountSpeed * Dt));
-            b.Up = UpAt(b.At);
-            b.Facing = Level(b.Facing, b.Up);
+            Walk(b, _mountSpeed);
             Keep(b, "walk", "mare_walk", 1, 1);
         }
-        Board.Seat = Tuple.Create(SeatOf(b), (Vector3)b.Up, (Vector3)b.Facing);
+        if (Mount != null) Board.Seat = Tuple.Create(SeatOf(b), (Vector3)b.Up, (Vector3)b.Facing);
+    }
+
+    // ------------------------------------------------------------------ the mount and the ground as it is
+
+    /// <summary>How fast the mount rises (falling: negative) while it is off the ground, and which way it goes round
+    /// what is in its way (1: right, -1: left, 0: nothing in the way).</summary>
+    private double _rise;
+    private bool _aloft;
+    private int _dodge;
+
+    /// <summary>How far off something stands in the way (steep enough to be no slope). Null: the way is free.</summary>
+    private double? Obstacle(Vector3D from, Vector3D way, double length, Vector3D up) =>
+        world.Solid(from, way, length) is { } hit && Vector3D.Dot((Vector3D)hit.Normal, up) < .62 ? hit.Far : null;
+
+    /// <summary>One step of the mount, on the ground as it is now: it drops where the ground is gone (a tunnel), stops at a
+    /// wall, steps onto what is low, and comes down again.</summary>
+    private void Stride(Beast b, double speed)
+    {
+        var up = b.Up;
+        double step = speed * Dt;
+        var next = b.At + b.Facing * step;
+        var way = speed >= 0 ? b.Facing : -b.Facing;
+        // Something at the height of its chest right in front: no further.
+        bool wall = Math.Abs(step) > 1e-4 && world.Solid(b.At + up * 1.6, way, Math.Abs(step) + .5) != null;
+        if (wall) { next = b.At; _mountSpeed = b.Speed = 0; }
+        if (_aloft)
+        {
+            _rise = Math.Max(-55, _rise - 9.8 * Dt);
+            next += up * (_rise * Dt);
+            if (_rise <= 0 && Floor(next, up, 2) is { } land && Vector3D.Dot(next - land, up) <= .05)
+            {
+                double hard = -_rise;
+                (next, _aloft, _rise) = (land, false, 0);
+                Say("thud", land, Math.Min(2.5, .6 + hard / 10));
+                if (hard > Tuning.WindmareFallThrow) Crash(b, hard);
+                else if (hard > 9) _mountSpeed *= .5;
+            }
+            else if (_tick % 60 == 0 && world.Solid(next + up * 1.6, -up, 500) == null)
+                (next, _aloft, _rise) = (OnGround(next), false, 0); // nothing below at all: back on the plain ground
+        }
+        else if (Floor(next, up, 4) is { } floor)
+        {
+            double high = Vector3D.Dot(floor - next, up);
+            if (high > 1.3) { next = b.At; _mountSpeed = b.Speed = 0; }   // a ledge
+            else if (high < -.8) (_aloft, _rise) = (true, 0);              // a drop
+            else next = floor;
+        }
+        else if (world.Solid(next + up * 1.6, -up, 400) != null)
+            (_aloft, _rise) = (true, 0); // the ground is gone under it (a tunnel): down it goes
+        else if (Plain(b, next) is { } plain)
+            next = plain; // nothing solid is known here: the plain ground
+        else { next = b.At; _mountSpeed = b.Speed = 0; } // into a tunnel's wall
+        b.At = next;
+        b.Up = UpAt(next);
+        b.Facing = Level(b.Facing, b.Up);
+    }
+
+    /// <summary>Came down too hard: the rider is off, and both are hurt.</summary>
+    private void Crash(Beast b, double hard)
+    {
+        log($"The Windmare came down at {hard:0} m/s: the rider is thrown.");
+        double over = hard - Tuning.WindmareFallThrow;
+        if (_player is { } me) world.Hurt(me, Math.Min(70, 10 + over * 5), b.Middle, (Vector3)(-b.Up));
+        Dismount();
+        _mountSpeed = 0;
+        Damage(b, 40 + over * 15, null);
+    }
+
+    /// <summary>What is in the mount's way: it jumps what is low, goes round what is not, and slows down before what it
+    /// can do neither with. Returns how far it turns for that this tick.</summary>
+    private double Avoid(Beast b, double agile)
+    {
+        double v = _mountSpeed;
+        if (_aloft || v < 1.5) { _dodge = 0; return 0; }
+        if (_tick % 2 != 0) return _dodge * agile * 1.4 * Dt;
+        var up = b.Up;
+        var ahead = Level(b.Facing, b.Tilt.LengthSquared() > .5 ? b.Tilt : up); // along the slope it stands on
+        if (ahead.Length() < .5) ahead = b.Facing;
+        double reach = Math.Clamp(v * .9, 6, 30);
+        // As wide as it is: a line at its knees, and one at each shoulder.
+        var left = Vector3D.Cross(up, ahead) * 1.2;
+        Vector3D knee = b.At + up * .8, chest = b.At + up * 1.5;
+        double? low = Obstacle(knee, ahead, reach, up), port = Obstacle(chest + left, ahead, reach, up), star = Obstacle(chest - left, ahead, reach, up);
+        if (low == null && port == null && star == null) { _dodge = 0; return 0; }
+        double far = Math.Min(low ?? reach, Math.Min(port ?? reach, star ?? reach));
+        // Over it: it has to be lower than 2 m, and the mount fast enough to carry.
+        double beyond = far + Math.Max(4, v * .5);
+        if (Tuning.WindmareJump && v >= 6 && Obstacle(b.At + up * 2.1 + left, ahead, beyond, up) == null && Obstacle(b.At + up * 2.1 - left, ahead, beyond, up) == null)
+        {
+            // (Uphill it has to rise as fast as the ground does, and then as much again as on the flat.)
+            if (far <= v * .45 + 1) (_aloft, _rise) = (true, 6.9 + v * Math.Max(0, Vector3D.Dot(ahead, up)));
+            _dodge = 0;
+            return 0;
+        }
+        // Round it, to the side that is more open.
+        if (_dodge == 0)
+        {
+            double Open(double right) => Obstacle(chest, Vector3D.Normalize(ahead * .82 - left * (.475 * right)), reach, up) ?? reach + 1;
+            _dodge = Open(1) >= Open(-1) ? 1 : -1;
+        }
+        // Too near to get round at this pace: slower, and no closer than a length.
+        if (far < v * v / 36 + 2.5)
+            _mountSpeed = Math.Max(far < 2.5 ? 0 : 1.5, v - 36 * 2 * Dt);
+        return _dodge * agile * 1.4 * Dt;
     }
 
     /// <summary>The mount runs by itself (the stampede of the contract): where to, and how fast.</summary>
@@ -271,7 +382,7 @@ public sealed partial class Zoo
                 log($"Thrown: the Windmare ran into another at {closing:0} m/s.");
                 Dismount();
                 // Off over its shoulder, the way it was going.
-                (_drop, _dropUntil, _mountSpeed) = (OnGround(b.At + ahead * Math.Min(5, speed * .2) - side * 1.8) + b.Up * .1, Now + .7, 0);
+                (_drop, _dropUntil, _mountSpeed) = (Beside(b, b.At + ahead * Math.Min(5, speed * .2) - side * 1.8) + b.Up * .1, Now + .7, 0);
                 (b.Speed, o.Speed) = (0, 0);
                 return true;
             }
@@ -286,7 +397,7 @@ public sealed partial class Zoo
         {
             log("Dismounted.");
             // Down on its left side, clear of it.
-            _drop = OnGround(b.At - Vector3D.Cross(b.Facing, b.Up) * 2.4) + b.Up * .1;
+            _drop = Beside(b, b.At - Vector3D.Cross(b.Facing, b.Up) * 2.4) + b.Up * .1;
             _dropUntil = Now + .7;
         }
         Mount = null;

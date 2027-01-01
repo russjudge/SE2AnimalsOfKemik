@@ -69,7 +69,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     private readonly Dictionary<object, double> _grace = new();
     private Vector3D _drop;
     private double _dropUntil;
-    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed, _skyAfter;
+    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed, _skyAfter, _nextPack = 90;
+    private bool _pack;
 
     // ------------------------------------------------------------------ small tools
 
@@ -121,11 +122,54 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         b.Facing = Vector3D.Normalize(b.Facing * Math.Cos(step) + side * (Math.Sin(step) * sign));
     }
 
+    /// <summary>The ground as it is now under a place (a tunnel's floor, a rock's top, a deck): looked for from 1.6 m above
+    /// it down to so far below. Null: nothing solid is known there.</summary>
+    private Vector3D? Floor(Vector3D at, Vector3D up, double below)
+    {
+        if (world.Solid(at + up * 1.6, -up, 1.6 + below) is not { } hit) return null;
+        return at + up * (1.6 - hit.Far);
+    }
+
+    /// <summary>Where a Windmare's hoof stands: one that wears a saddle stands on the ground as it is now.</summary>
+    private Vector3D Foot(Beast b, Vector3D at)
+    {
+        if (!b.Saddled) return OnGround(at);
+        if (Floor(at, b.Up, 8) is { } floor) return floor;
+        return Plain(b, at) ?? at - b.Up * Vector3D.Dot(at - b.At, b.Up);
+    }
+
+    /// <summary>The planet's own surface at a place - unless the animal is well below it (in a tunnel: the place is
+    /// inside the rock then, and the surface above is not where it stands).</summary>
+    private Vector3D? Plain(Beast b, Vector3D at)
+    {
+        var ground = OnGround(at);
+        return Vector3D.Dot(ground - b.At, b.Up) > 2.5 ? null : ground;
+    }
+
+    /// <summary>The floor beside an animal for someone to stand on, at its own level if nothing is known there.</summary>
+    private Vector3D Beside(Beast b, Vector3D at) =>
+        Floor(at + b.Up * .5, b.Up, 6) ?? Plain(b, at) ?? at - b.Up * Vector3D.Dot(at - b.At, b.Up);
+
     private void Walk(Beast b, double speed)
     {
         b.Speed = speed;
-        if (speed <= 0) return;
-        b.At = OnGround(b.At + b.Facing * (speed * Dt));
+        if (ReferenceEquals(b, Mount)) { Stride(b, speed); return; }
+        if (speed <= 0)
+        {
+            // Left in the air (its rider got off in a jump): down it comes.
+            if (b.Saddled && (_tick + b.Id) % 20 == 0 && Floor(b.At, b.Up, 60) is { } under && Vector3D.Dot(b.At - under, b.Up) > .5) b.At = under;
+            return;
+        }
+        var next = b.At + b.Facing * (speed * Dt);
+        if (b.Saddled && Floor(next, b.Up, 60) is { } floor)
+        {
+            // It doesn't climb a wall, and it stays down in a tunnel.
+            if (Vector3D.Dot(floor - next, b.Up) > 1.3) { b.Speed = 0; return; }
+            b.At = floor;
+        }
+        else if (b.Saddled && Plain(b, next) == null) { b.Speed = 0; return; } // into a tunnel's wall
+        else
+            b.At = OnGround(next);
         b.Up = UpAt(b.At);
         b.Facing = Level(b.Facing, b.Up);
     }
@@ -410,8 +454,20 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     private void Populate()
     {
         var at = _view!.At;
-        if (Count(Species.Tricheliped) < Tuning.Trichelipeds && _r.NextDouble() < .25)
-            Burrowed(Around(at, 40, 150));
+        // Trichelipeds come as a pack. Once the pack is dead or gone the player is left alone for a good while.
+        int crabs = Count(Species.Tricheliped);
+        if (crabs == 0 && _pack)
+            (_pack, _nextPack) = (false, Now + Tuning.TrichelipedBreakMinutes * 60 * Rnd(.9, 1.15));
+        if (crabs == 0 && Now > _nextPack && Tuning.TrichelipedPackMax > 0)
+        {
+            _pack = true;
+            var den = Around(at, 60, 140);
+            int pack = _r.Next(Math.Max(1, Tuning.TrichelipedPackMin), Tuning.TrichelipedPackMax + 1);
+            for (int i = 0; i < pack; i++)
+                Burrowed(Around(den, 2, 14));
+        }
+        else if (crabs > 0)
+            _pack = true; // summoned ones count as a pack too
         if (Count(Species.Vorathorn) == 0 && Now > _nextGrove)
         {
             _nextGrove = Now + Tuning.VorathornMinutes * 60 * Rnd(.6, 1.4);

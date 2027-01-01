@@ -19,11 +19,14 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Sounds  - their voices.
 ///   Keys    - keys for testing, and for riding.
 ///   Camera  - where the third-person camera is while riding.
+///   Rocks   - the planet's rocks and trees, for the mount to jump or go round.
+///   Boxes   - the Windmares' boxes are not damaged by what they run into.
+///   Saddle  - the saddle lights up when the player may get on.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!;
 
     public static void Declare()
     {
@@ -35,6 +38,9 @@ internal static class Hooks
         View = Feature.Define("Animals are drawn", f => f.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(SceneTickPostfix)), Life);
         Keys = Feature.Define("Test and riding keys", _ => { }, Life);
         Camera = Feature.Define("The view behind the rider", RideCamera.Declare, View);
+        Rocks = Feature.Define("Rocks and trees are known", Woods.Declare, Life);
+        Boxes = Feature.Define("Windmare boxes take no damage", Bodies.Declare, Models);
+        Saddle = Feature.Define("The saddle lights up", Glow.Declare, View);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =

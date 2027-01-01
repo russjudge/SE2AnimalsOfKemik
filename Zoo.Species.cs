@@ -332,7 +332,9 @@ public sealed partial class Zoo
     private void Gait(Beast b, double speed)
     {
         Walk(b, speed);
-        if ((_tick + b.Id) % 3 == 0 && (_view == null || Vector3D.DistanceSquared(b.At, _view.At) < 250 * 250)) Slope(b);
+        if (b.Dead) return; // a landing can kill it
+        bool aloft = _aloft && ReferenceEquals(b, Mount);
+        if (!aloft && (_tick + b.Id) % 3 == 0 && (_view == null || Vector3D.DistanceSquared(b.At, _view.At) < 250 * 250)) Slope(b);
         if (speed < .1) { Keep(b, "idle", "mare_idle", .5); return; }
         // The steps keep pace with the ground as far as legs can: beyond two and a half times the recorded pace they can't.
         var g = speed < (b.Clip == "walk" ? 1.05 : .9) ? Gaits[0] : speed < (b.Clip == "gallop" ? 2.8 : 3.4) ? Gaits[1] : Gaits[2];
@@ -344,7 +346,7 @@ public sealed partial class Zoo
     private void Slope(Beast b)
     {
         var right = Vector3D.Cross(b.Facing, b.Up);
-        Vector3D f = OnGround(b.At + b.Facing * 1.7), r = OnGround(b.At - b.Facing * 1.3), e = OnGround(b.At + right * .7), w = OnGround(b.At - right * .7);
+        Vector3D f = Foot(b, b.At + b.Facing * 1.7), r = Foot(b, b.At - b.Facing * 1.3), e = Foot(b, b.At + right * .7), w = Foot(b, b.At - right * .7);
         var n = Vector3D.Cross(e - w, r - f);
         if (n.Length() < 1e-6) return;
         n = Vector3D.Normalize(n);

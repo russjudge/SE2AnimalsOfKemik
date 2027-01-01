@@ -25,6 +25,8 @@ internal static class ClientView
         public required string Model;
         public RootEntity Root;
         public ModelEntity Body, Saddle;
+        /// <summary>The game's highlight on the saddle, while the player aims at it.</summary>
+        public IDisposable? Glow;
         public Vector3D At, Last, Velocity;
         public Vector3 Up, Facing;
         public Rig.Clip? Now, Before;
@@ -266,10 +268,16 @@ internal static class ClientView
                 l.Saddle = Model("Saddle", l.Root);
             else if (l.Saddle.IsValid)
             {
+                Unlit(l);
                 l.Saddle.Dispose();
                 l.Saddle = default;
             }
         }
+        bool lit = l.Saddle.IsValid && Glow.Hovered == s.Id && Hooks.Saddle.On;
+        if (lit && l.Glow == null)
+            l.Glow = RenderEngineComponent.Instance.RenderContracts.GetMeshEffectSystem().CreateHighlight(l.Saddle, new HighlightProperties(Glow.Color, Glow.Strobe));
+        else if (!lit)
+            Unlit(l);
         if (!l.Saddle.IsValid)
             return;
         // The saddle sits where the model's own seat is, and goes along with the back.
@@ -347,8 +355,15 @@ internal static class ClientView
         }
     }
 
+    private static void Unlit(Look l)
+    {
+        l.Glow?.Dispose();
+        l.Glow = null;
+    }
+
     private static void Remove(Look l)
     {
+        Unlit(l);
         if (l.Saddle.IsValid)
             l.Saddle.Dispose();
         if (l.Body.IsValid)
@@ -367,6 +382,7 @@ internal static class ClientView
         _players = null;
         Board.Player = null;
         RideCamera.Leave();
+        Glow.Hovered = 0;
     }
 
     /// <summary>The game is about to quit: the renderer still listens now, soon it doesn't. Nothing is made after this.</summary>

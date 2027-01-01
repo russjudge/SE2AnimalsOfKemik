@@ -37,6 +37,9 @@ public interface ISurroundings
     void Dig(Vector3D at, double radius);
     /// <summary>The nearest point of a grid that stands still, within so many metres.</summary>
     Vector3D? Post(Vector3D at, double within);
+    /// <summary>The first solid thing on a line - the ground as it is now (dug out or not), a rock, a tree, a grid:
+    /// how far, and which way its surface faces. Null: nothing there, or nothing known there.</summary>
+    (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length);
 }
 
 /// <summary>A bullet's path, or a tool's.</summary>
@@ -70,6 +73,8 @@ public static class Board
     public static volatile Tuple<Vector3D>? Drag;
     /// <summary>Where the rider sits this tick, and which way the mount faces.</summary>
     public static volatile Tuple<Vector3D, Vector3, Vector3>? Seat;
+    /// <summary>The mount's box is held back by something: from where it should be to where it is.</summary>
+    public static volatile Tuple<Vector3D>? Stuck;
     /// <summary>What to show on screen for a moment (null: nothing).</summary>
     public static volatile string? Hint;
     public static readonly ConcurrentQueue<Event> Events = new();
@@ -86,6 +91,7 @@ public static class Board
         Riding = false;
         Solids = [];
         Seat = null;
+        Stuck = null;
         Drag = null;
         Hint = null;
         Events.Clear();

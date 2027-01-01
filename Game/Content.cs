@@ -30,7 +30,7 @@ internal static class Content
 
     /// <summary>The plugin's own blocks (Art/blockdefs.py): the seat a saddled Windmare carries, and the same box without a way in.</summary>
     public static readonly Guid SaddlePrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30102"), BodyPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30202"),
-        SaddleBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107");
+        SaddleBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30107"), BodyBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30207");
     /// <summary>The world that is loading or loaded has those blocks.</summary>
     public static volatile bool Blocks;
 

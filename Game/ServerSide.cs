@@ -16,7 +16,12 @@ using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Definitions;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Library.Utils;
+using Keen.VRage.Core.Game.GameSystems.Queries;
+using Keen.VRage.DCS.Accessors;
+using Keen.VRage.Library.Memory;
+using Keen.VRage.Physics;
 using Keen.VRage.Physics.Character;
+using Keen.VRage.Physics.Queries;
 using Keen.VRage.Physics.Data;
 using Keen.VRage.Voxels.Components;
 using Keen.VRage.Voxels.Storage.Operations;
@@ -49,12 +54,16 @@ internal sealed class ServerSide : ISurroundings
     private double _cost, _worst;
     private Vector3D _lastSeat;
     private readonly Bodies _saddle;
+    private readonly Woods _woods;
+    private readonly IPhysics? _physics;
     private bool _carried;
 
     private ServerSide(Session server)
     {
         _session = server;
         _saddle = new Bodies(server);
+        _woods = new Woods(server);
+        _physics = server.Get<IPhysics>();
         _zoo = new Zoo(this, Environment.TickCount, Log.Write);
         _relations = server.SessionComponents.Components.OfType<IRelations>().FirstOrDefault();
         _planets = server.SessionComponents.Components.OfType<PlanetTrackerSessionComponent>().FirstOrDefault();
@@ -118,6 +127,7 @@ internal sealed class ServerSide : ISurroundings
                 return;
             }
             LookAround(view);
+            Hooks.Rocks.Run(() => _woods.Tick(view.At));
             _zoo.Tuning = Tuning.Current;
             if (_tick % 30 == 2 && Ground(view.At, out var g))
             {
@@ -310,6 +320,48 @@ internal sealed class ServerSide : ISurroundings
             return false;
         point = WorldTransform.Transform((Vector3D)p.SurfacePosition, in _planetAt);
         return true;
+    }
+
+    public (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length)
+    {
+        (double Far, Vector3 Normal)? best = null;
+        if (_physics != null)
+        {
+            // What the game's physics has there: the ground with its holes, grids, and rocks and trees near a moving body.
+            var start = from;
+            double gone = 0;
+            for (int i = 0; i < 8 && length - gone > .05; i++)
+            {
+                using Buffer<SweepQueryHit, Inline4<SweepQueryHit>> hits = default;
+                var ray = new RayCastArgs(in start, (Vector3)way * (float)(length - gone));
+                _physics.CastRay(hits, in ray, CollisionPreset.Closest);
+                if (hits.Count == 0)
+                    break;
+                var hit = hits[0];
+                double far = Vector3D.Distance(hit.Position, start);
+                if (!Ours(in hit))
+                {
+                    best = (gone + far, hit.Normal);
+                    break;
+                }
+                // A Windmare's own box, or a person: on from behind it.
+                gone += far + .6;
+                start = from + way * gone;
+            }
+        }
+        // Rocks and trees further off are not in the physics: the list of them is.
+        (double, Vector3)? rock = null;
+        // (Only the near ones: a long line through the list costs too much.)
+        double within = Math.Min(best?.Far ?? length, 32);
+        Hooks.Rocks.Run(() => rock = _woods.Cast(from, (Vector3)way, within));
+        return rock ?? best;
+    }
+
+    private bool Ours(in SweepQueryHit hit)
+    {
+        if (Entity.TryGetFromDataEntity(new DEntityContext(_session.Scene, hit.Body)) is not { } e)
+            return false;
+        return e.TryGet<CharacterComponent>() != null || _saddle.Owns(e) || e.GetTopLevelParent() is { } top && _saddle.Owns(top);
     }
 
     public void Hurt(Person who, double damage, Vector3D at, Vector3 way)

@@ -39,6 +39,8 @@ internal sealed class Bodies(Session server)
         public SeatComponent? Seat;
         public CubeBlockComponent? Block;
         public bool Saddled;
+        /// <summary>For how many ticks something has held it back.</summary>
+        public int Held;
         public Vector3D Last;
         public Keen.VRage.Library.Threading.Task<bool>? Seating, Leaving;
         /// <summary>Sat: the rider has been in the seat on this ride. GotUp: and left it with the game's key.</summary>
@@ -55,6 +57,26 @@ internal sealed class Bodies(Session server)
     public bool Works => Content.Blocks && !Failed;
     /// <summary>The rider is in the seat of the Windmare they ride: the seat carries them.</summary>
     public bool Carries { get; private set; }
+
+    /// <summary>The blocks of these boxes never lose health: what the game does to a block that hits something at speed
+    /// (a share of its health, whatever its health is) would put the rider out and blow the box up.</summary>
+    public static void Declare(Feature f) =>
+        f.Prefix(typeof(Keen.Game2.Simulation.WorldObjects.CubeGrids.Damage.GridDamageReceiverComponent), "DealDamage", typeof(Bodies), nameof(Spared));
+
+    /// <summary>False (the game's damage is skipped) only for the plugin's own two blocks.</summary>
+    private static bool Spared(CubeBlockComponent block) => !(block?.Definition.Guid is { } kind && (kind == Content.SaddleBlock || kind == Content.BodyBlock));
+
+    /// <summary>One of the boxes.</summary>
+    public bool Owns(Entity e)
+    {
+        foreach (var one in _all.Values)
+            if (ReferenceEquals(one.Grid, e))
+                return true;
+        foreach (var one in _closing)
+            if (ReferenceEquals(one.Grid, e))
+                return true;
+        return false;
+    }
 
     /// <summary>Every tick, with the animals that are to be solid now.</summary>
     public void Tick(Entity? player, Solid[] solids)
@@ -95,6 +117,7 @@ internal sealed class Bodies(Session server)
         var t = Tuning.Current;
         int made = 0;
         bool carries = false;
+        Tuple<Vector3D>? stuck = null;
         foreach (var s in solids)
         {
             Vector3D up = s.Up, ahead = s.Facing;
@@ -110,7 +133,15 @@ internal sealed class Bodies(Session server)
                 one.Last = at;
                 continue;
             }
-            Follow(one, pose, at);
+            var lag = Follow(one, pose, at, s.Ridden);
+            // Left behind by more than its own pace explains, for a good moment: something holds it.
+            if (s.Ridden && Vector3D.Dot(lag, (Vector3D)s.Facing) < -1.5)
+            {
+                if (++one.Held >= 5)
+                    stuck = Tuple.Create(lag);
+            }
+            else
+                one.Held = 0;
             // Caught on something the animal went through: after two seconds it gets a new box where the animal is
             // (a rider is put back into it).
             one.Astray = Vector3D.Distance(one.Grid.Data.GetWorldTransform().Position, at) > 8 ? one.Astray + 1 : 0;
@@ -129,6 +160,7 @@ internal sealed class Bodies(Session server)
                 carries = true;
         }
         Carries = carries;
+        Board.Stuck = stuck;
     }
 
     /// <summary>Who is in the seat, and who should be. True: the rider is in it.</summary>
@@ -233,16 +265,19 @@ internal sealed class Bodies(Session server)
     }
 
     /// <summary>The box is pushed to where the animal is: the game's physics then carries it, and the rider with it.</summary>
-    private static void Follow(One one, WorldTransform want, Vector3D at)
+    /// <returns>From where it should be to where it is.</returns>
+    private static Vector3D Follow(One one, WorldTransform want, Vector3D at, bool ridden)
     {
         if (one.Grid.CompositionData == null || !one.Grid.Data.Has<RigidBodyData>())
-            return;
+            return default;
         var now = one.Grid.Data.GetWorldTransform();
         var moves = (at - one.Last) * 60;
         one.Last = at;
         var pull = (at - now.Position) * 20;
-        if (pull.Length() > 80)
-            pull *= 80 / pull.Length();
+        // Held back by something (the mount is told, and comes back to it): it isn't rammed through.
+        double most = ridden && pull.Length() > 30 ? 20 : 80;
+        if (pull.Length() > most)
+            pull *= most / pull.Length();
         // Turned as the animal is: the further off, the faster it turns there.
         Vector3 f0 = Vector3.Transform(Vector3.Forward, now.Orientation), u0 = Vector3.Transform(Vector3.Up, now.Orientation);
         Vector3 f1 = Vector3.Transform(Vector3.Forward, want.Orientation), u1 = Vector3.Transform(Vector3.Up, want.Orientation);
@@ -252,6 +287,7 @@ internal sealed class Bodies(Session server)
         ref var body = ref one.Grid.Data.GetWritePtr<RigidBodyData>();
         body.LinearVelocity = (Vector3)(moves.Length() > 200 ? pull : moves + pull);
         body.AngularVelocity = turn;
+        return now.Position - at;
     }
 
     /// <summary>A grid that is no longer needed goes once nobody sits in it (after two seconds at the latest).</summary>
@@ -292,6 +328,7 @@ internal sealed class Bodies(Session server)
         _all.Clear();
         _closing.Clear();
         Carries = false;
+        Board.Stuck = null;
     }
 
     /// <summary>The grids that were there when the game was saved are in that save: they are taken away, once.</summary>
