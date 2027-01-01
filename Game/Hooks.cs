@@ -22,11 +22,12 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Rocks   - the planet's rocks and trees, for the mount to jump or go round.
 ///   Boxes   - the Windmares' boxes are not damaged by what they run into.
 ///   Saddle  - the saddle lights up when the player may get on.
+///   Pits    - where the Leviathan dug, animals stop at the edge and fall if the ground goes from under them.
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!;
 
     public static void Declare()
     {
@@ -41,6 +42,7 @@ internal static class Hooks
         Rocks = Feature.Define("Rocks and trees are known", Woods.Declare, Life);
         Boxes = Feature.Define("Windmare boxes take no damage", Bodies.Declare, Models);
         Saddle = Feature.Define("The saddle lights up", Glow.Declare, View);
+        Pits = Feature.Define("Animals know where the ground is dug away", _ => { }, Life);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =

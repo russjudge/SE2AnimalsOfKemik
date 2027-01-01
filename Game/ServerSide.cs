@@ -55,6 +55,7 @@ internal sealed class ServerSide : ISurroundings
     private Vector3D _lastSeat;
     private readonly Bodies _saddle;
     private readonly Woods _woods;
+    private readonly Holes _holes;
     private readonly IPhysics? _physics;
     private bool _carried;
 
@@ -63,6 +64,7 @@ internal sealed class ServerSide : ISurroundings
         _session = server;
         _saddle = new Bodies(server);
         _woods = new Woods(server);
+        _holes = new Holes(at => Ground(at, out var p) ? p : at);
         _physics = server.Get<IPhysics>();
         _zoo = new Zoo(this, Environment.TickCount, Log.Write);
         _relations = server.SessionComponents.Components.OfType<IRelations>().FirstOrDefault();
@@ -87,6 +89,7 @@ internal sealed class ServerSide : ISurroundings
         if (_current == null)
             return;
         _current._saddle.Close();
+        _current._holes.Leave();
         _current = null;
         Board.Clear();
     }
@@ -128,6 +131,7 @@ internal sealed class ServerSide : ISurroundings
             }
             LookAround(view);
             Hooks.Rocks.Run(() => _woods.Tick(view.At));
+            _holes.Tick(_planet, PlanetCentre, view.At);
             _zoo.Tuning = Tuning.Current;
             if (_tick % 30 == 2 && Ground(view.At, out var g))
             {
@@ -322,6 +326,8 @@ internal sealed class ServerSide : ISurroundings
         return true;
     }
 
+    public double Pit(Vector3D surface) => _holes.Depth(surface);
+
     public (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length)
     {
         (double Far, Vector3 Normal)? best = null;
@@ -397,6 +403,7 @@ internal sealed class ServerSide : ISurroundings
             var ball = TerrainBrushHelper.GetSphere((float)radius);
             var where = new WorldTransform(at, Quaternion.Identity);
             _planet.Entity.Get<VoxelOperationsComponent>().ApplyVoxelOperator(ref op, ball, in where);
+            _holes.Dug(at, radius);
             if (_dug++ == 0)
                 Log.Write($"First rock taken away: a ball of {radius:0} m.");
         }

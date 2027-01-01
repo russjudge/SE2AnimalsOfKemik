@@ -201,7 +201,7 @@ public sealed partial class Zoo
     // ------------------------------------------------------------------ riding
 
     /// <summary>Where the rider is on its back: the saddle's own place on the model.</summary>
-    private static Vector3D SeatOf(Beast b) { var up = b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up; return b.At + up * 1.0 + b.Facing * .45; }
+    private static Vector3D SeatOf(Beast b) { var up = b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up; return b.Feet + up * 1.0 + b.Facing * .45; }
 
     /// <summary>How far the mouse had gone when it was last looked at, and how much of that the mount has still to turn.</summary>
     private double _swing, _turnOwed;
@@ -382,7 +382,7 @@ public sealed partial class Zoo
                 log($"Thrown: the Windmare ran into another at {closing:0} m/s.");
                 Dismount();
                 // Off over its shoulder, the way it was going.
-                (_drop, _dropUntil, _mountSpeed) = (Beside(b, b.At + ahead * Math.Min(5, speed * .2) - side * 1.8) + b.Up * .1, Now + .7, 0);
+                (_drop, _dropUntil, _mountSpeed) = (Beside(b, b.Feet + ahead * Math.Min(5, speed * .2) - side * 1.8) + b.Up * .1, Now + .7, 0);
                 (b.Speed, o.Speed) = (0, 0);
                 return true;
             }
@@ -417,6 +417,9 @@ public sealed partial class Zoo
         if (SaddledNear(view, 6) is not { } b) return;
         if (ReferenceEquals(b, Mount)) Dismount();
         (b.Saddled, b.Hitched, b.State, b.Target) = (false, false, "", null);
+        // Wild ones are on the planet's own surface, and so far under it as the hole they are in is deep.
+        var ground = OnGround(b.At);
+        (b.Sunk, b.Pit, b.At, b.Up) = (Math.Max(0, Vector3D.Dot(ground - b.At, UpAt(ground))), Math.Max(0, Vector3D.Dot(ground - b.At, UpAt(ground))), ground, UpAt(ground));
         // Wild again: back to a herd that is near, or on its own.
         Herd? herd = null;
         double near = 200;

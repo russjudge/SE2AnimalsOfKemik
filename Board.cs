@@ -37,6 +37,9 @@ public interface ISurroundings
     void Dig(Vector3D at, double radius);
     /// <summary>The nearest point of a grid that stands still, within so many metres.</summary>
     Vector3D? Post(Vector3D at, double within);
+    /// <summary>How deep the ground is dug away under a point of the planet's own surface, in metres (0: it is there;
+    /// not a number: that isn't known).</summary>
+    double Pit(Vector3D surface);
     /// <summary>The first solid thing on a line - the ground as it is now (dug out or not), a rock, a tree, a grid:
     /// how far, and which way its surface faces. Null: nothing there, or nothing known there.</summary>
     (double Far, Vector3 Normal)? Solid(Vector3D from, Vector3D way, double length);

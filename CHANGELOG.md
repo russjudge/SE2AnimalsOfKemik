@@ -42,3 +42,10 @@
 - New feature "Windmare boxes take no damage": the game's damage to the plugin's two blocks is skipped (crashes took a share of their health whatever it was). A box that is held back by something holds the mount back too.
 - New feature "The saddle lights up" (`Game\Glow.cs`): the saddle on a Windmare is highlighted while the player aims at the place to get on.
 - Getting off, or being thrown, puts the rider on the floor beside the mount (a tunnel's floor, a deck), not on the planet's surface above or below; saddled Windmares in a tunnel stay in it.
+- New feature "Animals know where the ground is dug away" (`Game\Holes.cs`, `ISurroundings.Pit`): the planet's rock is asked where it is gone. Walking animals stop at the edge of a hole and go along it, herds turn aside, nothing is placed over a hole, and an animal with the ground dug from under it falls to the hole's floor (`Beast.Sunk`); a long fall hurts or kills, a Vorathorn goes under and comes up elsewhere.
+- Riding in first person: the mount carries its head higher so that it is in view (`RideHeadLift`, 0.45 m).
+- Skrillhops: one flock at a time (`SkrillhopHerds` 1), it hops off after `SkrillhopStayMinutes` (5) and the next comes `SkrillhopMinutes` (6) later.
+- Windmares stampede for no reason about every 20 minutes (`WindmareStampedeMinutes`, was 6), for 12 to 24 s (was 20 to 40).
+- Vorathorn: `VorathornMost` 30; a new one comes up `VorathornSpreadMin` to `VorathornSpreadMax` (5 to 14 m) from another.
+- Saddled Windmares keep standing on the physics' ground at their real place (so that they follow the rider into a tunnel or onto a deck); wild ones use the hole depth.
+- The Skrillhop's remaining sounds stay as they are (the author's decision); the note against publishing is gone.

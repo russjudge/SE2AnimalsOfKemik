@@ -29,7 +29,7 @@ public sealed partial class Zoo
     {
         Person? best = null;
         foreach (var p in _people)
-            if (p.Alive && p.OnFoot && Vector3D.Distance(p.Feet, b.At) is var d && d < within)
+            if (p.Alive && p.OnFoot && Vector3D.Distance(p.Feet, b.Feet) is var d && d < within)
                 (best, within) = (p, d);
         return best;
     }
@@ -112,7 +112,7 @@ public sealed partial class Zoo
                 b.At = OnGround(b.Goal);
                 b.Up = UpAt(b.At);
                 Say("tri_touchdown", b.At, 1.2);
-                if (b.Target is Person victim && victim.Alive && Vector3D.Distance(victim.Feet, b.At) < 1.6)
+                if (b.Target is Person victim && victim.Alive && Vector3D.Distance(victim.Feet, b.Feet) < 1.6)
                 {
                     world.Hurt(victim, t.TrichelipedDamage, victim.Middle, (Vector3)b.Facing);
                     (b.State, b.Until, b.Flag) = ("landed", Now + .6, true);
@@ -173,7 +173,7 @@ public sealed partial class Zoo
             if (p.Alive && Vector3D.Distance(p.Feet, b.At) is var d && d < near && Free(p))
                 (best, near, at) = (p, d, p.Middle);
         foreach (var o in Beasts)
-            if (o.Kind is not (Species.Vorathorn or Species.Leviathan) && !o.Hidden && !o.Dead && o.Keeper == null && !(o.Saddled && MountsImmortal) && !ReferenceEquals(o, Mount) && Vector3D.Distance(o.At, b.At) is var d && d < near && Free(o))
+            if (o.Kind is not (Species.Vorathorn or Species.Leviathan) && !o.Hidden && !o.Dead && o.Keeper == null && !(o.Saddled && MountsImmortal) && !ReferenceEquals(o, Mount) && Vector3D.Distance(o.Feet, b.At) is var d && d < near && Free(o))
                 (best, near, at) = (o, d, o.Middle);
         return best;
     }
@@ -253,13 +253,23 @@ public sealed partial class Zoo
                 if (b.Health <= 0) { b.Done = true; break; }
                 // Up again somewhere near the one that hurt it.
                 var centre = b.Target switch { Person p => p.Feet, Beast o => o.At, _ => _view?.At ?? b.At };
-                if (b.SlotFar <= 0) b.At = Around(centre, 8, t.VorathornRelocateRadius);
+                if (b.SlotFar <= 0) b.At = Firm(centre, 8, t.VorathornRelocateRadius);
                 b.Up = UpAt(b.At);
                 b.Target = null;
                 Sprout(b, t.VorathornResproutRate);
                 break;
         }
         return null;
+    }
+
+    /// <summary>The ground is gone from under a Vorathorn: it goes under and comes up where there is some.</summary>
+    private void Uproot(Beast b)
+    {
+        if (b.Pit < 1.5 || b.State != "idle") return;
+        b.Target = b; // it comes up again near where it was
+        b.State = "ungrow";
+        Play(b, "ungrow", "vor_ungrow", 1, 2);
+        b.Until = Now + 4;
     }
 
     private void Thicken(Herd h)
@@ -270,7 +280,11 @@ public sealed partial class Zoo
         bool watched = _view != null && h.Members.Any(m => Vector3D.Distance(m.At, _view.At) < Tuning.VorathornReach + 5);
         if (watched || h.Members.Count >= Tuning.VorathornMost || h.Members.Any(m => m.State != "idle")) return;
         var by = h.Members[_r.Next(h.Members.Count)];
-        Sprout(Add(Species.Vorathorn, Around(by.At, 4, 6), h), Tuning.VorathornSproutRate);
+        // Not on top of another.
+        var at = Firm(by.At, Tuning.VorathornSpreadMin, Tuning.VorathornSpreadMax);
+        for (int i = 0; i < 6 && h.Members.Any(m => Vector3D.Distance(m.At, at) < Tuning.VorathornSpreadMin * .8); i++)
+            at = Firm(by.At, Tuning.VorathornSpreadMin, Tuning.VorathornSpreadMax);
+        Sprout(Add(Species.Vorathorn, at, h), Tuning.VorathornSproutRate);
     }
 
     // ------------------------------------------------------------------ herds
@@ -283,14 +297,26 @@ public sealed partial class Zoo
         var up = UpAt(h.Centre);
         if (kind == Species.Skrillhop)
         {
-            if (Now > h.Until)
+            if (h.Mode == "leave")
+            {
+                // It has been here long enough: off it hops, away from the player, and is gone once it is far.
+                if (_view != null && Vector3D.Distance(h.Centre, _view.At) > 280)
+                    foreach (var m in h.Members)
+                        if (m.Keeper == null && !m.Dead) m.Done = true;
+            }
+            else if (Roam && h.Leave > 0 && Now > h.Leave && h.Mode != "flee")
+            {
+                h.Mode = "leave";
+                h.Heading = _view != null && Level(h.Centre - _view.At, up) is var off && off.Length() > .5 ? off : Any(up);
+            }
+            else if (Now > h.Until)
             {
                 h.Mode = h.Mode == "graze" ? "wander" : "graze";
                 h.Until = Now + Rnd(20, 60);
                 h.Heading = Any(up);
             }
-            if (h.Mode != "graze")
-                h.Centre = OnGround(h.Centre + h.Heading * ((h.Mode == "flee" ? 2.5 : .8) * Dt));
+            if (h.Mode != "graze" && !Skirts(h, 10))
+                h.Centre = OnGround(h.Centre + h.Heading * ((h.Mode is "flee" or "leave" ? 2.5 : .8) * Dt));
             return;
         }
         // Windmares
@@ -310,8 +336,24 @@ public sealed partial class Zoo
             if (ahead is > 0 and < 120 && Math.Abs(side) < 35)
                 h.Heading = Level(h.Heading - Vector3D.Cross(up, h.Heading) * (Math.Sign(side == 0 ? 1 : side) * 1.2 * Dt), up);
         }
+        if (Skirts(h, Math.Max(14, h.Speed * 1.5))) return;
         h.Centre = OnGround(h.Centre + h.Heading * (h.Speed * Dt));
         h.Heading = Level(h.Heading, UpAt(h.Centre));
+    }
+
+    /// <summary>A hole ahead of where the herd is going: it turns until the way is free. True while it turns.</summary>
+    private bool Skirts(Herd h, double ahead)
+    {
+        if ((_tick & 3) != 0) return h.Turning;
+        var up = UpAt(h.Centre);
+        h.Turning = PitAt(OnGround(h.Centre + h.Heading * ahead)) > 2.2 || PitAt(OnGround(h.Centre + h.Heading * (ahead * .5))) > 2.2;
+        if (h.Turning)
+        {
+            double a = (h.Members.Count > 0 && h.Members[0].Id % 2 == 0 ? 1 : -1) * 2.0 * 4 * Dt;
+            var side = Vector3D.Cross(up, h.Heading);
+            h.Heading = Level(h.Heading * Math.Cos(a) + side * Math.Sin(a), up);
+        }
+        return h.Turning;
     }
 
     public void Stampede(Herd h, Vector3D away, double seconds = 0, double speed = 0)
@@ -320,7 +362,7 @@ public sealed partial class Zoo
         h.Mode = "stampede";
         h.Heading = Level(away, up) is var l && l.Length() > .5 ? l : Any(up);
         h.Speed = speed > 0 ? speed : Rnd(22, Tuning.WindmareTopSpeed * .8);
-        h.Until = Now + (seconds > 0 ? seconds : Rnd(20, 40));
+        h.Until = Now + (seconds > 0 ? seconds : Rnd(12, 24));
     }
 
     // ------------------------------------------------------------------ Windmare
@@ -515,7 +557,7 @@ public sealed partial class Zoo
                 if (b.State != "rest" || Now < b.Until) break;
                 if (_r.NextDouble() < .12) { b.State = "shriek"; b.Until = Now + 1.6; Play(b, "shriek", "bird_shriek", 2.5); Noise(b.At, 35); break; }
                 var centre = h?.Centre ?? b.At;
-                b.Goal = h?.Mode == "flee" ? centre + h.Heading * 30 : Around(centre, 2, 16);
+                b.Goal = h?.Mode is "flee" or "leave" ? centre + h.Heading * 30 : Around(centre, 2, 16);
                 b.State = "hop";
                 break;
             case "shriek":
@@ -546,7 +588,7 @@ public sealed partial class Zoo
                 double phase = (Now - b.ClipAt) / 1.2 % 1;
                 if (phase < .23) Turn(b, b.Goal - b.At, 4);
                 bool air = phase is > .23 and < .67;
-                Walk(b, air ? Tuning.SkrillhopSpeed / .44 * (h?.Mode == "flee" ? 1.5 : 1) : 0);
+                Walk(b, air ? Tuning.SkrillhopSpeed / .44 * (h?.Mode is "flee" or "leave" ? 1.5 : 1) : 0);
                 if (!air && b.Flag) { Noise(b.At, 25); Say("bird_hop", b.At, 1.2); } // the landing can be heard, underground too
                 b.Flag = air;
                 break;

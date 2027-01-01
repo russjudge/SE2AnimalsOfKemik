@@ -7,7 +7,8 @@ public sealed class Herd
     public readonly List<Beast> Members = new();
     public Vector3D Centre, Heading;
     public string Mode = "graze";
-    public double Until, NextJoin, Speed;
+    public double Until, NextJoin, Speed, Leave;
+    public bool Turning;
 }
 
 public sealed class Beast(int id, Species kind)
@@ -21,6 +22,11 @@ public sealed class Beast(int id, Species kind)
     public bool Snap, Hidden, Saddled, Dead, Done, Flag, Hitched;
     /// <summary>The slope it stands on (zero: straight up), how sharply it turns, and where it is tied.</summary>
     public Vector3D Tilt, Post;
+    /// <summary>How far below the planet's own surface it stands (on the floor of a hole), and how fast it is falling
+    /// there. Where it is, is At less this: all it does it does as if on the surface above.</summary>
+    public double Sunk, Drop, Pit;
+    /// <summary>Where it really is.</summary>
+    public Vector3D Feet => At - Up * Sunk;
     public double Bend;
     /// <summary>Dead: how far it has keeled over, in radians (negative: to its left).</summary>
     public double Fall;
@@ -28,7 +34,7 @@ public sealed class Beast(int id, Species kind)
     public Herd? Herd;
     /// <summary>The one that has caught or claimed it (a trap, a containment, a bird, a mount).</summary>
     public object? Keeper;
-    public Vector3D Middle => At + Up * (Kind switch { Species.Tricheliped => .3, Species.Vorathorn => 2, Species.Windmare => 1.5, Species.Skrillhop => 2.4, _ => 0 });
+    public Vector3D Middle => At - Up * Sunk + Up * (Kind switch { Species.Tricheliped => .3, Species.Vorathorn => 2, Species.Windmare => 1.5, Species.Skrillhop => 2.4, _ => 0 });
     public double Radius => Kind switch { Species.Tricheliped => .6, Species.Vorathorn => 1.1, Species.Windmare => 1.5, Species.Skrillhop => 1.4, Species.Glimmerwing => .6, _ => 0 };
 }
 
@@ -69,8 +75,9 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     private readonly Dictionary<object, double> _grace = new();
     private Vector3D _drop;
     private double _dropUntil;
-    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed, _skyAfter, _nextPack = 90;
+    private double _nextGrove, _nextMares = 20, _nextDive, _mountSpeed, _skyAfter, _nextPack = 90, _nextFlock = 40;
     private bool _pack;
+    private int _falls;
 
     // ------------------------------------------------------------------ small tools
 
@@ -130,7 +137,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         return at + up * (1.6 - hit.Far);
     }
 
-    /// <summary>Where a Windmare's hoof stands: one that wears a saddle stands on the ground as it is now.</summary>
+    /// <summary>Where a Windmare's hoof stands: one that wears a saddle stands on the ground as the game's physics has it.</summary>
     private Vector3D Foot(Beast b, Vector3D at)
     {
         if (!b.Saddled) return OnGround(at);
@@ -150,26 +157,105 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     private Vector3D Beside(Beast b, Vector3D at) =>
         Floor(at + b.Up * .5, b.Up, 6) ?? Plain(b, at) ?? at - b.Up * Vector3D.Dot(at - b.At, b.Up);
 
-    private void Walk(Beast b, double speed)
+    /// <summary>How deep the ground is gone at a place on the surface; where that isn't known, what is given.</summary>
+    private double PitAt(Vector3D surface, double unknown = 0) => world.Pit(surface) is var pit && double.IsNaN(pit) ? unknown : pit;
+
+    /// <summary>A saddled Windmare that isn't ridden: it is where it really is (as the mount is), on the ground as the
+    /// game's physics has it - a tunnel's floor, a deck - so that it can follow its rider there.</summary>
+    private void Tread(Beast b, double speed)
     {
-        b.Speed = speed;
-        if (ReferenceEquals(b, Mount)) { Stride(b, speed); return; }
         if (speed <= 0)
         {
             // Left in the air (its rider got off in a jump): down it comes.
-            if (b.Saddled && (_tick + b.Id) % 20 == 0 && Floor(b.At, b.Up, 60) is { } under && Vector3D.Dot(b.At - under, b.Up) > .5) b.At = under;
+            if ((_tick + b.Id) % 20 == 0 && Floor(b.At, b.Up, 60) is { } under && Vector3D.Dot(b.At - under, b.Up) > .5) b.At = under;
             return;
         }
         var next = b.At + b.Facing * (speed * Dt);
-        if (b.Saddled && Floor(next, b.Up, 60) is { } floor)
+        if (Floor(next, b.Up, 60) is { } floor)
         {
             // It doesn't climb a wall, and it stays down in a tunnel.
             if (Vector3D.Dot(floor - next, b.Up) > 1.3) { b.Speed = 0; return; }
             b.At = floor;
         }
-        else if (b.Saddled && Plain(b, next) == null) { b.Speed = 0; return; } // into a tunnel's wall
-        else
-            b.At = OnGround(next);
+        else if (Plain(b, next) is { } plain) b.At = plain;
+        else { b.Speed = 0; return; } // into a tunnel's wall
+        b.Up = UpAt(b.At);
+        b.Facing = Level(b.Facing, b.Up);
+    }
+
+    /// <summary>One step that way, if the ground goes on there: not over the edge of a hole, and not up its wall.</summary>
+    private bool Pace(Beast b, Vector3D way, double step)
+    {
+        var next = OnGround(b.At + way * step);
+        // (A body's length further on, so that it stops short of the edge and not on it.)
+        double pit = Math.Max(PitAt(next, b.Sunk), PitAt(OnGround(b.At + way * (step + 1.4)), b.Sunk));
+        if (Math.Abs(pit - b.Sunk) > 2.2) return false;
+        b.At = next;
+        return true;
+    }
+
+    /// <summary>Pushed aside by another - but not over an edge.</summary>
+    private void Shove(Beast b, Vector3D to)
+    {
+        if (b.Saddled || Math.Abs(PitAt(to, b.Sunk) - b.Sunk) <= 2.2) b.At = to;
+    }
+
+    /// <summary>The ground may be gone under an animal (the Leviathan's tunnels): it goes down a slope of it on its feet,
+    /// and falls where there is nothing; a long fall hurts or kills.</summary>
+    private void Settle(Beast b)
+    {
+        if (b.Keeper != null) { (b.Sunk, b.Drop) = (0, 0); return; } // caught: it is where its trap is
+        if (b.Saddled)
+        {
+            // One with a saddle is where it really is, from the moment it gets it.
+            if (b.Sunk != 0) (b.At, b.Sunk) = (b.Feet, 0);
+            b.Drop = 0;
+            return;
+        }
+        if ((_tick + b.Id) % 2 == 0) b.Pit = PitAt(OnGround(b.At), b.Pit);
+        double pit = b.Pit;
+        if (b.Hidden) { (b.Sunk, b.Drop) = (pit, 0); return; } // under the ground it is wherever the ground is
+        if (pit > b.Sunk + .02)
+        {
+            if (b.Drop == 0 && pit - b.Sunk < 1.5) { b.Sunk = Math.Min(pit, b.Sunk + 5 * Dt); return; } // down a step
+            b.Drop += 9.8 * Dt;
+            b.Sunk = Math.Min(pit, b.Sunk + b.Drop * Dt);
+            if (b.Sunk < pit) return;
+            double hard = b.Drop;
+            b.Drop = 0;
+            Say("thud", b.Feet, Math.Min(2, .4 + hard / 12));
+            if (hard > 14 && !b.Dead)
+            {
+                if (_falls++ < 5) log($"A {b.Kind} fell {pit:0} m into a hole.");
+                Damage(b, b.Kind == Species.Tricheliped ? 100 : (hard - 14) * 25, null);
+            }
+            return;
+        }
+        b.Drop = 0;
+        if (pit < b.Sunk) b.Sunk = Math.Max(pit, b.Sunk - 5 * Dt); // up a slope of it
+    }
+
+    /// <summary>A place like Around gives, with ground under it.</summary>
+    private Vector3D Firm(Vector3D centre, double from, double to)
+    {
+        var at = Around(centre, from, to);
+        for (int i = 0; i < 8 && PitAt(at) > 1; i++) at = Around(centre, from, to);
+        return at;
+    }
+
+    private void Walk(Beast b, double speed)
+    {
+        b.Speed = speed;
+        if (ReferenceEquals(b, Mount)) { Stride(b, speed); return; }
+        if (b.Saddled) { Tread(b, speed); return; }
+        if (speed <= 0) return;
+        double step = speed * Dt;
+        if (!Pace(b, b.Facing, step))
+        {
+            // An edge or a wall in a hole: along it, one way or the other.
+            var side = Vector3D.Cross(b.Up, b.Facing) * (b.Id % 2 == 0 ? 1 : -1);
+            if (!Pace(b, Vector3D.Normalize(b.Facing * .3 + side), step) && !Pace(b, Vector3D.Normalize(b.Facing * .3 - side), step)) { b.Speed = 0; return; }
+        }
         b.Up = UpAt(b.At);
         b.Facing = Level(b.Facing, b.Up);
     }
@@ -230,6 +316,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             var b = Beasts[i];
             if (b.Keeper is Thing)
                 continue; // in a trap or a vessel: that moves it
+            if (b.Kind is Species.Tricheliped or Species.Windmare or Species.Skrillhop or Species.Vorathorn) Settle(b);
             if (b.State == "dead" && b.Kind != Species.Tricheliped)
             {
                 Lies(b);
@@ -238,7 +325,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             switch (b.Kind)
             {
                 case Species.Tricheliped: Tricheliped(b); break;
-                case Species.Vorathorn: drag = Vorathorn(b) ?? drag; break;
+                case Species.Vorathorn: Uproot(b); drag = Vorathorn(b) ?? drag; break;
                 case Species.Windmare: Windmare(b); break;
                 case Species.Skrillhop: Skrillhop(b); break;
                 case Species.Glimmerwing: Glimmerwing(b); break;
@@ -272,7 +359,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             if (b.Hidden) continue;
             var up = b.Dead && b.Kind == Species.Tricheliped ? -b.Up : b.Tilt.LengthSquared() > .5 ? b.Tilt : b.Up;
             bool quiet = b.Keeper is Thing; // caught: not a sound
-            var at = b.Dead && b.Kind == Species.Tricheliped ? b.At + b.Up * .45 : b.At;
+            var at = b.Dead && b.Kind == Species.Tricheliped ? b.Feet + b.Up * .45 : b.Feet;
             list.Add(new Shown(b.Id, b.Kind.ToString(), at, (Vector3)up, (Vector3)b.Facing, b.Clip, b.Serial, (float)(b.Age0 + (Now - b.ClipAt) * b.Rate), (float)b.Rate, b.Snap, (float)b.Stretch, quiet ? "" : b.Sound, (float)b.Loud, b.Saddled, (float)b.Bend, (float)b.Fall));
         }
         foreach (var t in Things)
@@ -300,8 +387,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
                 var push = (far < .05 ? Any(a.Up) : flat / far) * ((apart - far) * .12);
                 // The one that is ridden, tied or busy stays; the other gives way.
                 bool aStays = ReferenceEquals(a, Mount) || a.Hitched || a.State != "", bStays = ReferenceEquals(b, Mount) || b.Hitched || b.State != "";
-                if (!aStays) a.At = OnGround(a.At - push * (bStays ? 2 : 1));
-                if (!bStays) b.At = OnGround(b.At + push * (aStays ? 2 : 1));
+                if (!aStays) Shove(a, OnGround(a.At - push * (bStays ? 2 : 1)));
+                if (!bStays) Shove(b, OnGround(b.At + push * (aStays ? 2 : 1)));
             }
         }
     }
@@ -461,28 +548,33 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         if (crabs == 0 && Now > _nextPack && Tuning.TrichelipedPackMax > 0)
         {
             _pack = true;
-            var den = Around(at, 60, 140);
+            var den = Firm(at, 60, 140);
             int pack = _r.Next(Math.Max(1, Tuning.TrichelipedPackMin), Tuning.TrichelipedPackMax + 1);
             for (int i = 0; i < pack; i++)
-                Burrowed(Around(den, 2, 14));
+                Burrowed(Firm(den, 2, 14));
         }
         else if (crabs > 0)
             _pack = true; // summoned ones count as a pack too
         if (Count(Species.Vorathorn) == 0 && Now > _nextGrove)
         {
             _nextGrove = Now + Tuning.VorathornMinutes * 60 * Rnd(.6, 1.4);
-            Grove(Around(at, 22, Tuning.VorathornSpawnRadius));
+            Grove(Firm(at, 22, Tuning.VorathornSpawnRadius));
         }
-        int birds = Beasts.Where(b => b.Kind == Species.Skrillhop && b.Herd != null).Select(b => b.Herd).Distinct().Count();
-        if (birds < Tuning.SkrillhopHerds && _r.NextDouble() < .1)
-            Flock(Around(at, 80, 250));
+        // A flock now and then: it stays a while and hops off, and it is a while before the next.
+        int birds = Beasts.Where(b => b.Kind == Species.Skrillhop && b.Herd != null && b.Herd.Mode != "leave").Select(b => b.Herd).Distinct().Count();
+        if (birds < Tuning.SkrillhopHerds && Now > _nextFlock)
+        {
+            double stay = Tuning.SkrillhopStayMinutes * 60 * Rnd(.7, 1.4);
+            Flock(Firm(at, 80, 250)).Leave = Now + stay;
+            _nextFlock = Now + stay + Tuning.SkrillhopMinutes * 60 * Rnd(.6, 1.4);
+        }
         if (Count(Species.Glimmerwing) < Tuning.Glimmerwings && _r.NextDouble() < .2)
             Dragonfly(Around(at, 30, 120));
         if (Now > _nextMares)
         {
             _nextMares = Now + Rnd(180, 420);
             if (!Beasts.Any(b => b.Kind == Species.Windmare && !b.Saddled) && _r.NextDouble() < Tuning.WindmareChance)
-                Mares(Around(at, 200, 350), Tuning.WindmareHerd);
+                Mares(Firm(at, 200, 350), Tuning.WindmareHerd);
         }
     }
 
@@ -513,7 +605,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         int n = _r.Next(Tuning.SkrillhopFlockMin, Tuning.SkrillhopFlockMax + 1);
         for (int i = 0; i < n; i++)
         {
-            var b = Add(Species.Skrillhop, Around(at, 3, 12), h);
+            var b = Add(Species.Skrillhop, Firm(at, 3, 12), h);
             (b.State, b.Health, b.Until) = ("rest", 80, Now + Rnd(1, 6));
         }
         return h;
@@ -536,7 +628,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         h.Heading = Any(UpAt(at));
         for (int i = 0; i < count; i++)
         {
-            var b = Add(Species.Windmare, Around(at, 3, 8 + count * 1.2), h);
+            var b = Add(Species.Windmare, Firm(at, 3, 8 + count * 1.2), h);
             (b.Health, b.Slot, b.SlotFar, b.Next) = (Tuning.WindmareHealth, _r.NextDouble() * Math.PI * 2, Rnd(4, 8 + count * 1.5), Now + Rnd(0, 8));
             Play(b, "idle", "mare_idle", .5);
         }

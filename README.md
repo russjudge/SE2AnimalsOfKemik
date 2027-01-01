@@ -44,11 +44,13 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 - **Vorathorn** (the tree) - grows out of the ground, waits, grabs whoever comes within 15 m (people and animals,
   not its own kind), pulls them in and lets go; its catch then has a few seconds before any Vorathorn tries again.
   Only one of them goes for a target at a time. Hurt, it goes under and comes up again within 30 m of
-  the one who hurt it. Left alone, a grove grows one by one up to 15 (`VorathornMost`).
-- **Windmare** - herds that graze, wander and now and then stampede (they go around you). Saddled, one follows
+  the one who hurt it. Left alone, a grove grows one by one up to 30 (`VorathornMost`), each new one 5 to 14 m from
+  another (`VorathornSpreadMin` / `VorathornSpreadMax`).
+- **Windmare** - herds that graze, wander and once in a long while stampede (for no reason about every 20 minutes,
+  `WindmareStampedeMinutes`; they go around you). Saddled, one follows
   you, crushes Trichelipeds (it stomps to call them up), bites hostile people and stands between you and
   a Vorathorn. It can be ridden.
-- **Skrillhop** (the one-legged bird) - small flocks (2 to 4; `SkrillhopFlockMin` / `SkrillhopFlockMax` in tuning) that hop about, shriek, and eat Trichelipeds out of the ground.
+- **Skrillhop** (the one-legged bird) - small flocks (2 to 4; `SkrillhopFlockMin` / `SkrillhopFlockMax` in tuning) that hop about, shriek, and eat Trichelipeds out of the ground. When animals roam by themselves one flock is about at a time (`SkrillhopHerds`); it stays some five minutes and hops off (`SkrillhopStayMinutes`), and the next comes some six minutes later (`SkrillhopMinutes`).
 - **Glimmerwing** (the six-winged dragonfly) - always flying, harmless; it fits in the trap.
 - **Kemik Leviathan** - one. While you are on Kemik it is always somewhere within `LeviathanDistance` (3000 m) of
   you, straight overhead as well as far off; rarely it dives through the ground and leaves a tunnel. With roaming on
@@ -86,7 +88,8 @@ To rebind, create `keys.json` next to `SE2AnimalsOfKemik.dll`, e.g. `{"summon": 
 
 Riding: `RideMouse` (how far the mount turns per count of the mouse), `WindmareThrowSpeed` (ridden into another Windmare
 faster than this, 14 m/s, you are thrown; 0: never), `WindmareJump` (false: the mount only goes round or stops, it
-doesn't jump), `WindmareFallThrow` (coming down faster than this, 16 m/s - a fall of 13 m - throws you and hurts you
+doesn't jump), `RideHeadLift` (how much higher the mount carries its head when you look through the rider's eyes),
+`WindmareFallThrow` (coming down faster than this, 16 m/s - a fall of 13 m - throws you and hurts you
 both), and the third-person camera: `RideCameraBack` (7 m behind),
 `RideCameraHeight` (1.15 m above the seat's block: a little over the rider's head) and `RideCameraPitch` (-5 degrees: it
 looks down slightly). Height and distance follow the file at once; the pitch is read when you get on.
@@ -96,7 +99,13 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - Prototype: single player only.
 - The animals have no body in the game's physics: you can walk through them, and the game's NPCs don't see them.
 - Riding moves your character with the Windmare; the game still thinks you are on foot.
-- **Not to be published as it is: the Skrillhop's sounds are to be replaced** with new files from the author.
+- Where the ground is dug away (the Leviathan's tunnels, old ones as well as new): walking animals stop at the edge
+  and go along it, herds turn aside, nothing new comes up over a hole, and an animal that has the ground dug from
+  under it falls (a long fall hurts or kills it; a Vorathorn goes under and comes up elsewhere). The plugin asks the
+  planet's rock for this, only within 330 m of you and a little each tick, so an animal may take a moment to notice
+  a hole that has only just been dug. A hole less than 2 m deep doesn't count.
+- Riding in first person: the mount carries its head 0.45 m higher than it otherwise does (`RideHeadLift`, 0: off),
+  because the rider sits above it and it would be under the view.
 - The Windmare's recorded steps are short (walk 0.54 m/s, trot 1.25 m/s, gallop 3.8 m/s). `Art\stride.py` doubles
   the gallop's stride (each leg turned further about its hip); with that its legs keep pace with the ground up to
   about 24 m/s. From there to its top speed of 40 m/s the hooves still slide somewhat.
@@ -119,7 +128,7 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - The mount stands on the ground as the game's physics has it (so it falls into the Leviathan's tunnels and steps
   onto rocks and decks), looks ahead for rocks, trees and walls, jumps what is lower than about 2 m when it is going
   at 6 m/s or more, goes round the rest and stops when it can do neither. There is no jump movement in the model: it
-  keeps galloping in the air. Other Windmares still walk on the planet's own surface unless they wear a saddle.
+  keeps galloping in the air.
   A mount that has fallen into a tunnel walks out along its floor; if the fall was deep, you were thrown and both hurt.
 - The saddle lights up like any block of the game when you aim at the place to get on. It is the plugin's own saddle
   model that lights up (the seat itself is never drawn), in the colour of the game's highlight.
@@ -467,3 +476,39 @@ to `bin\Deploy` and launches the game. `package.ps1` makes the shareable zip in 
   definitions allowed none: the game takes a share of a block's health per crash, whatever its health is. The
   plugin now skips the game's damage to its own two blocks (new feature "Windmare boxes take no damage"); replacing a
   damaged box stays as the fallback.
+
+### Prompt 10
+
+> I tested it, review the logs.
+>
+> I have decided to go with the remaining Skrillhop sounds as is.
+>
+> I am seeing animals walk over empty space.  They are walking over a hole made by the leviathan.  This is a problem since walking animals should fall in such a case.  If you cannot have the animal fall, then make sure they don't over the hole.
+>
+> I just noticed a small issue--when riding in first person, I would like to be able to see the head of the windmare in front of me.  I am not seeing it.
+>
+> Decrease the frequency of the occurence of the Skrillhop.
+>
+> Decrease the frequency that the windmares would stampede
+>
+> Increase the limit to the number of Vorathorn  in an area to 30, and allow them to spread out more.
+>
+> Saddle interaction box look right.
+
+### Response 10 (summary)
+
+- Logs: all eleven features on, no errors, and no box was damaged any more. Four times the log says the Windmare came
+  down hard and threw the rider (17 to 33 m/s). The one pack of Trichelipeds came and none after it.
+- Skrillhop sounds: kept as they are; nothing stands in the way of publishing on their account any more.
+- Holes: animals walked on the planet's surface as its generator gives it. The plugin now asks the planet's rock
+  where it is dug away (new feature "Animals know where the ground is dug away", `Game\Holes.cs`): walking animals stop
+  at an edge and go along it, herds turn aside, nothing comes up over a hole, and an animal whose ground is dug from
+  under it falls to the hole's floor (a long fall hurts or kills; a Vorathorn moves away).
+- First person: the Windmare's head was there, but about 25 degrees below the horizon as seen from the saddle, under
+  the view. Seen through the rider's eyes it now carries its head 0.45 m higher (`RideHeadLift`).
+- Skrillhops: one flock at a time (was two), it leaves after about five minutes and the next comes about six minutes
+  later (`SkrillhopHerds`, `SkrillhopStayMinutes`, `SkrillhopMinutes`).
+- Stampedes for no reason: about every 20 minutes for a herd (was 6; `WindmareStampedeMinutes`) and shorter (12 to
+  24 s, was 20 to 40), so a herd is not out of sight after each.
+- Vorathorn: up to 30 in a grove (`VorathornMost`), each new one 5 to 14 m from another (was 4 to 6;
+  `VorathornSpreadMin`, `VorathornSpreadMax`).

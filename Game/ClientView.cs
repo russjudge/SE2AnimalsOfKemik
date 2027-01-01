@@ -27,6 +27,8 @@ internal static class ClientView
         public ModelEntity Body, Saddle;
         /// <summary>The game's highlight on the saddle, while the player aims at it.</summary>
         public IDisposable? Glow;
+        /// <summary>How much higher it carries its head now (the mount, seen by its rider).</summary>
+        public float Lift;
         public Vector3D At, Last, Velocity;
         public Vector3 Up, Facing;
         public Rig.Clip? Now, Before;
@@ -121,6 +123,7 @@ internal static class ClientView
             return;
         foreach (var l in Looks.Values)
             l.Seen = false;
+        _eye = camera?.Position;
         int made = 0;
         for (int i = 0; i < things.Count; i++)
         {
@@ -242,6 +245,8 @@ internal static class ClientView
         var bones = Keen.VRage.Library.Memory.Buffer.CreateCleared<Matrix>(n, Allocator.Pool);
         if (l.Model == "Windmare" && MathF.Abs(s.Bend) > .02f)
             Bend(l, s.Bend);
+        if (l.Model == "Windmare")
+            Carriage(l);
         if (l.Model == "Vorathorn" && MathF.Abs(l.Stretch - 1) > .01f && l.Now?.Name is "attack_extend" or "miss_retract")
             Reach(l);
         if (s.Fall != 0)
@@ -294,6 +299,29 @@ internal static class ClientView
 
     /// <summary>Turning, it looks into the turn and its tail swings out: no such movement was recorded, so the neck and the
     /// tail are bent here, each bone a little more than the one before.</summary>
+    /// <summary>Where the camera is, this frame.</summary>
+    private static Vector3D? _eye;
+
+    /// <summary>Seen through the rider's own eyes, the mount's head is under the view: the rider sits above it and the
+    /// game's view is not as tall as a person's. So the mount then carries its neck steeper and its head higher.</summary>
+    private static void Carriage(Look l)
+    {
+        float want = 0;
+        if (Board.Riding && Board.Seat is { } seat && _eye is { } eye && Vector3D.DistanceSquared(seat.Item1, l.At) < 4 && Vector3D.DistanceSquared(seat.Item1, eye) < 9)
+            want = (float)Tuning.Current.RideHeadLift;
+        l.Lift += (want - l.Lift) * Math.Min(1, (float)(_step * 4));
+        if (l.Lift < .005f)
+            return;
+        int first = l.Rig.Bone("Neck.01"), head = l.Rig.Bone("Head");
+        if (first < 0 || head < 0)
+            return;
+        // The further along the neck, the more: the head by all of it.
+        float from = l.Pose[first * 10 + 2], length = Math.Max(.3f, from - l.Pose[head * 10 + 2]);
+        foreach (var name in NeckBones)
+            if (l.Rig.Bone(name) is var b and >= 0)
+                l.Pose[b * 10 + 1] += l.Lift * Math.Clamp((from - l.Pose[b * 10 + 2]) / length, 0, 1.15f);
+    }
+
     private static void Bend(Look l, float turn)
     {
         float angle = Math.Clamp(turn * .35f, -.6f, .6f);
