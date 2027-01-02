@@ -151,9 +151,14 @@ while you look through it is the display alone - a section of the block's mesh n
 names (without one the game lights up the whole terminal, as it did at first). The plugin's own dialog with
 Accept / Close is shown only where the game's terminal screen has no "Side Contracts" tab to open on (for a
 day it also came up 0.6 s after the key as a stand-in, and so on top of the tab: taken out). The lettering
-"Side Contracts" over the display, the touch keyboard on the shelf under it and the strip "SERVICE TERMINAL" lie
-0.2 to 0.3 mm over the cabinet in the model; the game showed the cabinet through them, so they are moved 3 mm
-out of it when the model is converted (`proud` in `Art\kemik.py`). The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
+"Side Contracts" over the display, the picture on the display, the touch keyboard on the shelf under it and the
+strip "SERVICE TERMINAL" were missing in the game until 2027-01-02 through a fault of the converter
+(`Art\kemik.py`): a picture that fills its piece from edge to edge has corners at exactly 1.0 of the picture's
+width, and the converter folded 1.0 back to 0.0, so every such piece showed a single column of its picture - a
+black display, a smeared keyboard, a blank header. Corners from 0 to 1 are now left as they are.
+(`Art\meshlook.py` draws the converted model from the converted file, which is how this was found: Blender's own
+view of the model never showed it. The pieces are also moved 3 mm out of the cabinet - `proud` - from the first,
+mistaken, explanation; that does no harm.) The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
 game's Contracts tab. It is the game's own contracts view, with the same four lists:
 
 - **Available** - the contracts offered. They are listed only where the terminal screen was opened at a Side
@@ -392,9 +397,10 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - The "Side Contracts" tab is the game's contracts view over contracts the plugin describes to it. What that view
   shows besides the text is borrowed from a contract of the game's own (the giver's badge and the stage named
   under it), and its colonization bar is the game's. The picture at the top is the contract's own
-  (`Content\Kemik\Station1Banner.png`, made by `Art\banner.py`): for now a model of the research station drawn
-  from its blocks as plain boxes, not a photograph. A screenshot saved as `assets\pictures\Station1.png` (or
-  .jpg) takes its place the next time `Art\blocks.ps1` runs - the middle of it, 8 wide to 3 high. Seen in the
+  (`Content\Kemik\Station1Banner.png`, made by `Art\banner.py`): the author's screenshot of the research
+  station, `assets\pictures\Station1.png` - a strip of it 8 wide to 3 high, placed so that the sun over the hills
+  is in it and the frame counter in the corner is not (`crop=0.21` in `Art\blocks.ps1`). Without such a file the
+  picture is a model of the station drawn from its blocks as plain boxes. Seen in the
   game (2027-01-02): the tab opens with F on the display and "looks very good". Whether the objective is tracked is
   not kept in the saved game (it is tracked again after loading).
 - The Side Contracts terminal's place is worked out blind: Dustspire Junction is part of the game's world file,
@@ -1367,3 +1373,44 @@ Is it your intention to have that first research station built only when the pla
 - Checked without the game: the contract's 92 checks, the containment centre's 63 + 41, the full regression, and
   the game's definitions with the plugin (25 features on; the window's section; the contract's picture resolves
   to the file; the checks above).
+
+### Prompt 25
+
+The kiosk is still not fixed.  Lettering and keyboard do not show up.  Interaction area is correct, however.
+
+Buttons all work correctly now.
+
+I tried the development option for the second station.  It put the objective marker 300m away, then when I tried to approach it--it crashed the game.
+
+### Response 25 (summary)
+
+- Kiosk: I was wrong last round. The lettering was not too close to the cabinet; my converter spoiled the
+  pieces' picture coordinates. A picture that fills its piece from edge to edge has corners at exactly 1.0, and
+  `Art\kemik.py` folded 1.0 back to 0.0 - so the header, the display, the keyboard and the strip each showed one
+  column of their picture (the display came out black, which looked intended). Found by drawing the converted
+  file itself (`Art\meshlook.py`, now in the repository) instead of Blender's view of the model: the drawing
+  before the fix shows what the game showed, the drawing after it shows "Side Contracts", the contract board on
+  the display, the keyboard and "SERVICE TERMINAL". Not yet seen in the game.
+- The crash (from the logs): 2 s after Shift + Numpad Decimal the rock for the containment centre began to rise
+  380 m ahead (the log and the note say 380; the marker is the middle of a building 120 m long). 2 s into that
+  the game complained "RenderModelEntity not initialized - signal received when entity is out of scene"
+  (`PlanetFloraEntityRenderComponent.OnFractureIntegrityChanged`) and 30 ms later its drawing thread stopped with
+  "KeyNotFoundException: EntityMaterialsComponent" in `SetPartVisibility`. Read in the game's code: a tree that
+  is a thing of its own (one that was knocked about before) is broken at once when the ground it stands in
+  changes, and every client is told - also one where that tree is not in the scene and has no model; the game
+  then hides the parts of a model that is not there. The plugin's raised rock was the change of ground. Which tree
+  it was, and what had made it a thing of its own, the logs do not say.
+- The fix: a 26th feature, "A plant broken out of sight does not stop the game" (`Game\Plants.cs`): the game's
+  step is left out exactly when the plant has no model in the scene (logged once when it happens). It cannot be
+  tried without the game; what is checked is that the hook is found in the game's code.
+- Also in that log: one block broke off the containment centre a second after it was put up - the circuit breaker
+  in the power room, put with its back to the room instead of the wall. Turned round. New check (`Plan.Loose`,
+  from the sides on which each block's definition has mount points, now in `Blocks.cs`): every block of a station
+  holds on to the rest - both stations pass, and the check fails on the old mistake.
+- The tab's picture: your screenshot `assets\pictures\Station1.png` was there, so it is the picture now. Two
+  faults of mine on the way: it came out washed out (the converter brightened a picture that needed no
+  brightening) and the strip cut the sun off. Both mended; the strip now keeps the sun and leaves the frame
+  counter out.
+- Checked without the game: the contract's 92 checks, the containment centre's 65 + 41, the yard's 21, the full
+  regression (no line differs), and the game's definitions with the plugin (26 features on, no failure).
+  Not seen in the game: the containment centre, the kiosk's pictures, the tab's picture.

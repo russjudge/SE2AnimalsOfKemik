@@ -56,6 +56,53 @@ public sealed class Plan
         return new Vector3I(local.X * r.X + local.Y * u.X - local.Z * f.X, local.X * r.Y + local.Y * u.Y - local.Z * f.Y, local.X * r.Z + local.Y * u.Z - local.Z * f.Z);
     }
 
+    /// <summary>The blocks that do not hold on to the rest: in the game they would break off as a grid of their own
+    /// and fall. Two blocks whose cells touch are joined where each has a side it can be held by towards the other
+    /// (Blocks.Kind.Held - by whole sides, which is coarser than the game's own mount points, but finds a block that
+    /// is put with its back to the room instead of the wall).</summary>
+    public List<Part> Loose()
+    {
+        var owner = new Dictionary<Vector3I, int>();
+        var sides = new List<HashSet<Vector3I>>();
+        var cells = new List<List<Vector3I>>();
+        for (int i = 0; i < Parts.Count; i++)
+        {
+            var part = Parts[i];
+            var kind = Blocks.All[part.Block];
+            var held = new HashSet<Vector3I>();
+            foreach (char c in kind.Held)
+                held.Add(Turn(Way(c switch { 'F' => Dir.Forward, 'B' => Dir.Backward, 'L' => Dir.Left, 'R' => Dir.Right, 'U' => Dir.Up, _ => Dir.Down }), part.Forward, part.Up));
+            sides.Add(held);
+            var mine = new List<Vector3I>();
+            foreach (var b in kind.Boxes)
+                for (int x = b[0]; x <= b[3]; x++)
+                    for (int y = b[1]; y <= b[4]; y++)
+                        for (int z = b[2]; z <= b[5]; z++)
+                        {
+                            var c = part.At + Turn(new Vector3I(x, y, z), part.Forward, part.Up);
+                            mine.Add(c);
+                            owner[c] = i;
+                        }
+            cells.Add(mine);
+        }
+        var root = new int[Parts.Count];
+        for (int i = 0; i < root.Length; i++) root[i] = i;
+        int Find(int a) { while (root[a] != a) a = root[a] = root[root[a]]; return a; }
+        Vector3I[] ways = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
+        for (int i = 0; i < Parts.Count; i++)
+            foreach (var c in cells[i])
+                foreach (var w in ways)
+                    if (owner.TryGetValue(c + w, out int o) && o != i && sides[i].Contains(w) && sides[o].Contains(-w))
+                        root[Find(i)] = Find(o);
+        var size = new Dictionary<int, int>();
+        for (int i = 0; i < root.Length; i++) size[Find(i)] = size.GetValueOrDefault(Find(i)) + 1;
+        int main = -1, most = 0;
+        foreach (var (k, n) in size) if (n > most) (main, most) = (k, n);
+        var loose = new List<Part>();
+        for (int i = 0; i < root.Length; i++) if (Find(i) != main) loose.Add(Parts[i]);
+        return loose;
+    }
+
     /// <summary>Puts a block so that the low corner of all it fills, turned, is at that cell. Returns where its own
     /// middle came to be.</summary>
     public Vector3I Put(string block, int x, int y, int z, Dir forward = Dir.Forward, Dir up = Dir.Up, float build = 1, string tag = "")
@@ -485,7 +532,7 @@ public static class Stations
         p.Put("Battery250", 2, L, -39, South, tag: "battery");
         p.Put("Battery250", 2, L, -28, South, tag: "battery");
         p.Put("OxygenTank150", 12, L, -39);
-        p.Put("CircuitBreaker", 14, 5, -1, South);
+        p.Put("CircuitBreaker", 14, 5, -1);      // (looking north into the room: its back, where it is held, to the wall)
         p.Put("CargoContainer250", 2, L, 58, tag: "cargo_store");
         p.Put("Crate100", 13, L, 64);
         p.Put("Crate100", 13, L, 60);

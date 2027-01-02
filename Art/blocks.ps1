@@ -24,7 +24,7 @@ $look = Join-Path $env:TEMP 'animals-of-kemik'; New-Item -ItemType Directory -Fo
 & $Blender -b --factory-startup -t 3 --python-exit-code 1 --python kemik.py -- Desk $look *> "$look\Desk.log"; if ($LASTEXITCODE) { throw "the terminal's model failed: see $look\Desk.log" }
 # The contract's picture in the terminal's "Side Contracts" tab: the author's, assets\pictures\Station1.png, if there is one;
 # else a model of the research station's blocks (build\Station1.json).
-& $Blender -b --factory-startup --python-exit-code 1 --python banner.py -- Station1 $content $look | Select-String '^BANNER|Error|Traceback|^\s+File '; if ($LASTEXITCODE) { throw 'banner.py failed' }
+& $Blender -b --factory-startup --python-exit-code 1 --python banner.py -- Station1 $content $look crop=0.21 | Select-String '^BANNER|Error|Traceback|^\s+File '; if ($LASTEXITCODE) { throw 'banner.py failed' }
 python content.py; if ($LASTEXITCODE) { throw 'content.py failed' }
 python stride.py build\Windmare.anim ..\Content\Kemik\Windmare.anim; if ($LASTEXITCODE) { throw 'stride.py failed' }      # (content.py copies the short stride over it)
 $kiosk = Get-Content build\Kiosk.json -Raw | ConvertFrom-Json; $inv = [Globalization.CultureInfo]::InvariantCulture

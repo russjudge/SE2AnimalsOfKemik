@@ -256,7 +256,10 @@ def main(name, preview):
             if not sel.any(): continue
             kind, i = where.get(mn, ('plain', 0))
             if kind == 'tile':
-                u = uvc[sel]; u = u - np.floor(u); u = np.clip(u, .5 / T, 1 - .5 / T)
+                # (a picture that is laid out more than once is folded back into its tile - but not one that reaches
+                # exactly to its edge: 1.0 folded back is 0.0, and a piece that spans its whole picture, as a label
+                # or a screen does, was left with its far corners on the near edge: a smear where its picture should be)
+                u = uvc[sel]; u = np.where((u >= 0) & (u <= 1), u, u - np.floor(u)); u = np.clip(u, .5 / T, 1 - .5 / T)
                 uvc[sel] = (u + [i % grid, i // grid]) / grid
             elif kind == 'plain':
                 uvc[sel] = [((len(tiles) % grid) * T + (i % cells + .5) * cell) / S, ((len(tiles) // grid) * T + (i // cells + .5) * cell) / S]

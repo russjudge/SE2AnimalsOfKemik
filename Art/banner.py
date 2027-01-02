@@ -1,10 +1,11 @@
 """The picture of a side contract in the terminal's "Side Contracts" tab: <Content/Kemik>/<Name>Banner.png, 1840 x 690
 as the game's own contract banners are (which are DDS files named .png). Run in Blender:
-    blender -b --factory-startup --python banner.py -- <Name> <Content/Kemik folder> [look folder]
+    blender -b --factory-startup --python banner.py -- <Name> <Content/Kemik folder> [look folder] [crop=0..1]
 
 Where it comes from, the first that is there:
-  assets\\pictures\\<Name>.png (or .jpg)   a picture of the author's - a screenshot of the place; the middle of it is
-                                          taken, as wide as the banner is
+  assets\\pictures\\<Name>.png (or .jpg)   a picture of the author's - a screenshot of the place; a strip of it is
+                                          taken, as wide as the banner is: its middle, or with "crop=0.2" a fifth
+                                          of what is left over cut from the top and the rest from the bottom
   build\\<Name>.json                      the station's own blocks as boxes (written by the scratch test "boxes" from
                                           Station.cs: cells of 0.25 m, x right, y up, z back) - drawn as a model of
                                           the station on Kemik's ground. Not a photograph: every block is a plain box.
@@ -15,6 +16,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ASSETS = os.path.join(HERE, '..', 'assets'); BUILD = os.path.join(HERE, 'build')
 args = sys.argv[sys.argv.index('--') + 1:]
+CROP = float(next((a[5:] for a in args if a.startswith('crop=')), .5)); args = [a for a in args if not a.startswith('crop=')]
 NAME, OUT = args[0], args[1]; LOOK = args[2] if len(args) > 2 else None
 W, H = 1840, 690
 
@@ -61,14 +63,16 @@ if own:
     im = bpy.data.images.load(own); w, h = im.size
     # the middle of it, in the banner's proportions, then to the banner's size
     cw, ch = (w, round(w * H / W)) if w * H <= h * W else (round(h * W / H), h)
-    px = pixels(im); y0, x0 = (h - ch) // 2, (w - cw) // 2; px = px[y0:y0 + ch, x0:x0 + cw]
+    px = pixels(im); y0, x0 = round((h - ch) * CROP), (w - cw) // 2; px = px[y0:y0 + ch, x0:x0 + cw]
     ys = ((np.arange(H) + .5) * ch / H).astype(int); xs = ((np.arange(W) + .5) * cw / W).astype(int)
     if ch >= 2 * H:      # (much larger: every pixel the mean of those it stands for)
         k = ch // H; px = px[:H * k, :cw // k * k].reshape(H, k, cw // k, k, 4).mean((1, 3)); xs = ((np.arange(W) + .5) * px.shape[1] / W).astype(int); ys = np.arange(H)
     px = px[ys][:, xs].copy(); px[..., 3] = 1
-    # (Blender gives a picture's colours as linear light)
-    px[..., :3] = np.where(px[..., :3] <= .0031308, px[..., :3] * 12.92, 1.055 * np.clip(px[..., :3], 1e-9, None) ** (1 / 2.4) - .055)
-    print(f'BANNER {NAME}: from {os.path.basename(own)} ({w} x {h}), its middle {cw} x {ch}')
+    # (An ordinary picture's numbers are as they are stored, which is what the banner wants; only a picture of
+    # floating-point numbers - .exr, .hdr - is linear light and has to be turned.)
+    if im.is_float:
+        px[..., :3] = np.where(px[..., :3] <= .0031308, px[..., :3] * 12.92, 1.055 * np.clip(px[..., :3], 1e-9, None) ** (1 / 2.4) - .055)
+    print(f'BANNER {NAME}: from {os.path.basename(own)} ({w} x {h}), {cw} x {ch} of it, {round((h - ch) * CROP)} rows under its top')
 else:
     boxes = json.load(open(os.path.join(BUILD, NAME + '.json')))
     mats = {}

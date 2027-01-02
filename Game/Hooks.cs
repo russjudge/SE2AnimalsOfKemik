@@ -36,7 +36,7 @@ namespace SE2AnimalsOfKemik.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!, Desk = null!, SideContracts = null!;
+    public static Feature Flora = null!, Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!, Desk = null!, SideContracts = null!;
 
     public static void Declare()
     {
@@ -70,6 +70,7 @@ internal static class Hooks
         Terrain = Feature.Define("Stations stand on rock raised for them", _ => { }, Quest);
         Desk = Feature.Define("Side Contracts terminal at Dustspire Junction", Sheets.Declare, Quest, View);
         SideContracts = Feature.Define("Side Contracts tab in the terminal screen", SideTab.Declare, Quest, View);
+        Flora = Feature.Define("A plant broken out of sight does not stop the game", Plants.Declare);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
