@@ -100,3 +100,12 @@
 - Saved line of the contract: a sixth part, the number of layers of the rise (0: none). A line of five parts (the version before) has its station taken down and put up anew.
 - Objective jingle: the audio player is taken from the client session's services (`Session.ExternalServices`), where the game's own notice has it.
 - The trap's description says two minutes (was: a minute).
+- New block "Side Contracts Terminal" (`Art\desk.py` makes the model, `Art\blockdefs.py` its definitions, `Content\Kemik\desk.txt`, `KemikDesk*.def`, `KemikDeskBlock.vrm`): a kiosk of 1 m by 1.75 m by 0.5 m, dark grey-green, its screen reading SIDE CONTRACTS. In no build menu; takes no damage.
+- Feature "Side Contracts terminal at Dustspire Junction" (`Game\Desks.cs`, `Game\Sheets.cs`): the plugin puts the terminal up at Dustspire Junction - against the outside wall beside the station's lowest door that leads out of doors, found with lines cast through the game's physics - as a grid of its own that is kept in the saved game. F on it opens a dialog of the game's own with the contract's text: Accept / Close, and once accepted what is done, what is to do and how far it is, with Close / Abandon (Abandon asks once more). The contract's text can so be read again at any time.
+- Shift + Numpad 6 puts the Side Contracts terminal against the wall you look at (moves it if it stands elsewhere).
+- Numpad 6 at the station's own contract terminal accepts the contract only where no Side Contracts terminal stands.
+- The plugin writes what is built at Dustspire Junction to `dustspire-junction-blocks.txt` beside its log (once per world, when the player is there).
+- Research station: the screen's two buttons are swapped - previous page is the left one as you stand before them, next page the right one (and their timers with them).
+- Research station: the landing pad is 20 m by 20 m (was 10 m by 10 m), its middle in line with the walkway, nine beacon lights; 168 blocks in all; the rise of rock under it has a top of 46 m by 28 m.
+- Saved line of the contract: a seventh part, the station's plan (3). A station of an earlier plan is taken down and put up anew once the player is more than 300 m away and nothing that is not the plugin's stands near it.
+- `Art\kemik.py`: models with fewer than four moving parts are written with four weights to a vertex (the terminal has two).

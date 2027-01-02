@@ -55,8 +55,15 @@ internal sealed class Works(Session server)
             Log.Write($"\"{f.Plan.Name}\" is gone before its lockers were filled.");
     }
 
-    private static string Name(int site) => site == 1 ? Stations.FirstName : "Kemik station " + site;
-    private Plan PlanOf(int site) => _plans.TryGetValue(site, out var p) ? p : _plans[site] = Stations.First();
+    /// <summary>Site 0 is the Side Contracts terminal at Dustspire Junction; 1 the research station.</summary>
+    private static string Name(int site) => site == 0 ? Stations.DeskName : site == 1 ? Stations.FirstName : "Kemik station " + site;
+    private Plan PlanOf(int site) => _plans.TryGetValue(site, out var p) ? p : _plans[site] = site == 0 ? Stations.Desk() : Stations.First();
+
+    /// <summary>A grid of that name is the plugin's own: a station or its wreckage, the terminal, a Windmare's box,
+    /// the box that keeps the saved game's line.</summary>
+    public static bool Ours(string name) =>
+        name == Stations.DeskName || name.StartsWith(Stations.FirstName, StringComparison.Ordinal) || name.StartsWith("Kemik station ", StringComparison.Ordinal)
+        || name is Bodies.SaddleName or Bodies.BodyName or Bodies.VesselName || name.StartsWith(Bodies.KeepName, StringComparison.Ordinal);
 
     private static Base6Directions.Direction Way(Dir d) => d switch
     {
@@ -249,11 +256,11 @@ internal sealed class Works(Session server)
                 {
                     if (++_wireTries <= 4)
                         return 0;
-                    // The first plan (no timers; its "next" button where "previous" is now, nothing where "next" is):
+                    // The first plan (no timers; its one button where "next" is now, nothing where "previous" is):
                     // that one is renewed. Anything else - blocks ground off, shot off - is left as the player has it.
                     var parts = plan.Parts;
                     Entity? At(string tag) => parts.FirstOrDefault(p => p.Tag == tag) is { Block: not null } part ? blocks.GetBlock(part.Cell) : null;
-                    bool first = At("timer_next") == null && At("timer_prev") == null && At("next") == null && At("prev") is { } old && BlockToolbarServerComponent.TryGetAt(old, 0) != null;
+                    bool first = At("timer_next") == null && At("timer_prev") == null && At("prev") == null && At("next") is { } old && BlockToolbarServerComponent.TryGetAt(old, 0) != null;
                     Log.Write(first ? $"\"{plan.Name}\" is of the first plan: no timers for its buttons." : $"\"{plan.Name}\": a button or its timer is missing; the buttons that are left are worked by looking at them and the key for using things.");
                     return first ? -1 : -2;
                 }

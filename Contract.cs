@@ -31,13 +31,19 @@ public interface IMission
     /// <summary>Rock is raised into that shape for a station to stand on - a part of it with every asking, until
     /// it says so. 0: still at it. 1: done, the rock is there. -1: it can't be, or the rock is not there afterwards.</summary>
     int Shape(Mesa mesa);
+    /// <summary>Where the Side Contracts terminal stands, if it does: the middle of its foot, which way its screen
+    /// looks, and its up.</summary>
+    (Vector3D At, Vector3 Forward, Vector3 Up)? Desk { get; }
+    /// <summary>Something that is not the plugin's - a ship, a rover, a base - is within so many metres of a place.</summary>
+    bool Busy(Vector3D at, double within);
 }
 
 /// <summary>What the player is sent to: the words of the objective and where its marker is.</summary>
 public sealed record Goal(string Text, Vector3D At);
 
 /// <summary>
-/// The contract "Animal Research Station", as far as it is built: offered at Dustspire Junction; accepted, the first
+/// The contract "Animal Research Station", as far as it is built: offered at the Side Contracts terminal of Dustspire
+/// Junction (using it shows what the contract is and how far it has come, and takes "accept" and "abandon"); accepted, the first
 /// station is put on Kemik 20 km or more from there and marked ("Investigate research station"); with one of its
 /// datapads read the next place is marked, 10 km or more further on ("Investigate containment center"). Plain code:
 /// it asks the game through <see cref="IMission"/>, is told the time, and writes itself into one line for the save.
@@ -53,7 +59,11 @@ public sealed class Contract(IMission world, Action<string> log)
     public Vector3D? Site2 { get; private set; }
     public int Page { get; private set; }
 
-    public const int Next = -900001, Prev = -900002, Specimen = -900010;
+    public const int Next = -900001, Prev = -900002, Specimen = -900010, DeskId = -900020;
+    /// <summary>Which plan the research station was put up by (<see cref="Stations.FirstPlan"/>).</summary>
+    private int _planVersion;
+    private bool _saidStale, _saidBusy;
+    private double _staleChecked = -100;
     private (Vector3D At, Vector3 Forward, Vector3 Up)? _pose;
     private bool _screened, _told, _arrived, _failed, _renewed;
     /// <summary>The station's buttons: 1 the game works them, -1 they are worked by looking at them (<see cref="Aim"/>), 0 not known yet.</summary>
@@ -102,7 +112,7 @@ public sealed class Contract(IMission world, Action<string> log)
     private static string P(Vector3D? v) => v is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.X:0.#},{p.Y:0.#},{p.Z:0.#}") : "";
 
     /// <summary>For the saved game: "" while nothing has happened.</summary>
-    public string Keep() => Stage == 0 ? "" : $"k{Stage};{P(Origin)};{P(Site1)};{P(Site2)};{(Built ? 1 : 0)};{_steps}";
+    public string Keep() => Stage == 0 ? "" : $"k{Stage};{P(Origin)};{P(Site1)};{P(Site2)};{(Built ? 1 : 0)};{_steps};{_planVersion}";
 
     public void Restore(string part)
     {
@@ -120,6 +130,9 @@ public sealed class Contract(IMission world, Action<string> log)
             // taken down and put up anew - on a fresh accept it took a broken-off piece for the station.)
             Built = bits.Length > 5 && bits[4] == "1";
             _steps = bits.Length > 5 ? Math.Clamp(int.Parse(bits[5], CultureInfo.InvariantCulture), 0, MaxSteps) : 0;
+            // (A line of six parts is of the plan with the small landing pad.)
+            _planVersion = bits.Length > 6 ? int.Parse(bits[6], CultureInfo.InvariantCulture) : 2;
+            (_saidStale, _saidBusy, _staleChecked) = (false, false, -100);
             (_pose, _screened, _told, Rise, _job, _riseAsked) = (null, false, true, null, null, false);
             _left.Clear();
             if (bits.Length == 5 && bits[4] == "1")
@@ -149,8 +162,11 @@ public sealed class Contract(IMission world, Action<string> log)
             return;
         if (Stage == 0)
         {
-            // Offered to a player on foot at the terminal.
-            Board.Offer = view.OnFoot && world.Terminal is { } t && Vector3D.Distance(t, view.At) < 6;
+            // Offered at the Side Contracts terminal (see Aim and Use). Where that one does not stand: to a player
+            // on foot at the station's own contract terminal, with the plugin's key.
+            // (And at the Side Contracts terminal itself where its dialog can't be shown.)
+            Board.Offer = view.OnFoot && (world.Desk is { } desk ? Board.DeskPlain && Vector3D.Distance(desk.At, view.At) < 6
+                : world.Terminal is { } t && Vector3D.Distance(t, view.At) < 6);
             Board.Goal = null;
             world.Read();   // (what was read before the contract does not count)
             return;
@@ -181,6 +197,27 @@ public sealed class Contract(IMission world, Action<string> log)
         double far = Vector3D.Distance(site, view.At);
         // The station is put up as soon as its place is known - it is there to be seen from far off - and found
         // again after loading. (The ground's height is the planet's own figure, the same at any distance.)
+        // A saved game's station of an earlier plan is put up anew - not under the player's feet, nor under a ship.
+        if (Built && _planVersion < Stations.FirstPlan && _job == null)
+        {
+            if (far > 300)
+            {
+                // (Whether something stands there is asked every few seconds, not every tick.)
+                if (_now - _staleChecked > 3 && !Waits(site))
+                {
+                    log("The research station is of an earlier plan (a smaller landing pad): it is taken down and put up anew.");
+                    world.Raze(1);
+                    Leave();
+                    (_pose, _screened, _checked, Built, _wired, _wiredAt) = (null, false, -100, false, 0, -100);
+                }
+            }
+            else if (!_saidStale)
+            {
+                _saidStale = true;
+                log("The research station is of an earlier plan: it is put up anew once the player and whatever they came in are away from it.");
+                Board.Notes.Enqueue("This research station is of an earlier plan. It is rebuilt, with its larger landing pad, once you and your ship are away from it.");
+            }
+        }
         if (_job is { } job)
         {
             // The rock under it is raised a part with every tick; the station goes up when it is all there.
@@ -254,9 +291,40 @@ public sealed class Contract(IMission world, Action<string> log)
         return pose.At + r * local.X + u * local.Y - f * local.Z;
     }
 
-    /// <summary>A button of the screen the player looks at from up close, or null.</summary>
+    /// <summary>Something that is not the plugin's stands at the old station (asked every few seconds, said once).</summary>
+    private bool Waits(Vector3D site)
+    {
+        _staleChecked = _now;
+        if (!world.Busy(site, 80))
+            return false;
+        if (!_saidBusy)
+            log("The research station is of an earlier plan, and something that is not the plugin's stands at it (a ship, a rover, a base): it is put up anew when that is away.");
+        _saidBusy = true;
+        return true;
+    }
+
+    /// <summary>The player, on foot, looks at the Side Contracts terminal from up close.</summary>
+    private bool AtDesk(PlayerView view)
+    {
+        if (!view.OnFoot || world.Desk is not { } desk || Vector3D.Distance(desk.At, view.Eyes) > 6)
+            return false;
+        // (It is 1 m wide and 1.75 m high: three places up its middle, each with half a metre around it.)
+        foreach (double up in new[] { .4, .9, 1.4 })
+        {
+            var to = desk.At + (Vector3D)desk.Up * up - view.Eyes;
+            double along = Vector3D.Dot(to, view.Look);
+            if (along is > .2 and < 3.5 && (to - (Vector3D)view.Look * along).Length() < .5)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>What of the contract's the player looks at from up close - the Side Contracts terminal, a button of
+    /// the station's screen - or null.</summary>
     public Aim? Aim(PlayerView view)
     {
+        if (AtDesk(view))
+            return new Aim(DeskId, "desk");
         // (Where the game works the buttons itself, they are the game's to point at.)
         if (_pose is not { } pose || _wired >= 0 || !view.OnFoot || Vector3D.Distance(pose.At, view.At) > 40)
             return null;
@@ -274,8 +342,33 @@ public sealed class Contract(IMission world, Action<string> log)
     /// <summary>The key for using things, on one of the contract's own.</summary>
     public void Use(int id)
     {
-        if (_wired < 0)
+        if (id == DeskId)
+            Open();
+        else if (_wired < 0)
             Turn(id);
+    }
+
+    /// <summary>The Side Contracts terminal is used: what the contract is and how far it has come, to read as
+    /// often as wanted; with it the way to accept it or, once accepted, to abandon it.</summary>
+    private void Open()
+    {
+        if (Stage == 0)
+        {
+            Board.Sheets.Enqueue(new Sheet(Lore.Desk, Lore.Sheet(0, null), "Accept", "Close", Ask.ContractAccept, null));
+            return;
+        }
+        var goal = Stage == 1 ? Site1 : Site2;
+        double? far = goal is { } g && world.Desk is { } desk ? Vector3D.Distance(g, desk.At) : null;
+        Board.Sheets.Enqueue(new Sheet(Lore.Desk, Lore.Sheet(Stage, far), "Close", "Abandon", null, Ask.ContractAbandonAsk));
+    }
+
+    /// <summary>The contract is as new: nothing accepted, the research station gone.</summary>
+    private void Reset()
+    {
+        (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
+        world.Raze(1);
+        Leave();
+        (_pose, _screened, _failed, _wired, _wiredAt) = (null, false, false, 0, -100);
     }
 
     private void Turn(int id)
@@ -292,12 +385,20 @@ public sealed class Contract(IMission world, Action<string> log)
     {
         switch (what)
         {
-            case Ask.ContractAccept when Stage == 0 && Board.Offer:
-                Accept(world.Terminal ?? view.At);
+            case Ask.ContractAccept when Stage == 0 && (Board.Offer || world.Desk is { } desk && Vector3D.Distance(desk.At, view.At) < 12):
+                Accept(world.Desk?.At ?? world.Terminal ?? view.At);
+                break;
+            case Ask.ContractAbandonAsk when Stage >= 1:
+                Board.Sheets.Enqueue(new Sheet("Abandon the contract?", $"{Lore.Title}\n\nWhat was put up for it is taken down, and what you have done in it is lost. The contract is offered here again.", "Keep it", "Abandon", null, Ask.ContractAbandon));
+                break;
+            case Ask.ContractAbandon when Stage >= 1:
+                log($"The contract \"{Lore.Title}\" is abandoned at step {Stage}.");
+                Reset();
+                Board.Notes.Enqueue($"Contract abandoned: {Lore.Title}.");
                 break;
             case Ask.ContractNext when Stage == 0:
                 log("Test key: the contract is accepted from where the player is.");
-                Accept(world.Terminal ?? view.At);
+                Accept(world.Desk?.At ?? world.Terminal ?? view.At);
                 break;
             case Ask.ContractNext when Stage == 1:
                 log("Test key: as if a datapad had been read.");
@@ -307,10 +408,7 @@ public sealed class Contract(IMission world, Action<string> log)
                 break;
             case Ask.ContractNext:
                 log("Test key: the contract is as new again, the research station taken down.");
-                (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
-                world.Raze(1);
-                Leave();
-                (_pose, _screened, _failed, _wired, _wiredAt) = (null, false, false, 0, -100);
+                Reset();
                 Board.Notes.Enqueue($"Contract \"{Lore.Title}\": reset.");
                 break;
             case Ask.ContractNear when Stage >= 1 && world.Kemik:
@@ -397,9 +495,10 @@ public sealed class Contract(IMission world, Action<string> log)
             if (!world.Ground(p, out var g))
                 continue;
             double lo = double.MaxValue, hi = double.MinValue;
-            for (int x = -3; x <= 3; x++)
-                for (int z = -2; z <= 2; z++)
-                    if (world.Ground(g + east * (x * 5.0) + north * (z * 5.0), out var s))
+            // (As far out as the station with its landing pad reaches: 24 m east and west, 15 m north and south.)
+            for (int x = -4; x <= 4; x++)
+                for (int z = -3; z <= 3; z++)
+                    if (world.Ground(g + east * (x * 6.0) + north * (z * 5.0), out var s))
                     {
                         double h = Vector3D.Dot(s - g, up);
                         (lo, hi) = (Math.Min(lo, h), Math.Max(hi, h));
@@ -519,6 +618,7 @@ public sealed class Contract(IMission world, Action<string> log)
         {
             var mesa = shaped ? lay.Mesa : null;
             (_pose, _screened, Built, _wired, _wiredAt, Rise, _steps, _riseAsked) = (pose, false, true, 0, _now, mesa, mesa?.Steps ?? 0, true);
+            _planVersion = Stations.FirstPlan;
             log(mesa != null
                 ? $"The research station is put up: {plan.Parts.Count} blocks on a rise of rock made for it - its top {mesa.HalfX * 2:0} m by {mesa.HalfZ * 2:0} m, {MesaHeight:0.0} m above the highest ground under it and {lay.High + MesaHeight - lay.Low:0.0} m above the lowest around, its sides {mesa.Steps * MesaRun:0} m wide."
                 : $"The research station is put up on the ground as it is: {plan.Parts.Count} blocks ({props} of them props under the floor), the ground under it {lay.Top - lay.Heights.Values.Min():0.0} m from highest to lowest.");

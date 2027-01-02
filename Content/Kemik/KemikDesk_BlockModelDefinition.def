@@ -1,0 +1,91 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.51",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.51"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.Models.BlockModelComponentDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30508",
+    "Model": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30540",
+    "Dummies": {
+      "$DeltaEncoded": true,
+      "Keys": [
+        "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40560"
+      ],
+      "Changed": [
+        {
+          "Kind": "Insert",
+          "Index": 0,
+          "Value": {
+            "Name": "ParticleEffects",
+            "Transform": {
+              "Transform": {
+                "Position": {
+                  "X": 0.125,
+                  "Y": 0.0,
+                  "Z": 0.125
+                },
+                "Orientation": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": 0,
+                  "W": 1
+                }
+              },
+              "EulerHint": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              }
+            },
+            "Scale": {
+              "X": 1,
+              "Y": 1,
+              "Z": 1
+            },
+            "Type": "e9f28118-a0cf-4c6c-b6ad-2e0719e6cf5a",
+            "SupportingFracture": null,
+            "HighlightSection": null
+          }
+        }
+      ],
+      "Removed": []
+    },
+    "FractureModel": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30540",
+    "DamagedModel": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30540",
+    "BuildProgressModels": [
+      {
+        "Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40510",
+        "Value": {
+          "BuildRatioLowerBound": 0,
+          "Model": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30540",
+          "PartChanges": {
+            "_data": [
+              {
+                "Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40518",
+                "Value": {
+                  "MeshPart": "KemikDeskBlock",
+                  "ShowPart": true,
+                  "SetMaterial": "03a61f23-40d5-48bf-9fed-f9df6540fdf3",
+                  "ResetToSkinMaterial": false,
+                  "ApplyOnlyWhenDamaged": false
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Key": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40511",
+        "Value": {
+          "BuildRatioLowerBound": 0.6,
+          "Model": "{G}b3e51f70-6a2c-4c1d-8e0f-5d94a7c30540",
+          "PartChanges": {
+            "_data": []
+          }
+        }
+      }
+    ]
+  }
+}

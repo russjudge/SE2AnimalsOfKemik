@@ -216,7 +216,7 @@ internal sealed class ServerSide : ISurroundings
     /// Kemik). What it has come to is written down with the animals' line, after a '#'.</summary>
     private void Quest()
     {
-        _mission.Tick();
+        _mission.Tick(_view);
         if (!_questRestored)
         {
             _questRestored = true;
@@ -225,7 +225,11 @@ internal sealed class ServerSide : ISurroundings
             _questMark = _contract.Mark;
         }
         while (Board.Deeds.TryDequeue(out var deed))
-            if (_view != null)
+            if (_view == null)
+                continue;
+            else if (deed == Ask.DeskHere)
+                _mission.DeskHere(_view);
+            else
                 _contract.Order(deed, _view);
         _contract.Step(_view, Zoo.Dt);
         if (_contract.Props.Count != Board.Props.Count || _contract.Props.Count > 0)
@@ -549,6 +553,35 @@ internal sealed class ServerSide : ISurroundings
         double within = Math.Min(best?.Far ?? length, 32);
         Hooks.Rocks.Run(() => rock = _woods.Cast(from, (Vector3)way, within));
         return rock ?? best;
+    }
+
+    /// <summary>The first thing the game's physics has on a line, whatever it is - but not a person, a Windmare's
+    /// box or the plugin's own terminal: how far, which way its surface faces, and whether it is something built that
+    /// stands still (a block of a station) and not the ground or a ship. Null: nothing, or no physics to ask.</summary>
+    public (double Far, Vector3 Normal, bool Built)? Cast(Vector3D from, Vector3D way, double length)
+    {
+        if (_physics == null)
+            return null;
+        var start = from;
+        double gone = 0;
+        for (int i = 0; i < 6 && length - gone > .05; i++)
+        {
+            using Buffer<SweepQueryHit, Inline4<SweepQueryHit>> hits = default;
+            var ray = new RayCastArgs(in start, (Vector3)way * (float)(length - gone));
+            _physics.CastRay(hits, in ray, CollisionPreset.Closest);
+            if (hits.Count == 0)
+                return null;
+            var hit = hits[0];
+            double far = Vector3D.Distance(hit.Position, start);
+            var entity = Entity.TryGetFromDataEntity(new DEntityContext(_session.Scene, hit.Body));
+            var grid = entity?.TryGet<CubeGridComponent>() ?? entity?.GetTopLevelParent()?.TryGet<CubeGridComponent>();
+            // (Built: a grid that stands still - a station, a base. A ship that is parked there is in the way, no wall.)
+            if (!Ours(in hit) && grid?.DisplayName.RawText != Stations.DeskName)
+                return (gone + far, hit.Normal, grid?.Entity.TryGet<GridPhysicsComponent>() is { GridMotionType: BodyArgs.Motion.Static });
+            gone += far + .6;
+            start = from + way * gone;
+        }
+        return null;
     }
 
     private bool Ours(in SweepQueryHit hit)

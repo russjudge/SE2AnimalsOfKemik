@@ -149,7 +149,7 @@ internal sealed class Bodies(Session server)
         !(__instance.Entity?.TryGet<CubeGridComponent>() is { SpawnedFromSplit: false } grid && grid.DisplayName.RawText is { } name && Stands(name));
 
     /// <summary>A grid of the plugin's that is to stand where it was put: the keep box, a station of the contract.</summary>
-    internal static bool Stands(string name) => name.StartsWith(KeepName, StringComparison.Ordinal) || name == Stations.FirstName;
+    internal static bool Stands(string name) => name.StartsWith(KeepName, StringComparison.Ordinal) || name == Stations.FirstName || name == Stations.DeskName;
 
     /// <summary>False (the game's damage is skipped) only for the plugin's own two blocks.</summary>
     private static bool Spared(CubeBlockComponent block) => !(block?.Definition.Guid is { } kind && (kind == Content.SaddleBlock || kind == Content.BodyBlock || kind == Content.VesselBlock));

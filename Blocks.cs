@@ -43,5 +43,7 @@ public static class Blocks
         ["SlidingDoorNarrow250"] = new("SlidingDoorNarrow250", "2e420bd1-8a02-4680-901d-14655204c043", [[-4, 1, 0, 5, 10, 1]]),
         ["ArmorCubeLight50"] = new("ArmorCubeLight50", "632d7385-12b9-47a6-802a-a610d0cbd1e0", [[0, 0, 0, 1, 1, 1]]),
         ["Timer50"] = new("Timer50", "598c333c-06f0-4df7-9874-27cf3c586ff5", [[0, 0, 0, 1, 1, 1]]),
+        // (The plugin's own block: the Side Contracts terminal, Art\blockdefs.py.)
+        ["KemikDesk"] = new("KemikDesk", "b3e51f70-6a2c-4c1d-8e0f-5d94a7c30503", [[-1, -3, 0, 2, 3, 1]]),
     };
 }

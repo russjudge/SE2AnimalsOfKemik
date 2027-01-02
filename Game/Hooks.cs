@@ -30,11 +30,13 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Quest   - the contract "Animal Research Station": offered at Dustspire Junction, its stations put up on Kemik.
 ///   Pads    - opening one of the contract's datapads is noticed (without it only the test key moves the contract on).
 ///   Marker  - the contract's objective is a marker on the HUD.
+///   Desk    - the Side Contracts terminal at Dustspire Junction: found or put up there, and using it shows the contract
+///             in a dialog of the game's own (accept, read again, abandon).
 /// </summary>
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!, Desk = null!;
 
     public static void Declare()
     {
@@ -60,6 +62,7 @@ internal static class Hooks
         Pads = Feature.Define("Reading a datapad moves the contract on", Mission.Declare, Quest);
         Marker = Feature.Define("The contract's objective is marked", _ => { }, View, Quest);
         Terrain = Feature.Define("Stations stand on rock raised for them", _ => { }, Quest);
+        Desk = Feature.Define("Side Contracts terminal at Dustspire Junction", Sheets.Declare, Quest, View);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
@@ -67,7 +70,7 @@ internal static class Hooks
         ("summon", "Keyboard::Numpad2", Ask.Summon, "the next kind of animal, ahead of you (with Control: the Leviathan dives and comes up right in front of you)"),
         ("clear", "Keyboard::Numpad3", Ask.Clear, "all animals and things gone"),
         ("trap", "Keyboard::Numpad4", Ask.ThrowTrap, "three animal traps into your inventory (where they are not items: throws one)"),
-        ("use", "Keyboard::Numpad6", Ask.Use, "accept the contract at its terminal; else use what is near: pick up / put down a trap, dock it to a containment, open / close the containment (riding, staying and the saddle are on the game's key for using things, at the Windmare)"),
+        ("use", "Keyboard::Numpad6", Ask.Use, "accept the contract at the station's own contract terminal where no Side Contracts terminal stands (with Shift: the Side Contracts terminal goes against the wall you look at); else use what is near: pick up / put down a trap, dock it to a containment, open / close the containment (riding, staying and the saddle are on the game's key for using things, at the Windmare)"),
         ("containment", "Keyboard::Numpad9", Ask.PlaceContainment, "an animal containment and a saddle into your inventory (where they are not items: puts a containment in front of you)"),
         ("roam", "Keyboard::NumpadDecimal", Ask.Roam, "animals live on Kemik by themselves: on / off (with Control: the contract's next step, for testing; with Shift: the contract's objective 300 m ahead of you, for testing)"),
         ("drop", "Keyboard::D0", Ask.Drop, "put down the full trap or the containment you carry (the game's key for empty hands)"),
@@ -125,6 +128,11 @@ internal static class Hooks
                 // The contract's keys: they count wherever the player is.
                 if (Asks[i].What == Ask.Use && !off && !tie && Board.Offer && Quest.On)
                     Board.Deeds.Enqueue(Ask.ContractAccept);
+                else if (Asks[i].What == Ask.Use && tie && !off)
+                {
+                    if (Quest.On && Desk.On && !Board.Riding && !CursorShown())
+                        Board.Deeds.Enqueue(Ask.DeskHere);
+                }
                 else if (Asks[i].What == Ask.Roam && (off || tie))
                 {
                     if (Quest.On)

@@ -14,6 +14,28 @@ public static class Lore
     public const string Giver = "Dustspire Junction";
     public const int Credits = 10000;
     public const string Goal1 = "Investigate research station", Goal2 = "Investigate containment center";
+    public const string Desk = "Side Contracts";
+    public const string Reward = "10,000 credits, and access to manufacture the Windmare Saddle, the Animal Trap, the Animal Containment and the Synapsis Inhibitor Relay";
+
+    /// <summary>What the Side Contracts terminal says of the contract. stage 0: it is offered. Else: how far it has
+    /// come - what is done, what is to do now and, where that is known, how far away it is.</summary>
+    public static string Sheet(int stage, double? metres)
+    {
+        var text = new System.Text.StringBuilder(Title.ToUpperInvariant());
+        if (stage > 0)
+            text.Append("  -  accepted");
+        text.Append("\n\n").Append(Description);
+        if (stage > 0)
+        {
+            text.Append("\n");
+            if (stage > 1)
+                text.Append("\nDone: ").Append(Goal1);
+            text.Append("\nNow: ").Append(stage == 1 ? Goal1 : Goal2);
+            if (metres is { } far)
+                text.Append(far >= 1000 ? $" ({far / 1000:0.0} km from here)" : $" ({far:0} m from here)");
+        }
+        return text.Append("\n\nOffered by: ").Append(Giver).Append("\nReward: ").Append(Reward).Append('.').ToString();
+    }
 
     /// <summary>A datapad: an item of the game of its own (Art\paddefs.py writes its definition from this list's
     /// order: the GUIDs end in 0101, 0201, ...).</summary>

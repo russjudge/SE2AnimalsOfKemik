@@ -164,3 +164,47 @@ with open(os.path.join(OUT, "relay.txt"), "w", encoding="utf-8", newline="\n") a
     f.write("# GUID | file | the stock definition it is a copy of (or kind, group, density, material, file). Written by Art/blockdefs.py.\n")
     f.writelines(" | ".join(m) + "\n" for m in manifest)
 print(len(manifest), f"relay entries; {weight} kg of parts, mass curve {curve}")
+
+# ---------------------------------------------------------------- the Side Contracts terminal
+# Where the plugin's contracts are offered: a block of its own, put up by the plugin (Game/Desks.cs) and in no menu.
+# Made as the relay is, of the stock "powerable block"; 1 m wide, 1.75 m high, 0.5 m deep; nothing harms it.
+DESK_TITLE = "Side Contracts Terminal"
+DESK_ABOUT = "Contracts that are not on the station's own board are offered here. Not for building."
+DESK_MESH = "KemikDeskBlock"
+manifest = []
+kind, binding, server, client, server_comp, client_comp, block, model, recipe, density = (ours(0x500 + i) for i in range(1, 11))
+material, whole = ours(0x520), ours(0x540)
+write(binding, "KemikDesk.def", "VRage:Keen.VRage.Multiplayer.Data.PrefabBindingDefinitionObjectBuilder", {"ServerComposite": server_comp, "ClientPrefab": client}, P_BINDING)
+write(server, "KemikDesk_Server.def", PREFAB, {"_entity": {"Definition": server_comp, "ObjectBuilders": delta(P_SERVER_KEYS, [], [BREAKABLE])}}, P_SERVER)
+write(client, "KemikDesk_Client.def", PREFAB, {"_entity": {"Definition": client_comp, "ObjectBuilders": delta(P_CLIENT_KEYS, [], [BREAKABLE])}}, P_CLIENT)
+write(server_comp, "KemikDesk_ServerComposition.def", COMPOSITE, {"TagSlots": tags,
+      "Components": delta(P_SERVER_KEYS, [update(2, {"Definition": model}), update(3, {"Definition": block})], [BREAKABLE])}, P_SERVER_COMP)
+write(client_comp, "KemikDesk_ClientComposition.def", COMPOSITE, {"TagSlots": tags,
+      "Components": delta(P_CLIENT_KEYS, [update(3, {"Definition": model}), update(4, {"Definition": block}), update(5, {"Definition": EFFECTS_OF_CONTROL_PANEL})], [BREAKABLE])}, P_CLIENT_COMP)
+cells = 4 * 7 * 2
+curve = round((weight - 5) / (math.sqrt(cells) * math.log10(cells)), 3)
+write(density, "KemikDesk_DensityDefinition.def", BLOCKS + "CubeBlockDensityDefinitionObjectBuilder", {"MassCurveModifier": curve}, "density")
+write(block, "KemikDesk_PowerableBlockDefinition.def", BLOCKS + "PowerableBlockDefinitionObjectBuilder", {
+      "UIData": {"Name": DESK_TITLE, "Icon": ref(icon)}, "PlacerDefinition": STANDS_ON_ITS_BASE, "MountPointGeneratorSettings": {"Directions": "Down"},
+      "Density": density, "Recipe": recipe, "RecipeEfficiency": EFFICIENCY, "BlockKind": kind, "PCU": 1,
+      "Fragility": TOUGH, "DeformationResistance": 1.0, "DestructionThreshold": 0.0,
+      "ConsumedResource": {"Type": ELECTRICITY, "Amount": 0.001}}, P_BLOCK)
+part = lambda n, show, look: {"Key": key(n), "Value": {"MeshPart": DESK_MESH, "ShowPart": show, "SetMaterial": look, "ResetToSkinMaterial": False, "ApplyOnlyWhenDamaged": False}}
+write(model, "KemikDesk_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
+      "Model": ref(whole),
+      "Dummies": delta([key(0x560)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.0, 0.125), xyz(1, 1, 1), None))], []),
+      "FractureModel": ref(whole), "DamagedModel": ref(whole),
+      "BuildProgressModels": [step(0x510, 0, [part(0x518, True, RAW)]), step(0x511, 0.6, [])]}, P_MODEL)
+write(recipe, "KemikDesk_CubeBlockRecipeDefinition.def", BLOCKS + "CubeBlockRecipeDefinitionObjectBuilder", {"CriticalItems": items(0x540, RECIPE), "OptionalItems": []}, P_RECIPE)
+write(kind, "KemikDesk_BlockKindDefinition.def", MENU + "BlockKindDefinitionObjectBuilder",
+      {"Name": DESK_TITLE, "Description": DESK_ABOUT, "OrderingPriority": 0, "BlockGroups": []}, "kind")
+# Its textures: Art/content.py's eleventh model.
+tex = lambda k: ref("b3e51f70-6a2c-4c1d-8e0f-5d94a7c211%02d" % k)
+write(material, "KemikDesk_Material.def", "VRage:Keen.VRage.Core.Render.Materials.Templates.PBRMaterialDefinitionObjectBuilder", {
+      "DefaultState": STILL, "PinTextures": False, "CustomTexelDensity": None, "ColorMetalTexture": tex(2), "NormalRoughnessTexture": tex(3), "ExtensionsTexture": tex(4),
+      "EmissivityMultiplier": 6}, "material")
+manifest.append((whole, DESK_MESH + ".vrm", "file"))
+with open(os.path.join(OUT, "desk.txt"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# GUID | file | the stock definition it is a copy of (or kind, density, material, file). Written by Art/blockdefs.py.\n")
+    f.writelines(" | ".join(m) + "\n" for m in manifest)
+print(len(manifest), f"terminal entries; mass curve {curve}")

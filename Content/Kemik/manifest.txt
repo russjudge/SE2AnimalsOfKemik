@@ -61,4 +61,9 @@ b3e51f70-6a2c-4c1d-8e0f-5d94a7c21002 | Relay_cm.dds | file
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c21003 | Relay_nr.dds | file
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c21004 | Relay_add.dds | file
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c21005 | Relay.vrm | file
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c21101 | Desk.def | material
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c21102 | Desk_cm.dds | file
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c21103 | Desk_nr.dds | file
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c21104 | Desk_add.dds | file
+b3e51f70-6a2c-4c1d-8e0f-5d94a7c21105 | Desk.vrm | file
 b3e51f70-6a2c-4c1d-8e0f-5d94a7c21010 | RelayLights.vrm | file

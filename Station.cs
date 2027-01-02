@@ -159,10 +159,29 @@ public static class Stations
 {
     public const string Medkit = "3042ad6b-e888-4ee0-9e04-bf7cf77afd4a", SuitPower = "20e40fb1-92ba-47d5-9e15-4cc4353aa6c9", Oxygen = "3a8f0ff6-2c90-47d8-8915-752dbde5dbd5";
     public const string FirstName = "Research Station KR-1";
+    /// <summary>The plan of the first station, counted up with every change that is worth putting it up anew for (a
+    /// saved game's station of an earlier plan is renewed): 1 the first, 2 timers for its buttons and rock under it,
+    /// 3 the landing pad of 20 m by 20 m.</summary>
+    public const int FirstPlan = 3;
+    public const string DeskName = "Side Contracts Terminal";
+
+    /// <summary>The Side Contracts terminal: one block (Art\blockdefs.py), a grid of its own that stands still. Its
+    /// grid's own middle is the block's; the block fills 1 m across, 1.75 m up and 0.5 m front to back about
+    /// <see cref="DeskMiddle"/>, and its screen looks the grid's forward way.</summary>
+    public static Plan Desk()
+    {
+        var p = new Plan { Name = DeskName };
+        p.Put("KemikDesk", -1, -3, 0, tag: "desk");
+        return p;
+    }
+
+    /// <summary>The middle of the terminal's foot, from its grid's own middle (metres: right, up, back).</summary>
+    public static readonly Vector3D DeskMiddle = new(.125, -.875, .125);
 
     /// <summary>
     /// The first: a field laboratory, "heavily damaged". A hall of five bays by three (12.5 m by 7.5 m) on a slab of
-    /// armour, a walkway to a landing pad of 10 m by 10 m with four beacons, a mast. The north wall is breached and a
+    /// armour, a walkway to a landing pad of 20 m by 20 m with beacons at its corners, along its edges and at the
+    /// walkway's mouth, a mast. The north wall is breached and a
     /// third of the roof is gone; the way in is the missing west wall, off the walkway. Inside: the dissection table
     /// in the middle (two tables back to back, the specimen on them), the screen with its two buttons on the south
     /// wall between the lockers, the container in the north-west corner (the datapads are in it and in two of the lockers), the battery in the
@@ -174,7 +193,8 @@ public static class Stations
         // The slab: the hall, the walkway, the pad, and the foot of the mast.
         for (int i = 0; i < 5; i++) for (int k = 0; k < 3; k++) p.Put("ArmorCubeLight250", 10 * i - 4, -9, 10 * k - 4, tag: "foundation");
         for (int i = -2; i < 0; i++) p.Put("ArmorCubeLight250", 10 * i - 4, -9, 6, tag: "foundation");
-        for (int i = -6; i < -2; i++) for (int k = 0; k < 4; k++) p.Put("ArmorCubeLight250", 10 * i - 4, -9, 10 * k - 4, tag: "foundation");
+        // (The pad: eight blocks by eight, its middle in line with the walkway's.)
+        for (int i = -10; i < -2; i++) for (int k = 0; k < 8; k++) p.Put("ArmorCubeLight250", 10 * i - 4, -9, 10 * k - 29, tag: "foundation");
         p.Put("ArmorCubeLight250", -14, -9, -4, tag: "foundation");
         // The north and south walls stand on a skirt outside the slab, the west and east ones on the slab: no two meet in a cell.
         for (int i = 0; i < 5; i++)
@@ -202,12 +222,13 @@ public static class Stations
         p.Put("Locker200", 35, 1, 23, tag: "locker3");
         p.Put("Locker200", 40, 1, 23, tag: "locker4");
         p.Put("LCDWide300", 14, 4, 25, tag: "screen");
-        // The two buttons side by side, right of the screen; each is wired to a timer of its own, under the screen
-        // (Game\Works.cs: the button triggers the timer, the timer turns the page).
-        p.Put("Button25", 27, 6, 25, tag: "prev");
-        p.Put("Button25", 29, 6, 25, tag: "next");
-        p.Put("Timer50", 16, 1, 24, tag: "timer_prev");
-        p.Put("Timer50", 22, 1, 24, tag: "timer_next");
+        // The two buttons side by side, beside the screen; each is wired to a timer of its own, under the screen
+        // (Game\Works.cs: the button triggers the timer, the timer turns the page). Whoever reads the screen looks
+        // the grid's backward way, so the grid's right is their left: "previous" is the left one of the two to them.
+        p.Put("Button25", 27, 6, 25, tag: "next");
+        p.Put("Button25", 29, 6, 25, tag: "prev");
+        p.Put("Timer50", 16, 1, 24, tag: "timer_next");
+        p.Put("Timer50", 22, 1, 24, tag: "timer_prev");
         p.Put("InteriorLight50", 19, 10, 25);
         p.Put("CircuitBreaker", 9, 6, 25);
         // The dissection table, and what stands on it.
@@ -228,16 +249,16 @@ public static class Stations
         // Lights under what is left of the roof.
         foreach (var (i, k) in new[] { (0, 0), (1, 1), (2, 2), (4, 1) })
             p.Put("LightPanel150", 10 * i - 2, 10, 10 * k - 2, Dir.Down, Dir.Forward);
-        // Outside: four beacons at the corners of the pad, pointing up; a last stand of cover walls on the walkway;
-        // barrels and crates; the mast.
-        foreach (var (x, z) in new[] { (-64, -4), (-27, -4), (-64, 34), (-27, 34) })
+        // Outside: beacons pointing up - at the four corners of the pad, half way along three of its edges, and one
+        // at each side of the walkway's mouth; a last stand of cover walls on the walkway; barrels and crates; the mast.
+        foreach (var (x, z) in new[] { (-104, -29), (-27, -29), (-104, 49), (-27, 49), (-66, -29), (-66, 49), (-104, 10), (-27, 3), (-27, 17) })
             p.Put("Spotlight50", x, 1, z, Dir.Up, Dir.Backward);
         p.Put("HalfCoverWall125", -16, 1, 6, Dir.Right);
         p.Put("HalfCoverWall125", -16, 1, 11, Dir.Right, build: .4f);
         p.Put("HalfCoverWall125", -9, 1, 13);
-        p.Put("Barrel125", -30, 1, 30);
-        p.Put("Barrel125", -34, 1, 31, build: .5f);
-        p.Put("Crate100", -38, 1, 33);
+        p.Put("Barrel125", -32, 1, 44);
+        p.Put("Barrel125", -36, 1, 45, build: .5f);
+        p.Put("Crate100", -41, 1, 47);
         p.Put("Crate100", -24, 1, 6, build: .3f);
         p.Put("Crate100", 26, 1, 2, build: .4f);
         p.Put("Truss250", -14, 1, -4);
@@ -255,8 +276,8 @@ public static class Stations
             new("cargo", "Pad1", 1),
         ]);
         // (A button fills one cell, and that cell is not its own middle.)
-        p.Spots["prev"] = Plan.Metres(27, 6, 25);
-        p.Spots["next"] = Plan.Metres(29, 6, 25);
+        p.Spots["next"] = Plan.Metres(27, 6, 25);
+        p.Spots["prev"] = Plan.Metres(29, 6, 25);
         // On the tables' top (its upper face), in their middle.
         p.Spots["specimen"] = new Vector3D(20.5 * .25, 4 * .25 + .125, 12.5 * .25);
         return p;

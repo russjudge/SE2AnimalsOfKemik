@@ -31,6 +31,8 @@ SPECS = {
     'Trap': dict(src='wildlife-capture-pod.glb', size=1.0, yaw=180, tex=256, ground=False, double=['membrane', 'halo', 'streak', 'scan'], lods=()),
     'Containment': dict(src='wildlife-containment-vessel-v2.glb', size=1.0, yaw=180, tex=512, ground=False, double=['observation', 'Side obs'], lods=(.4,)),
     'Relay': dict(src='relay-07.glb', size=1.0, yaw=180, tex=1024, ground=False, loops=['activate'], lods=(.4,)),
+    # (not one of the author's models: Art/desk.py makes it)
+    'Desk': dict(src=os.path.join('..', 'Art', 'build', 'side-contracts.glb'), size=1.0, yaw=0, tex=256, ground=False, lods=()),
 }
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # these axes -> the game's (y up, forward is -z)
 
@@ -213,7 +215,7 @@ def main(name, preview):
         if bad.any():
             alt = np.cross(nrm[bad], [0.3, 0.5, 0.81]); tan[bad] = alt / np.linalg.norm(alt, axis=1, keepdims=True)
         B = X @ bind_world(o, cache); R = B[:3, :3] / spec['size']
-        W = np.zeros((len(co), len(bones)), F)
+        W = np.zeros((len(co), max(4, len(bones))), F)      # (four to a corner, also where the model has fewer bones)
         if o.name in skinned:
             arm = skinned[o.name]; g2b = {g.index: index[(arm.name, g.name)] for g in o.vertex_groups if (arm.name, g.name) in index}
             for v in me.vertices:

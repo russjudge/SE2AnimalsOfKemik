@@ -65,7 +65,7 @@ public readonly record struct Yard(Vector3D Centre, Vector3D X, Vector3D Y, Vect
 /// <summary>A bullet's path, or a tool's.</summary>
 public readonly record struct Shot(Vector3D From, Vector3 Way, double Length, double Damage, object? Shooter);
 public readonly record struct Blast(Vector3D At, double Radius, double Damage);
-public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed, Drop, ContractAccept, ContractNext, ContractNear }
+public enum Ask { Summon, Clear, ThrowTrap, PlaceContainment, Saddle, Use, Roam, Dive, Unsaddle, Hitch, Breach, Dismount, Mount, UseAimed, Drop, ContractAccept, ContractNext, ContractNear, ContractAbandon, ContractAbandonAsk, DeskHere }
 /// <summary>From the keys and, later, from the items in the player's hands.</summary>
 public readonly record struct Order(Ask What, int Id = 0);
 /// <summary>An animal that is solid now: where its seat is and how it stands. Only Windmares so far.</summary>
@@ -83,6 +83,10 @@ public readonly record struct Shown(int Id, string Model, Vector3D At, Vector3 U
 
 /// <summary>A thing the player aims at (its number as it is drawn), and what using it does: "pickup", "dock", "open", "close".</summary>
 public sealed record Aim(int Id, string What);
+
+/// <summary>What the Side Contracts terminal shows when it is used: a dialog of the game's own with a heading, a text
+/// and two buttons; what each button asks of the contract (null: it only closes).</summary>
+public sealed record Sheet(string Title, string Text, string Confirm, string Cancel, Ask? OnConfirm, Ask? OnCancel);
 
 /// <summary>Something to hear once.</summary>
 public readonly record struct Event(string Sound, Vector3D At, double Loud);
@@ -120,6 +124,11 @@ public static class Board
     /// <summary>The contract's objective, for the client to mark (null: none).</summary>
     public static volatile Goal? Goal;
     public static readonly ConcurrentQueue<Throw> Throws = new();
+    /// <summary>The terminal's dialog can't be shown in this game build: the contract is accepted at it with the
+    /// plugin's key instead.</summary>
+    public static volatile bool DeskPlain;
+    /// <summary>What the Side Contracts terminal is to show, for the client to put on the screen.</summary>
+    public static readonly ConcurrentQueue<Sheet> Sheets = new();
     /// <summary>Short messages for the player, shown on the screen by the client.</summary>
     public static readonly ConcurrentQueue<string> Notes = new();
     /// <summary>The animals' side is running here (on Kemik, with a player): what is thrown has somewhere to go.</summary>
@@ -147,6 +156,7 @@ public static class Board
         Carrying = Unhand = false;
         Throws.Clear();
         Notes.Clear();
+        Sheets.Clear();
         Aimed = null;
         Events.Clear();
         Shots.Clear();

@@ -2,8 +2,8 @@
    python content.py <scratch folder with the unpacked bird and mount audio>"""
 import os, sys, json, shutil, glob
 HERE = os.path.dirname(os.path.abspath(__file__)); B = os.path.join(HERE, 'build'); OUT = os.path.join(HERE, '..', 'Content', 'Kemik'); A = os.path.join(HERE, '..', 'assets')
-MODELS = ['Tricheliped', 'Vorathorn', 'Windmare', 'Skrillhop', 'Glimmerwing', 'Leviathan', 'Saddle', 'Trap', 'Containment', 'Relay']
-GLOW = {'Relay': 8, 'Trap': 8, 'Glimmerwing': 6, 'Windmare': 4}
+MODELS = ['Tricheliped', 'Vorathorn', 'Windmare', 'Skrillhop', 'Glimmerwing', 'Leviathan', 'Saddle', 'Trap', 'Containment', 'Relay', 'Desk']
+GLOW = {'Desk': 6, 'Relay': 8, 'Trap': 8, 'Glimmerwing': 6, 'Windmare': 4}
 
 
 def guid(model, what): return f'b3e51f70-6a2c-4c1d-8e0f-5d94a7c2{model:02d}{what:02d}'

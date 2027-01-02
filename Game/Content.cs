@@ -22,7 +22,7 @@ internal static class Content
     /// <summary>One line of manifest.txt, blocks.txt or items.txt. Kind: material, glass, file, kind, the GUID of the
     /// stock definition this one is a copy of, "like" + the GUID of a stock definition of the same kind (this one is its
     /// own), or "override" + the GUID of the stock definition this one changes.</summary>
-    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false, bool Relay = false, bool Pad = false)
+    private readonly record struct Entry(Guid Id, string File, string Kind, bool Item = false, bool Relay = false, bool Pad = false, bool Desk = false)
     {
         public bool Material => Kind is "material" or "glass";
         public Guid? Parent => Guid.TryParse(Kind, out var g) ? g : null;
@@ -30,9 +30,11 @@ internal static class Content
         public Guid? Changes => Named("override ");
         /// <summary>The stock definition this one needs the game to have.</summary>
         public Guid? Stock => Parent ?? Like ?? Changes;
-        public bool Block => !Item && !Relay && !Pad && (Kind == "kind" || Parent != null);
+        public bool Block => !Item && !Relay && !Pad && !Desk && (Kind == "kind" || Parent != null);
         /// <summary>A definition of the block the player builds (relay.txt): all but its files and its material.</summary>
         public bool RelayPart => Relay && Kind != "file" && !Material;
+        /// <summary>A definition of the Side Contracts terminal (desk.txt), likewise.</summary>
+        public bool DeskPart => Desk && Kind != "file" && !Material;
         private Guid? Named(string word) => Kind.StartsWith(word) && Guid.TryParse(Kind.AsSpan(word.Length), out var g) ? g : null;
     }
 
@@ -45,6 +47,10 @@ internal static class Content
         TrapThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50110"), VesselThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50210"), SaddleThrow = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c50310");
     /// <summary>The Synapsis Inhibitor Relay, a block the player builds (Art/blockdefs.py): its block definition and its two compositions.</summary>
     public static readonly Guid RelayBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30408"), RelayServer = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30406"), RelayClient = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30407");
+    /// <summary>The Side Contracts terminal, a block the plugin puts up itself (Art/blockdefs.py): its block definition and its server prefab.</summary>
+    public static readonly Guid DeskBlock = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30507"), DeskPrefab = new("b3e51f70-6a2c-4c1d-8e0f-5d94a7c30503");
+    /// <summary>The world that is loading or loaded has the Side Contracts terminal.</summary>
+    public static volatile bool Desk;
     /// <summary>The world that is loading or loaded has those blocks.</summary>
     public static volatile bool Blocks;
     /// <summary>The world that is loading or loaded has the relay block.</summary>
@@ -87,10 +93,12 @@ internal static class Content
         // items.txt too: then trap, containment and saddle are not items, and the test keys make them as before.
         // relay.txt too: then there is no Synapsis Inhibitor Relay to build.
         // pads.txt too: then the contract's stations have no datapads and their screens no pictures.
-        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt"), relay = Path.Combine(Folder, "relay.txt"), pads = Path.Combine(Folder, "pads.txt");
+        // desk.txt too: then there is no Side Contracts terminal, and the contract is accepted with the plugin's own key.
+        string blocks = Path.Combine(Folder, "blocks.txt"), items = Path.Combine(Folder, "items.txt"), relay = Path.Combine(Folder, "relay.txt"), pads = Path.Combine(Folder, "pads.txt"), desk = Path.Combine(Folder, "desk.txt");
         _entries = Read(manifest, false).Concat(File.Exists(blocks) ? Read(blocks, false) : []).Concat(File.Exists(items) ? Read(items, true) : [])
             .Concat(File.Exists(relay) ? Read(relay, false).Select(e => e with { Relay = true }) : [])
-            .Concat(File.Exists(pads) ? Read(pads, false).Select(e => e with { Pad = true }) : []).ToArray();
+            .Concat(File.Exists(pads) ? Read(pads, false).Select(e => e with { Pad = true }) : [])
+            .Concat(File.Exists(desk) ? Read(desk, false).Select(e => e with { Desk = true }) : []).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }
@@ -141,6 +149,14 @@ internal static class Content
         bool hasRelay = relay.Count > 0 && known.ContainsKey(RelayBlock);
         if (missing.Count > 0 || hasRelay)
             relay.Clear();
+        // And for the Side Contracts terminal.
+        var desk = _entries.Where(e => e.DeskPart).ToList();
+        var absent = desk.Where(e => e.Parent is { } p && !known.ContainsKey(p)).Select(e => e.Parent!.Value).Distinct().ToList();
+        if (absent.Count > 0)
+            Log.Write($"The Side Contracts terminal is left out: this game build no longer has {string.Join(", ", absent)}.");
+        bool hasDesk = desk.Count > 0 && known.ContainsKey(DeskBlock);
+        if (absent.Count > 0 || hasDesk)
+            desk.Clear();
         // And for the contract's datapads: copies of the game's base datapad.
         var pads = _entries.Where(e => e.Pad && e.Parent != null).ToList();
         bool hasPads = pads.Count > 0 && known.ContainsKey(pads[0].Id);
@@ -151,16 +167,16 @@ internal static class Content
         }
         else if (hasPads)
             pads.Clear();
-        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0 && relay.Count == 0 && pads.Count == 0)
+        if (ours.Count == 0 && blocks.Count == 0 && items.Count == 0 && relay.Count == 0 && pads.Count == 0 && desk.Count == 0)
         {
-            (Ready, Blocks, Items, Relay, Pads) = (true, has, hasItems, hasRelay, hasPads);
+            (Ready, Blocks, Items, Relay, Pads, Desk) = (true, has, hasItems, hasRelay, hasPads, hasDesk);
             if (Pads)
                 Gear.Words();
             return before; // already in the list
         }
         RegisterFiles();
         var list = ours.Select(e => new DefinitionLoadingData(e.Id, e.Kind == "glass" ? typeof(PBRTransparentMaterialDefinition) : typeof(PBRMaterialDefinition))).ToList();
-        var added = blocks.Concat(items).Concat(relay).Concat(pads).ToList();
+        var added = blocks.Concat(items).Concat(relay).Concat(pads).Concat(desk).ToList();
         list.AddRange(added.Where(e => e.Kind == "kind").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockKindDefinition))));
         list.AddRange(added.Where(e => e.Kind == "group").Select(e => new DefinitionLoadingData(e.Id, typeof(BlockGroupDefinition))));
         list.AddRange(added.Where(e => e.Kind == "density").Select(e => new DefinitionLoadingData(e.Id, typeof(Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockDensityDefinition))));
@@ -176,8 +192,8 @@ internal static class Content
                 stock.PartialKind, stock.BaseGuid, stock.Flags));
         }
         var merged = world.MergeWith(new DefinitionList(list.ToArray()), out _);
-        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")}{(relay.Count > 0 ? ", the Synapsis Inhibitor Relay block" : "")}{(pads.Count > 0 ? $", {pads.Count} datapads of the contract" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
-        (Ready, Blocks, Items, Relay, Pads) = (true, has || blocks.Count > 0, hasItems || items.Count > 0, hasRelay || relay.Count > 0, hasPads || pads.Count > 0);
+        Log.Write($"{ours.Count} materials{(blocks.Count > 0 ? ", the Windmare's seat and body and the containment's" : "")}{(items.Count > 0 ? ", the three items (trap, containment, saddle) with their Gear Forge recipes" : "")}{(relay.Count > 0 ? ", the Synapsis Inhibitor Relay block" : "")}{(desk.Count > 0 ? ", the Side Contracts terminal" : "")}{(pads.Count > 0 ? $", {pads.Count} datapads of the contract" : "")} added to the world's definitions ({known.Count} -> {merged.Definitions.Count}).");
+        (Ready, Blocks, Items, Relay, Pads, Desk) = (true, has || blocks.Count > 0, hasItems || items.Count > 0, hasRelay || relay.Count > 0, hasPads || pads.Count > 0, hasDesk || desk.Count > 0);
         if (Items)
             Gear.Texts();
         if (Pads)

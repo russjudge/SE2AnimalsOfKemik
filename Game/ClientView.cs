@@ -64,6 +64,8 @@ internal static class ClientView
         {
             if (!Board.Notes.IsEmpty)
                 Notes.Show(client);
+            if (!Board.Sheets.IsEmpty)
+                Hooks.Desk.Run(() => Sheets.Show(client));
             if (!ReferenceEquals(client, _client))
             {
                 Leave();
@@ -490,6 +492,7 @@ internal static class ClientView
             Remove(l);
         Looks.Clear();
         Prompt.Clear();
+        Sheets.Clear();
         Marks.Clear();
         if (_pinned)
         {

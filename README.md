@@ -21,8 +21,9 @@ save you care about first.
    have some put into your inventory. Take one in the hands as you would a grenade; the left mouse button uses it.
 5. Riding: put the saddle on a Windmare (saddle in the hands, F on the Windmare), look at the saddle and press F to
    get on. On foot it follows you; look at its head and press F to have it stay.
-6. The contract (its first part): go to the contract terminal of Dustspire Junction and press Numpad 6 there, or
-   press Control + Numpad Decimal anywhere to accept it for a test. See "The contract" below.
+6. The contract (its first part): at Dustspire Junction look for the dark grey-green "Side Contracts" terminal on
+   the outside wall by the ground entrance, press F on it and choose Accept. Or press Control + Numpad Decimal
+   anywhere to accept it for a test. See "The contract" below.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
 `-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
@@ -35,7 +36,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
-| Contract "Animal Research Station" | first part in play-testing (2027-01-01: accepting it at Dustspire Junction, the marker, the first base "Research Station KR-1" with its lockers, screen, datapads and specimen, and the second objective once a datapad is read all worked). Changed since and not yet seen in the game: the station on a rise of rock made for it, buttons worked by the game's own key through timers, the station put up at once, sharp pictures, the objective jingle (on the second test the new station was not built at all - the wreck of the first was taken for it; fixed). The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
+| Contract "Animal Research Station" | first objective passed play-testing (2027-01-01: "The first station is very good", "this first objective passes" - the station on its rise of rock, lockers, screen, datapads, specimen, the second objective once a datapad is read). Changed since and not yet seen in the game: the Side Contracts terminal at Dustspire Junction with its dialog (accept, read again, abandon), the screen's two buttons swapped, the landing pad of 20 m by 20 m. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
 | Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
 | Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -121,21 +122,39 @@ that the plugin draws on every relay (the same way it draws the animals).
 happened and ensure that all specimens remain contained." Offered at Dustspire Junction. This is the first part of
 it; the plugin runs the contract itself (see the known limits: it is not on the station's own contract board).
 
-1. **Accept.** Stand within 6 m of the contract terminal of Dustspire Junction, on foot. A prompt by the crosshair
-   says "[Numpad 6] Accept (10,000 credits)". Press Numpad 6. (The game's own F still opens the terminal's screen.)
-   For a test without the trip: Control + Numpad Decimal accepts it wherever you are.
+**The Side Contracts terminal.** A block of the plugin's own: a kiosk 1 m wide, 1.75 m high and 0.5 m deep, dark
+grey-green, with a leaning screen that reads SIDE CONTRACTS and an amber lamp on top. It is smaller than the game's
+contract terminal and is only for contracts that plugins bring. It is not in any build menu and cannot be damaged.
+The plugin puts one up at Dustspire Junction the first time you come within 80 m of the station's own contract
+terminal: against the outside wall beside the lowest door of the station that leads out of doors. It is a grid of
+its own that stands still and is kept in the saved game. Look at it from within 3.5 m, on foot: a prompt by the
+crosshair says "[F] Contracts". F opens a dialog of the game's own:
+
+- contract not accepted: its title, its description, who offers it and the reward, with the buttons **Accept** and
+  **Close**;
+- contract accepted: the same text again, what is done, what is to do now and how far that is from the terminal,
+  with the buttons **Close** and **Abandon**. Abandon asks once more ("Keep it" is the button that has the focus),
+  then takes down what was put up for the contract and offers it anew.
+
+So the contract's text can be read again at any time. If the plugin put the terminal in a bad place, stand in front
+of the wall you want it on, look at the wall from within 8 m and press Shift + Numpad 6: it is moved there, its back
+to the wall, and stays there in the saved game. The plugin log says where it was put and why.
+
+1. **Accept.** At the Side Contracts terminal: F, then Accept. (Where no Side Contracts terminal stands - the
+   plugin found no wall for it, or its block is missing - stand within 6 m of the station's own contract terminal
+   and press Numpad 6, as before.) For a test without the trip: Control + Numpad Decimal accepts it wherever you are.
 2. **"Investigate research station."** An orange marker with that name is put on a place on Kemik at least 21 km
    from the terminal: of 36 places round about, the one with the most level ground. If you are not at Kemik when you
    accept, the place is chosen when you get there.
 3. **Research Station KR-1** is put up as soon as its place is chosen, so it is there to be seen on the way in.
-   First rock is raised for it: a flat-topped rise whose top (36 m by 18 m) is two metres above the highest ground
+   First rock is raised for it: a flat-topped rise whose top (46 m by 28 m) is two metres above the highest ground
    there, with four metres to walk around the station and sides that fall away to the ground at about 27 degrees.
-   Then the station is put on it: 115
-   of the game's blocks in one grid that stands still, its foundation slab in the rock. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
+   Then the station is put on it: 168
+   of the game's blocks in one grid that stands still, its foundation slab in the rock. A landing pad of 20 m by 20 m with nine beacon lights (its corners, the middle of three sides, and both sides of the walkway's mouth) and some crates; a walkway with cover; a
    hall of 12.5 m by 7.5 m with its west wall open, its north wall breached, its windows cracked and a third of its
    roof gone; an antenna mast. Inside:
    - four lockers on the south wall: medkits, suit power, oxygen, six animal traps, two animal containments;
-   - between them the screen, and right of it its two buttons side by side (left: previous page, right: next).
+   - between them the screen, and beside it its two buttons side by side (as you stand before them - left: previous page, right: next).
      They are worked with the game's own key for buttons (F): each button triggers a timer block of its own (the two
      stand under the screen), and the timer turns the page. Seven pages: how trap and containment work, then the six
      animals, each but the Leviathan with its picture;
@@ -153,6 +172,9 @@ over, which takes the station down). Shift + Numpad Decimal puts the current obj
 need not fly 20 km to look at the station.
 
 The contract's step and its places are in the saved game, and the station is a grid of the world like any other.
+A saved game whose research station is of an earlier plan (the small landing pad) has it taken down and put up anew
+by the current plan - once you are more than 300 m from it and nothing of yours (a ship, a rover) stands within
+about 140 m of it. Until then the old one stays and works; a note says so when you come near.
 
 ## Keys
 
@@ -163,14 +185,16 @@ The contract's step and its places are in the saved game, and the station is a g
 | Numpad 3 | All animals and things gone | `clear` |
 | Numpad 4 | Test: three animal traps into your inventory (where the items are left out: throws a trap) | `trap` |
 | Left mouse button | With a trap or a containment in the hand: hold to aim (the trap shows a line to where it lands), let go to throw. With the saddle in the hands: puts it on the Windmare before you. This is the game's own key for the tool in your hands. | the game's |
-| Numpad 6 | Accept the contract at its terminal. Else, use what is near: pick up / put down a trap, dock a full trap to a containment, open / close a containment. (It no longer saddles, mounts or dismounts: that is all on F, at the Windmare.) | `use` |
+| Numpad 6 | Use what is near: pick up / put down a trap, dock a full trap to a containment, open / close a containment. (It no longer saddles, mounts or dismounts: that is all on F, at the Windmare.) | `use` |
 | 0 | Put down the full trap or the containment you carry. (It is the game's key for empty hands; the plugin only reads it while you carry something.) | `drop` |
 | F on a saddled Windmare's head and neck, or its hindquarters | "Stay here": it stays where it stands (nothing to tie it to is needed; it is kept in saved games). On one that stays: "Follow me". A prompt by the crosshair says which. On the saddle between them F is the game's own: it sits you down. | `interact` |
 | Control + F on a saddled Windmare's head or hindquarters | Take the saddle off: it is wild again, the saddle is back in your inventory | `unsaddle_with` (the key held with `interact`) |
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
 | F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. With the saddle in your hands, a Windmare without one: the saddle goes onto it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
-| Numpad 6 at the contract terminal of Dustspire Junction | Accept the contract "Animal Research Station" (a prompt by the crosshair shows while you stand within 6 m of the terminal and the contract is to be had) | `use` |
+| F on the Side Contracts terminal | Opens its dialog: the contract's text, Accept / Close, or - once accepted - Close / Abandon. A prompt by the crosshair shows within 3.5 m. | `interact` |
+| Shift + Numpad 6, looking at a wall from within 8 m | Puts the Side Contracts terminal against that wall, where you look (it is moved if it stands somewhere else). For when the plugin's own choice of place is a bad one. | `hitch_with` (the key held with `use`) |
+| Numpad 6 at the station's own contract terminal of Dustspire Junction | Only where no Side Contracts terminal stands: accept the contract "Animal Research Station" (a prompt by the crosshair shows within 6 m) | `use` |
 | F on a button beside the research station's screen | Next / previous page. This is the game's own key for a button; the plugin does not read it there. | the game's |
 | Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the station is taken down) | `unsaddle_with` (the key held with `roam`) |
 | Shift + Numpad Decimal | Contract test: the current objective 300 m ahead of you (the research station is taken down and put up there) | `hitch_with` (the key held with `roam`) |
@@ -264,9 +288,18 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   damage as other blocks do, but has no broken look of its own.
 - The contract is the plugin's own: it is not in the list on the contract terminal's screen, and the game's own
   contract log does not show it. (A contract of the game is tied to a mission world made beforehand in the game's
-  editor, one per contract; the bases here are built by code, where the ground allows.) You accept it with Numpad 6
-  at the terminal. Its marker is a GPS marker of yours: if you delete it, it comes back when the objective changes
-  or the world is loaded.
+  editor, one per contract; the bases here are built by code, where the ground allows.) It has a terminal of its
+  own instead, the Side Contracts terminal. Its marker is a GPS marker of yours: if you delete it, it comes back
+  when the objective changes or the world is loaded.
+- The Side Contracts terminal's place is worked out blind: Dustspire Junction is part of the game's world file,
+  which cannot be read outside the game, so the plugin looks for the wall with lines cast through the station when
+  you are there. It may pick a wall you would not have (or none: then the log says so and Numpad 6 at the station's
+  own terminal still accepts). Shift + Numpad 6 puts it where you look. Not yet seen in the game: the block, its
+  place, the dialog. Its lights may be dark: the block draws power and its one-block grid has none.
+- The landing pad is twice the size it was (20 m by 20 m), not laid out after Dustspire Junction's pads: those
+  could not be read outside the game either. When you are at the station the plugin now writes what is built there
+  to `dustspire-junction-blocks.txt` beside its log (every block, its cells and its facing), so the pads can be
+  copied from the real thing in a later round.
 - The contract pays nothing yet: the 10,000 credits, the thank-you datapad and the unlocking come with its last part.
 - The research station was seen in the game on 2027-01-01 in its first plan (buttons, lockers, screen and datapads
   worked). Not yet seen in the game: the rise of rock under it, the buttons worked by the game's own key through
@@ -1003,3 +1036,54 @@ Is it your intention to have that first research station built only when the pla
   features find their hooks in the game's code. A code review found one serious fault in the first draft (the
   check of the rock could miss it and the station would have been built inside the rise) and four lesser ones; all
   five are fixed. Nothing of this round has been seen in the game yet.
+
+### Prompt 21
+
+> If putting this into the contract terminal is real work, what about an alternative--create a "Side Contracts" terminal block?  It is smaller than the contract block, and behaves similarly, but is only for doing plugin contracts.  Would that be better?  If so, go ahead and do that--make the model a little different--use a different color--a dark gray-green would be good.  Place it against the outside wall near the ground entrance at Dustspire Junction.  This block would never need to be made available to the player.  The problem with in not being part of something is that the lore introduced in the contract quickly disappears and cannot be seen again, plus it is not intuitive, so an alternate block with similar behavior could be a good work-around.
+>
+> Test looks good--the only thing is that the buttons seem reversed for changing the screen--swap them around and it should be fine.
+>
+> The first station is very good--the only thing might be is to make the landing pad bigger--if you can, see how the landing pads at Dustspire junction are laid out and use that as an example.  If you can't do that--then just make what you have twice as big.  Other than that and the buttons, this first objective passes.
+
+### Response 21 (summary)
+
+- "Would that be better?" - yes. A terminal of its own needs nothing of the game's contract list (which is tied to
+  mission worlds made in the editor), it is something to walk up to, and it can show the contract's text again
+  whenever it is used. Built:
+  - the block "Side Contracts Terminal": a kiosk of 1 m by 1.75 m by 0.5 m (the game's contract terminal is
+    2.5 m), dark grey-green, with a leaning screen that reads SIDE CONTRACTS, a key ledge and an amber lamp. The
+    model is made by a script (`Art\desk.py`), its definitions are copies of the game's (`Art\blockdefs.py`). It is
+    in no build menu and takes no damage;
+  - its place: Dustspire Junction is part of the game's world file, a binary archive that cannot be read outside
+    the game, so the place is found in the game. When you come within 80 m of the station's own contract terminal
+    the plugin walks the station's blocks, takes its doors, tests with lines cast through the game's physics which
+    of them lead out of doors (open sky on one side, a roof on the other, a floor outside), takes the lowest of
+    those, and looks along the wall beside it for a flat piece with floor before it. There the terminal goes up,
+    its back to the wall, as a grid of its own that is kept in the saved game. The log says where and why. If that
+    is the wrong wall: look at the right one and press Shift + Numpad 6;
+  - its behaviour: F on it opens a dialog of the game's own (the kind that asks "overwrite this save?") with the
+    contract's title, description, who offers it and the reward - Accept / Close. Once accepted it shows the same
+    again with what is done, what is to do and how far that is - Close / Abandon; Abandon asks once more. Numpad 6
+    at the station's own terminal stays as the way in only where no Side Contracts terminal stands.
+- Buttons: swapped. They were the wrong way round for whoever stands before the screen (the station's own "right"
+  is the reader's left); previous is now the left one, next the right one, and their timers moved with them.
+- Landing pad: Dustspire Junction's pads could not be looked at for the same reason as above (no text form of the
+  station exists outside the game), so the second choice was taken: twice as big, 20 m by 20 m, its middle in line
+  with the walkway, nine beacon lights. The rise of rock under the station grew with it (top 46 m by 28 m). For
+  later: the plugin now writes what is built at Dustspire Junction to `dustspire-junction-blocks.txt` beside its
+  log when you are there, so the pads can be laid out after the real ones in another round.
+- A saved game with the station of the small pad: the station is taken down and put up anew by the new plan once
+  you are more than 300 m from it and no ship or rover of yours stands at it; until then it stays and works (with
+  the swapped buttons), and a note says so.
+- Checked offline: 87 checks of the contract (26 new: which button is on which side for the reader, the pad's
+  size and lights, the rebuild of an older station and what holds it back, the terminal's aim, its three dialogs,
+  accept and abandon), the earlier tests, and in a host with the game's own files all 24 features find their hooks,
+  the new block's definitions load with the right shape, and the dialog's description and view model can be made.
+  A code review found no crash or freeze risk but five faults, all fixed: a parked ship's door could have been
+  taken for the station's (only grids that stand still count now), a ground-level door could have been missed
+  where the planet's ground is not solid far from the player (the planet's own ground figure is asked as well, and
+  the search waits until you are within 80 m), the key that moves the terminal took the old one away before the
+  new place was found good, the abandon question had "Abandon" as the button with the focus, and the rebuild check
+  asked every tick.
+- Not seen in the game yet, all of it: the block's look (its lights may be dark - it draws power and its one-block
+  grid has none), where the plugin puts it, the dialog, the swapped buttons, the big pad.

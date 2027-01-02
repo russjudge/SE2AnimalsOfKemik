@@ -1,4 +1,5 @@
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Components;
@@ -20,6 +21,9 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
     private static volatile bool _read;
     private static readonly HashSet<Guid> FirstPads = [.. Lore.Pads.Where(p => Lore.First.Contains(p.Id)).Select(p => Guid.Parse(p.Guid))];
     private readonly Works _works = Fresh(server);
+    private Desks? _desks;
+    /// <summary>The station's own contract terminal: the block.</summary>
+    private Entity? _stock;
 
     /// <summary>(A new world: what was opened in the one before does not count.)</summary>
     private static Works Fresh(Session server)
@@ -41,10 +45,33 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
             _read = true;
     }
 
-    public void Tick()
+    public void Tick(PlayerView? view)
     {
         _tick++;
         _works.Tick();
+        _desks ??= new Desks(server, side, _works);
+        // (The station's own terminal is looked for while the Side Contracts terminal is to be put beside it.)
+        if (_desks.Pose == null && Content.Desk)
+            _ = Terminal;
+        _desks.Tick(_stock is { CompositionData: not null } ? _stock : null, view);
+    }
+
+    /// <summary>The key: the Side Contracts terminal goes against the wall the player looks at.</summary>
+    public void DeskHere(PlayerView view)
+    {
+        _ = Terminal;
+        _desks?.Here(view, _stock is { CompositionData: not null } ? _stock : null);
+    }
+
+    public (Vector3D At, Vector3 Forward, Vector3 Up)? Desk => _desks?.Pose;
+
+    public bool Busy(Vector3D at, double within)
+    {
+        foreach (var e in server.GetEntitiesOfType<CubeGridComponent>())
+            if (e.CompositionData != null && e.TryGet<CubeGridComponent>() is { } grid && !(grid.DisplayName.RawText is { } name && Works.Ours(name))
+                && Vector3D.Distance(e.Data.GetWorldTransform().Position, at) < within + 60)
+                return true;
+        return false;
     }
 
     public Vector3D? Terminal
@@ -54,18 +81,18 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
             if (_tick - _looked < 180)
                 return _terminal;
             _looked = _tick;
-            _terminal = null;
+            (_terminal, _stock) = (null, null);
             int all = 0;
             foreach (var e in server.GetEntitiesOfType<ContractBlockComponent>())
             {
                 all++;
                 if (e.TryGet<ContractBlockComponent>() is { } block && block.Id == Dustspire)
-                    _terminal = e.Data.GetWorldTransform().Position;
+                    (_terminal, _stock) = (e.Data.GetWorldTransform().Position, e);
             }
             if (_terminal is { } at && !_said)
             {
                 _said = true;
-                Log.Write($"The contract terminal of Dustspire Junction is at {at.X:0}, {at.Y:0}, {at.Z:0}: the contract \"{Lore.Title}\" is offered there.");
+                Log.Write($"The contract terminal of Dustspire Junction is at {at.X:0}, {at.Y:0}, {at.Z:0}: the contract \"{Lore.Title}\" is offered at the Side Contracts terminal that is put up at that station (or, where that can't be, here with the plugin's key).");
             }
             else if (_terminal == null && !_saidNone && _tick > 600)
             {
