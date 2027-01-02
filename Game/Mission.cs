@@ -111,6 +111,7 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
     public void Raze(int site) => _works.Raze(site);
     public bool Screen(int site, string text, string? picture) => _works.Screen(site, text, picture);
     public int Wire(int site) => _works.Wire(site);
+    public string? Fired(int site) => _works.Fired(site);
     public int Shape(Mesa mesa) => side.Shape(mesa);
 
     public bool Read()

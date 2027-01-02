@@ -32,7 +32,7 @@ namespace SE2AnimalsOfKemik.Game;
 /// still, with things in its lockers and words on its screen. The grid is saved with the world as any grid is; after
 /// loading it is found again by its name. Server thread only.
 /// </summary>
-internal sealed class Works(Session server)
+internal sealed partial class Works(Session server)
 {
     private readonly Dictionary<int, Entity> _standing = new();
     private readonly Dictionary<int, Plan> _plans = new();
@@ -60,14 +60,14 @@ internal sealed class Works(Session server)
             Log.Write($"\"{f.Plan.Name}\" is gone before its lockers were filled.");
     }
 
-    /// <summary>Site 0 is the Side Contracts terminal at Dustspire Junction; 1 the research station.</summary>
-    private static string Name(int site) => site == 0 ? Stations.DeskName : site == 1 ? Stations.FirstName : "Kemik station " + site;
-    private Plan PlanOf(int site) => _plans.TryGetValue(site, out var p) ? p : _plans[site] = site == 0 ? Stations.Desk() : Stations.First();
+    /// <summary>Site 0 is the Side Contracts terminal at Dustspire Junction; 1 the research station; 2 the containment centre.</summary>
+    private static string Name(int site) => site == 0 ? Stations.DeskName : site == 1 ? Stations.FirstName : site == 2 ? Stations.SecondName : "Kemik station " + site;
+    private Plan PlanOf(int site) => _plans.TryGetValue(site, out var p) ? p : _plans[site] = site == 0 ? Stations.Desk() : site == 2 ? Stations.Second() : Stations.First();
 
     /// <summary>A grid of that name is the plugin's own: a station or its wreckage, the terminal, a Windmare's box,
     /// the box that keeps the saved game's line.</summary>
     public static bool Ours(string name) =>
-        name == Stations.DeskName || name.StartsWith(Stations.FirstName, StringComparison.Ordinal) || name.StartsWith("Kemik station ", StringComparison.Ordinal)
+        name == Stations.DeskName || name.StartsWith(Stations.FirstName, StringComparison.Ordinal) || name.StartsWith(Stations.SecondName, StringComparison.Ordinal) || name.StartsWith("Kemik station ", StringComparison.Ordinal)
         || name is Bodies.SaddleName or Bodies.BodyName or Bodies.VesselName || name.StartsWith(Bodies.KeepName, StringComparison.Ordinal);
 
     private static Base6Directions.Direction Way(Dir d) => d switch
@@ -297,6 +297,8 @@ internal sealed class Works(Session server)
     /// ground off; another game build).</summary>
     public int Wire(int site)
     {
+        if (site == 2)
+            return Wire2();
         if (!Hooks.Buttons.On)
             return -2;
         if (Find(site) is not { } grid)
@@ -394,7 +396,7 @@ internal sealed class Works(Session server)
     /// <summary>The station and every piece broken off it are taken out of the world.</summary>
     public void Raze(int site)
     {
-        _wireTries = 0;
+        if (site == 2) _wire2Tries = 0; else _wireTries = 0;
         _saidPieces = false;
         if (_filling is { } f && _standing.TryGetValue(site, out var mine) && ReferenceEquals(f.Grid, mine))
             _filling = null;

@@ -147,6 +147,9 @@ public static class Board
     /// <summary>The game's terminal has the "Side Contracts" tab, and the Side Contracts terminal opens it with the
     /// game's own key: the contract then shows no dialog of its own there.</summary>
     public static volatile bool DeskTab;
+    /// <summary>How often the game's terminal screen was opened at a Side Contracts terminal (by the game's own key
+    /// on its display): the contract's own dialog stands in where that never comes.</summary>
+    public static volatile int DeskOpens;
     /// <summary>What the Side Contracts terminal is to show, for the client to put on the screen.</summary>
     public static readonly ConcurrentQueue<Sheet> Sheets = new();
     /// <summary>Short messages for the player, shown on the screen by the client.</summary>

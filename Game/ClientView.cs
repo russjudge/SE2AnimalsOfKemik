@@ -215,7 +215,7 @@ internal static class ClientView
     }
 
     /// <summary>(The relay's lights move as the whole relay does: the one file.)</summary>
-    private static Rig RigOf(string model) => Rigs.TryGetValue(model, out var r) ? r : Rigs[model] = Rig.Read(Path.Combine(Content.Folder, (model == "RelayLights" ? "Relay" : model) + ".anim"));
+    private static Rig RigOf(string model) => Rigs.TryGetValue(model, out var r) ? r : Rigs[model] = Rig.Read(Path.Combine(Content.Folder, (model == "RelayLights" ? "Relay" : model == "DeskLights" ? "Desk" : model) + ".anim"));
 
     private static ModelEntity Model(string name, RootEntity root)
     {

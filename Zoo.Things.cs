@@ -904,6 +904,12 @@ public sealed partial class Zoo
                     pulled.At += (want - pulled.At) * Math.Min(1, 3 * Dt);
                     pulled.Up = t.Up;
                 }
+                if (t.Empty && Now > t.Until)
+                {
+                    // It sprang at a Skrillhop: nothing for the field to hold.
+                    Spend(t);
+                    break;
+                }
                 if (Now > t.Until)
                 {
                     (t.State, t.Until) = ("hold", Now + Tuning.TrapSeconds);
@@ -960,5 +966,34 @@ public sealed partial class Zoo
             log($"A trap caught a {b.Kind}.");
             return;
         }
+        // A Skrillhop in the field: the trap springs at it as at any animal, and can't hold it - but the field does
+        // something to it. From then on that Skrillhop, and every other within 50 m of the trap, shrieks softly.
+        foreach (var b in Beasts)
+        {
+            if (b.Kind != Species.Skrillhop || b.Dead || b.Hidden || Vector3D.Distance(b.Middle, t.At) > Tuning.TrapReach + b.Radius) continue;
+            if (t.State == "fly") { t.Path = null; t.At = OnGround(t.At); t.Up = UpAt(t.At); }
+            (t.State, t.Captive, t.Until, t.Empty) = ("spring", null, Now + 2.6, true);
+            Play(t, "activate", "trap_activate", 2);
+            int hushed = 0;
+            foreach (var o in Beasts)
+                if (o.Kind == Species.Skrillhop && !o.Dead && !o.Hushed && Vector3D.Distance(o.At, t.At) <= Tuning.SkrillhopHushReach)
+                {
+                    o.Hushed = true;
+                    hushed++;
+                }
+            // (The one that set it off answers at once, in its new voice.)
+            if (b.State is "rest" or "hop")
+            {
+                (b.State, b.Until) = ("shriek", Now + 1.6);
+                Play(b, "shriek", "bird_unshriek", 2.5);
+            }
+            log($"A trap sprang at a Skrillhop and could not hold it: {hushed} Skrillhop(s) within {Tuning.SkrillhopHushReach:0} m shriek softly from now on.");
+            if (!_saidHush)
+                Board.Notes.Enqueue("The trap can't hold a Skrillhop - but its field has done something to their voices.");
+            _saidHush = true;
+            return;
+        }
     }
+
+    private bool _saidHush;
 }

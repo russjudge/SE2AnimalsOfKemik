@@ -21,10 +21,13 @@ save you care about first.
    have some put into your inventory. Take one in the hands as you would a grenade; the left mouse button uses it.
 5. Riding: put the saddle on a Windmare (saddle in the hands, F on the Windmare), look at the saddle and press F to
    get on. On foot it follows you; look at its head and press F to have it stay.
-6. The contract (its first part): at Dustspire Junction look for the dark grey-green "Side Contracts" terminal on
-   the outside wall by the ground entrance and press F on its screen. The game's terminal opens on the tab
+6. The contract (its first two stations): at Dustspire Junction look for the "Side Contracts" kiosk on
+   the outside wall by the ground entrance and press F on its display. The game's terminal opens on the tab
    "Side Contracts": select the contract under Available and press Accept. Or press Control + Numpad Decimal
    anywhere to accept it for a test. See "The contract" below.
+7. To look at the containment centre without the trip: on Kemik press Control + Numpad Decimal twice (accept; as if
+   a datapad had been read), then Shift + Numpad Decimal: it is put up 380 m ahead of you, which takes a few
+   seconds.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
 `-plugins:"C:\full\path\to\SE2AnimalsOfKemik.dll"`
@@ -40,7 +43,8 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | Contract "Animal Research Station" | first objective passed play-testing (2027-01-01: "The first station is very good", "this first objective passes" - the station on its rise of rock, lockers, screen, datapads, specimen, the second objective once a datapad is read). Seen in the game 2027-01-02: the Side Contracts terminal's place ("good"), its dialog, the landing pad of 20 m by 20 m ("looks good now"). Changed since and not yet seen in the game: the terminal's new model, its screen as the place where the game's own key opens the terminal screen on a "Side Contracts" tab (Available, Active, Failed, Completed), and the station's screen worked by seven buttons and seven timers with no code of the plugin. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
 | Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
 | Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
-| Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
+| Containment centre (the contract's second station) | built 2027-01-02: 2,052 blocks on two storeys, six rooms of animals behind glass and locked doors, its own buttons, timers and signs. Checked without the game only; not yet seen in the game |
+| Sealed rooms with their own air (Air Vent prototype) | not started - the animals' rooms are closed rooms of blocks, but air is not counted anywhere yet, except that the Tricheliped run can be purged (the plugin's own doing, on a timer of the station) |
 | Languages | not started |
 
 ## The animals
@@ -82,6 +86,10 @@ Tools tab, from steel plates, construction components and steel tubes.
   field is up from the moment it leaves the hand: it takes the first small animal (Tricheliped, Glimmerwing) that
   comes within its reach, in the air or lying, and holds it for a minute. F on an empty trap on the ground puts it
   back into your inventory. F on a full one picks it up: that one you carry in front of you, to a containment.
+  A **Skrillhop** is too big for it - but if one comes into the field, the trap springs at it as at any animal,
+  holds nothing and is spent, and from then on that Skrillhop and every other Skrillhop within 50 m of the trap
+  (`SkrillhopHushReach`) shrieks with a soft voice (`unshriek.wav`) in place of the abrasive one, for as long as
+  it lives. A note says so the first time.
 - **Animal Containment** - in the hand it is folded, a tenth of its size. "Thrown" the same way, with a throw so
   short that no line is drawn, it unfolds a few steps ahead of you (never nearer than 2.6 m), hatch towards you and
   shut. It is solid. Its hatch and the rest of it are two things to aim at, and the prompt by the crosshair says
@@ -123,17 +131,24 @@ that the plugin draws on every relay (the same way it draws the animals).
 happened and ensure that all specimens remain contained." Offered at Dustspire Junction. This is the first part of
 it; the plugin runs the contract itself (see the known limits: it is not on the station's own contract board).
 
-**The Side Contracts terminal.** A block of the plugin's own: a kiosk 1 m wide, 1.75 m high and 0.5 m deep in a
-dark grey-green - a cabinet with a service door between two amber-edged side plates, a key ledge, and above it a
-hooded head that leans back, with the screen in it (it reads SIDE CONTRACTS and lists the contract) and an amber
-beacon on top. It is modelled and textured in Blender by a script (`Art\desk.py`). It is smaller than the game's
+**The Side Contracts terminal.** A block of the plugin's own, with the author's model ("Side Contracts Kiosk.glb"):
+a kiosk 0.7 m wide, 1.5 m high and 0.5 m deep with a display, a keyboard and a header. It collides as the author's
+own box ("Side Contracts Kiosk-box-collision.glb"). Its status lights blink: a block's own model cannot move, so
+the lights are a second model the plugin draws over every such terminal while it has power (as on the relay). The
+display, which the model leaves blank, shows a board painted for it (`Art\kiosk.py`): INDEPENDENT CONTRACT BOARD -
+DUSTSPIRE JUNCTION, the listing ANIMAL RESEARCH STATION, and OPEN. It is smaller than the game's
 contract terminal and is only for contracts that plugins bring. It is not in any build menu and cannot be damaged.
 The plugin puts one up at Dustspire Junction the first time you come within 80 m of the station's own contract
 terminal: against the outside wall beside the lowest door of the station that leads out of doors. It is a grid of
 its own that stands still and is kept in the saved game.
 
-Its **screen** is where it is used. Look at the screen and press F - the game's own key and hint, as at the game's
-contract terminal. The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
+Its **display** is where it is used. Around the display is the interaction window: a box as wide as the display
+(and 3 cm more each side), from just under it to 17 cm above it, reaching from 7 cm in front of the terminal back
+to behind the glass. Look at the display from within 5 m and press F - the game's own key and hint, as at the
+game's contract terminal. (Until 2027-01-02 that window lay behind the front of the block's own collision box,
+where the game's line of sight never reaches: F did nothing.) And should the game's screen not come within 0.6 s
+of the key - pressed beside the window, or a game build that no longer takes it - the plugin's own dialog with
+Accept / Close (once accepted: Close / Abandon) opens instead, so the terminal always answers. The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
 game's Contracts tab. It is the game's own contracts view, with the same four lists:
 
 - **Available** - the contracts offered. They are listed only where the terminal screen was opened at a Side
@@ -187,14 +202,66 @@ to the wall, and stays there in the saved game. The plugin log says where it was
    - in the north-east corner the battery that powers it all; a bed, a sink, a bin.
 4. **"Investigate containment center."** As soon as you open one of the three datapads, the game's own "objective
    completed" notice and jingle come, then the new objective, and the marker moves to a place at least 11 km further
-   on and farther from Dustspire Junction. Nothing is built there yet: a note says so when you
-   arrive. The contract goes on from there in the next part.
+   on and farther from Dustspire Junction (of 36 places, the most level one over about 130 m by 40 m).
+5. **Containment Centre KC-2** is put up as soon as its place is chosen, on a rise of rock of its own (a top of
+   128 m by 41 m). It is in good repair: 2,052 of the game's blocks in one grid, 120 m long with its landing pad
+   and 32 m wide. The marker is before its main door. From west to east:
+   - a **landing pad** of 20 m by 20 m with beacons, and a walkway to the main door;
+   - the **airlock** (two doors): the survival kit - you come back here if you die - and two lockers;
+   - the **lobby**, 7 m wide and 20 m long, with stairs to the gallery above it. Through glass on both storeys you
+     look north into the **Glimmerwing aviary** (10 m by 10 m, 5.25 m high, eight of them flying) and the
+     **Skrillhop hall** (20 m by 10 m, four), south into the **laboratory** and the **Tricheliped hatchery**
+     (20 m by 10 m, sixteen). A directory screen is by the airlock door; every room of animals has its name on a
+     large screen on its far wall;
+   - at the lobby's end the **Tricheliped run**, 12 m by 7 m, across the whole width of the building: the only way
+     on, with twelve Trichelipeds in it and both its doors locked. They can't burrow here. They go for you only
+     when you are in the room with them;
+   - upstairs, over the run, **atmospheric control**: three buttons under a screen that says what they do -
+     release the run's doors, flood the run with oxygen, vent the run to vacuum. Either purge kills every
+     Tricheliped in the run within a few seconds (the hatchery's are not touched). Or release the doors and fight
+     your way through;
+   - beyond the run the **east hall** with the second stairs; north of it the **Vorathorn grove** (15 m by 10 m,
+     five of them, fully grown - they stay as they are, and take you only if you go into their room), south the
+     **armoury** (three rocket launchers, twenty rockets, two saddles, medkits, oxygen, suit power) with the
+     quarters above it;
+   - on the second gallery a window into the hall and the button that releases its door; and last, through that
+     door, the **Windmare hall**: 30 m by 27.5 m and 8 m high, twenty-four Windmares walking and standing about.
+     They keep six metres clear of its far wall.
+
+   Also there: a power room (two charged batteries), a store, a records room, a medical bay, an office. Lockers
+   and containers hold medkits, oxygen, suit power, ten traps and three containments, and four **datapads**: Dr.
+   Z. Doomsayr's (the laboratory's container), Dr. Katherine Harbinger's (a locker in the quarters), J.S.'s last
+   one (the office's locker), and an unsigned one about the noise of the Skrillhops and what a trap might do
+   about it (a locker in the laboratory).
+
+   **Locked doors.** The seven doors into rooms of animals (the aviary's, the Skrillhop hall's, the hatchery's and
+   the grove's - each behind a narrow lock chamber off the lobby or the east hall -, the run's two and the
+   Windmare hall's) are shut and switched off when the station is put up: a door that is off opens neither to F
+   nor to anything else. Beside each (for the run: in atmospheric control; for the hall: on the gallery) is a
+   button. All of it is the game's own block logic, set up once and saved with the world: the button's action is
+   "Trigger" on a timer; that timer's actions are Enabled on, on each of its doors, and Restart on a second timer
+   beside it, which a second later does Open on each door (a door that has just been switched on is not working
+   yet in that same instant, and a door that is not working does not open). In the grid's control
+   panel the doors, buttons and timers are named ("Release the run's doors", "Release the run's doors: open",
+   "Tricheliped run, west door", ...),
+   and you may change any of it - switching a door on in the control panel opens the way just as well.
+   The two purge buttons trigger timers too ("Purge the run: flood with oxygen", "... vent to vacuum"); what those
+   two timers then do to the run's air is the plugin's, since the game has no block for that yet.
+
+   **The animals in the rooms** are kept by the plugin: each stays on its room's floor, inside its walls, and none
+   goes into the ground. They are there while you are within 260 m. One that dies stays dead, one caught in a
+   trap or saddled is yours and no longer the room's. A Skrillhop in its hall can be silenced with a trap as
+   anywhere else - the unsigned datapad suggests it.
+
+   When you step into the Windmare hall a note says that the contract goes on from there in the next part.
 
 Test keys: Control + Numpad Decimal takes the contract one step on (accept; as if a datapad had been read; start
-over, which takes the station down). Shift + Numpad Decimal puts the current objective 300 m ahead of you, so you
-need not fly 20 km to look at the station.
+over, which takes the stations down). Shift + Numpad Decimal puts the current objective ahead of you - the research
+station 300 m, the containment centre (which is 120 m long) 380 m -, so you need not fly 20 km to look at a station.
 
-The contract's step and its places are in the saved game, and the station is a grid of the world like any other.
+The contract's step and its places are in the saved game, and the stations are grids of the world like any other.
+That the run was purged is in the saved game too; which other animals of the rooms have died is not (after
+loading they are all there again).
 A saved game whose research station is of an earlier plan (the small landing pad) has it taken down and put up anew
 by the current plan - once you are more than 300 m from it and nothing of yours (a ship, a rover) stands within
 about 140 m of it. Until then the old one stays and works; a note says so when you come near.
@@ -219,8 +286,8 @@ about 140 m of it. Until then the old one stays and works; a note says so when y
 | Shift + Numpad 6, looking at a wall from within 8 m | Puts the Side Contracts terminal against that wall, where you look (it is moved if it stands somewhere else). For when the plugin's own choice of place is a bad one. | `hitch_with` (the key held with `use`) |
 | Numpad 6 at the station's own contract terminal of Dustspire Junction | Only where no Side Contracts terminal stands: accept the contract "Animal Research Station" (a prompt by the crosshair shows within 6 m) | `use` |
 | F on a button under the research station's screen | Puts that button's entry on the screen (the button's name shows by the crosshair). This is the game's own key for a button; the plugin does not read it there. | the game's |
-| Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the station is taken down) | `unsaddle_with` (the key held with `roam`) |
-| Shift + Numpad Decimal | Contract test: the current objective 300 m ahead of you (the research station is taken down and put up there) | `hitch_with` (the key held with `roam`) |
+| Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the stations are taken down) | `unsaddle_with` (the key held with `roam`) |
+| Shift + Numpad Decimal | Contract test: the current objective ahead of you - the research station 300 m, the containment centre 380 m (it is taken down and put up there) | `hitch_with` (the key held with `roam`) |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
 | Alt (held) | While riding: look about without steering (the mouse is the view's alone). Set it to the game's own free-look key if you changed that. | `free_look` |
 
@@ -241,6 +308,9 @@ hangar it waits there. Look at its head and press F to have it stay.
 `AnyPlanet` lets the animals live on any planet, for testing away from Kemik.
 A number that can't be (say `"RideHeadLift": 20`, which may be 0 to 3) is left out and the built-in one counts in its
 place; the rest of the file is used, and the plugin's log names the number and what it may be.
+
+Trap: `TrapSeconds` (how long it holds, 120), `TrapReach` (3 m), `SkrillhopHushReach` (a trap that springs at a
+Skrillhop softens the shriek of every Skrillhop within so many metres of it: 50).
 
 Riding: `RideMouse` (how far the mount turns per count of the mouse), `WindmareThrowSpeed` (ridden into another Windmare
 faster than this, 14 m/s, you are thrown; 0: never), `WindmareJump` (false: the mount only goes round or stops, it
@@ -354,7 +424,20 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - Where the game lets no rock be raised (the log says so) the station stands on the ground as it is: its floor just
   above the highest ground under it, up to two blocks under the floor where it would hang in the air, and a step of
   a metre or more on the low side. Its lamps and screen need the battery; nothing recharges it.
-- If you take the research station apart, it is not built again (except by the test keys).
+- If you take the research station apart, it is not built again (except by the test keys). The same goes for the
+  containment centre.
+- The containment centre, as built so far, leaves out what the first prompt asks of it beyond the building and its
+  animals: no renegades at the door or inside, no warheads on your ship, no air counted in its rooms (no real
+  airlocks; the run's purge is the plugin's own), no charges behind the Windmare hall's far wall and no way out
+  for the herd, and nothing after you reach the hall. Those come next.
+- Its animals are kept in their rooms by the plugin, not by the walls: a wall that is ground away does not let
+  them out, and a Vorathorn's vine reaches through the room's inner walls to wherever in its room you stand.
+- An animal of a room that was caught and let go again, or unsaddled, is a wild one from then on and walks through
+  the station's walls as wild ones do through any building's.
+- The stairs' top step is 25 cm under the upper floor (the floor panels lie one layer above the walls): one more
+  step up. Whether the character takes it without a jump is not yet seen in the game.
+- The station's lights, doors and screens run on two batteries; in this game build none of them draws power, so
+  they do not run down.
 - The station's words are English in every language so far. The lore of the datapads and of the screen is the
   author's, with its spelling corrected at his word (Prompt 19); Prompt 1 below is kept as it was written.
 - A containment's solid box (a one-block grid named
@@ -1178,3 +1261,57 @@ Is it your intention to have that first research station built only when the pla
   terminal's model with its interaction spot; a contract for the tab made from a listing and moved through the
   lists; the pictures added to the LCD's list; every timer action made). A review of the new code found that the
   tab's Accept button would have stayed grey, which is fixed. Not yet seen in the game: everything above.
+
+### Prompt 23
+
+> I tested it, review the logs.
+>
+> The new look of the side-contracts terminal was better, but there were still some issues.  I created a new model ("Side Contracts Kiosk.glb")--I want you to use that instead, and it includes animation.  The collision mesh to use with it is "Side Contracts Kiosk-box-collision.glb". Add an interaction window around the display screen--you didn't have one previously.  Right now there is no way for me to interact with the side contracts terminal.  Pressing "F" is not doing anything anywhere on that side contracts terminal.  The display area for this new model is kept blank--you can use it to display anything at your discretion.
+>
+> Using 7 buttons instead of prev/next is probably fine.  If I think otherwise once I see it, I will let you know--but for now you can assume that it's good.
+>
+> The shriek the Skrillhop makes is a very abrasive sound--I want to players to hear it, but I want a way for them to make it not so abrasive.  So, add to the animal trap a feature such that if a Skrillhop interacts with the field of an activated trap, trigger the trap as if it is trying to capture the Skrillhop (it can't though), and then immediately change the shriek the Skrillhop produces to use the "unshriek.wav" audio file instead--and do the same for all other skrillhops within a 50m range.  Also, add a datapad to the second station of the contract with this text:
+>
+> I can't take it any more.  The noise these skrillhops make is just absolutely unbearable.  I think I'd prefer listening to my nephew dragging his fingernails down a slate panel all day long.
+>
+> I think I can modify our animal traps to mess with the skrillhops neurology.  Then all we'd have to do is toss a trap at them--and I could sleep without earmuffs.
+>
+> Go ahead and build the second station.  Remember this needs to be pretty large for the large amount of animals you will need to put in it.  Don't use the animal containment except rarely--in most cases animals will need to be contained in large rooms with windows behind locked doors.
+
+### Response 23 (summary)
+
+- Logs of the test (2027-01-02, 11:18): plugin loaded, every feature on, no errors of the plugin's. The terminal
+  was found standing; the game's terminal screen was never opened at it and no button of the research station was
+  pressed in that run. One warning: `tuning.json` has `RideHeadLift` 20, which may be 0 to 3 and is left out.
+- Why F did nothing: the game finds an interaction spot by a line from the eye that ends where it meets the
+  block's own collision box; the spot I had made lay 21 cm behind that box's front, so the line never reached it.
+  The new window reaches from 7 cm in front of the terminal back to behind the display's glass, as wide as the
+  display and from just under it to 17 cm above it. And if the game's screen has not come 0.6 s after the key,
+  the plugin's own dialog opens, so the terminal can't be mute again.
+- The terminal is now the author's kiosk ("Side Contracts Kiosk.glb") with the author's collision box; its
+  status lights blink (drawn over the block by the plugin, as on the relay, since a block's model can't move);
+  the blank display shows a contract board painted for it: INDEPENDENT CONTRACT BOARD - DUSTSPIRE JUNCTION, the
+  listing ANIMAL RESEARCH STATION, OPEN. My own model and its script are removed.
+- Seven buttons: kept as they are.
+- Skrillhop and trap: a Skrillhop in an active trap's field makes the trap spring and drop empty (it is spent);
+  that Skrillhop shrieks at once in the soft voice (`unshriek.wav`), and it and every Skrillhop within 50 m of
+  the trap keep the soft voice for life (`SkrillhopHushReach`).
+- The containment centre is built (see "The contract", step 5): 2,052 blocks, 120 m by 32 m with its landing pad,
+  two storeys, a Windmare hall 8 m high at its far end; six rooms of animals behind glass - aviary, Skrillhop
+  hall, Tricheliped hatchery, Vorathorn grove, the Tricheliped run that must be passed, the Windmare hall - 69
+  animals in all, none in a containment vessel; seven locked doors, each released by a button through two timers
+  (the game's own block logic: the first switches the door on, the second opens it a second later); the run's purge from atmospheric control; signs; stocked lockers with rocket
+  launchers, rockets and saddles; four datapads, the new one about the Skrillhops' noise among them (in the
+  laboratory; "skrillhops neurology" is written "skrillhops' neurology").
+- Left for the next part, and said so in the known limits: the renegades, the warheads on the player's ship, real
+  air in the rooms through the Air Vent prototype, the charges behind the hall's far wall and the way out, the
+  saddle and the ride. The game can spawn armed NPCs (found in its code, not yet tried); it has no room pressure
+  of its own.
+- Checked without the game: the station's plan (no two blocks in one cell, every block joined, every room of
+  animals sealed with its doors shut, every room reachable with them open), 41 checks of the station in the
+  contract and of the animals in their rooms (none leaves its room in a minute; the grove and the run attack only
+  who is inside; the purge; the Skrillhops' voices; saved and loaded), the contract's 93 checks, the full
+  regression, and the game's own definitions loaded with the plugin (25 features on, eight datapads, the new
+  interaction window, the door, switch and timer actions). A review of the new code found that a door switched
+  on and told to open in the same instant would have stayed shut until the button was pressed again - hence the
+  second timer - and three smaller things, all put right. Not yet seen in the game: everything above.

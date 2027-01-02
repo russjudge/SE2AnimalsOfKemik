@@ -1,23 +1,44 @@
 {
  "name": "Desk",
  "bones": [
-  "Desk"
+  "Insignia",
+  "Kiosk Body",
+  "Left side | cyan",
+  "Main_Display",
+  "Rear telemetry | cyan",
+  "Right side | cyan",
+  "Side Contracts Kiosk",
+  "Side_Contracts_Header",
+  "Status A | cyan",
+  "Status B | cyan",
+  "Status C | amber",
+  "Touch_Keyboard_Display"
  ],
  "min": [
-  -0.47999998927116394,
-  0.0,
-  -0.2719999849796295
+  -0.3464999794960022,
+  -1.4205902232673416e-17,
+  -0.27399998903274536
  ],
  "max": [
-  0.47999998927116394,
-  1.75,
-  0.24500000476837158
+  0.3464999794960022,
+  1.4980565309524536,
+  0.2565000057220459
  ],
  "glass": false,
  "triangles": [
-  9852
+  5094
  ],
  "clips": {
+  "status_lights": {
+   "seconds": 4.8,
+   "loop": true,
+   "speed": 0.0,
+   "travel": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
   "rest": {
    "seconds": 0.0,
    "loop": false,
@@ -30,18 +51,181 @@
   }
  },
  "heads": {
-  "Desk": [
+  "Insignia": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Kiosk Body": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Left side | cyan": [
+   0.34549999237060547,
+   1.2320001125335693,
+   0.06400000303983693
+  ],
+  "Main_Display": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Rear telemetry | cyan": [
+   -2.2922166569747166e-17,
+   1.2273228168487549,
+   0.18717369437217712
+  ],
+  "Right side | cyan": [
+   -0.34549999237060547,
+   1.2320001125335693,
+   0.06400000303983684
+  ],
+  "Side Contracts Kiosk": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Side_Contracts_Header": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Status A | cyan": [
+   0.0729999989271164,
+   1.0711333751678467,
+   -0.03768664970993995
+  ],
+  "Status B | cyan": [
+   4.615283493786549e-18,
+   1.0711333751678467,
+   -0.03768664970993996
+  ],
+  "Status C | amber": [
+   -0.0729999989271164,
+   1.0711333751678467,
+   -0.037686649709939964
+  ],
+  "Touch_Keyboard_Display": [
    0.0,
    0.0,
    0.0
   ]
  },
  "materials": {
-  "SideContracts": {
+  "Identification strip": {
    "tile": 0,
-   "image": "DeskColour",
-   "emission": "DeskGlow",
+   "image": "Service terminal insignia",
+   "emission": "Service terminal insignia",
+   "strength": 0.10224173218011856
+  },
+  "Main display | blank glass": {
+   "tile": 1,
+   "image": "KioskScreen.png",
+   "emission": "KioskGlow.png",
    "strength": 1.0
+  },
+  "Side Contracts | header artwork": {
+   "tile": 2,
+   "image": "Side Contracts header",
+   "emission": "Side Contracts header",
+   "strength": 0.21952620148658752
+  },
+  "Touch keyboard | cyan LCD": {
+   "tile": 3,
+   "image": "Touch keyboard artwork",
+   "emission": "Touch keyboard artwork",
+   "strength": 1.0
+  },
+  "Anodized teal inlay": {
+   "plain": 0,
+   "colour": [
+    0.028,
+    0.227,
+    0.309
+   ],
+   "glow": 0
+  },
+  "Cool silver | edge armor": {
+   "plain": 1,
+   "colour": [
+    0.287,
+    0.429,
+    0.503
+   ],
+   "glow": 0
+  },
+  "Indicator | ice cyan OFF": {
+   "plain": 2,
+   "colour": [
+    0.021,
+    0.093,
+    0.125
+   ],
+   "glow": 0.006
+  },
+  "Indicator | ice cyan ON": {
+   "plain": 3,
+   "colour": [
+    0.133,
+    0.896,
+    1.0
+   ],
+   "glow": 0.25
+  },
+  "Machined fastener | titanium": {
+   "plain": 4,
+   "colour": [
+    0.165,
+    0.25,
+    0.283
+   ],
+   "glow": 0
+  },
+  "Porcelain alloy | glacier": {
+   "plain": 5,
+   "colour": [
+    0.68,
+    0.776,
+    0.784
+   ],
+   "glow": 0
+  },
+  "Powder coat | graphite": {
+   "plain": 6,
+   "colour": [
+    0.019,
+    0.032,
+    0.047
+   ],
+   "glow": 0
+  },
+  "Recesses | black elastomer": {
+   "plain": 7,
+   "colour": [
+    0.005,
+    0.011,
+    0.017
+   ],
+   "glow": 0
+  },
+  "Screen surround | satin black": {
+   "plain": 8,
+   "colour": [
+    0.009,
+    0.019,
+    0.027
+   ],
+   "glow": 0
+  },
+  "Structural alloy | midnight": {
+   "plain": 9,
+   "colour": [
+    0.034,
+    0.067,
+    0.091
+   ],
+   "glow": 0
   }
  }
 }

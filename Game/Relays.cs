@@ -20,6 +20,8 @@ internal static class Relays
     private sealed class Light
     {
         public int Id, Serial;
+        /// <summary>Not a relay: the Side Contracts terminal, whose lights blink whether it has power or not.</summary>
+        public bool Desk;
         public bool On;
         public double Since;
     }
@@ -30,7 +32,7 @@ internal static class Relays
     private static readonly List<Shown> Drawn = new();
     private static FieldInfo? _side;
     private static int _next = 2_000_000;   // their numbers as they are drawn and heard: clear of the animals' and the things'
-    private static bool _said, _saidOn;
+    private static bool _said, _saidOn, _saidDesk;
 
     /// <summary>Where the model stands in the block: the middle of the floor of its box (Art\blocks.ps1).</summary>
     private static readonly Vector3D Foot = new(.125, -.875, .125);
@@ -49,18 +51,20 @@ internal static class Relays
     /// <summary>Every powered block of the client and the server passes here, so these two only compare a GUID.</summary>
     private static void Added(PowerableBlockComponent __instance)
     {
-        if (__instance.Definition?.Guid != Content.RelayBlock || _side!.GetValue(__instance) is ServerInfoProvider { IsServer: true })
+        var kind = __instance.Definition?.Guid;
+        if (kind != Content.RelayBlock && kind != Content.DeskBlock || _side!.GetValue(__instance) is ServerInfoProvider { IsServer: true })
             return;
         lock (Gate)
         {
-            OnClient[__instance] = new Light { Id = Interlocked.Increment(ref _next) };
+            OnClient[__instance] = new Light { Id = Interlocked.Increment(ref _next), Desk = kind == Content.DeskBlock };
             _client = [.. OnClient];
         }
     }
 
     private static void Removed(PowerableBlockComponent __instance)
     {
-        if (__instance.Definition?.Guid != Content.RelayBlock)
+        var kind = __instance.Definition?.Guid;
+        if (kind != Content.RelayBlock && kind != Content.DeskBlock)
             return;
         lock (Gate)
             if (OnClient.Remove(__instance))
@@ -78,8 +82,7 @@ internal static class Relays
     public static IReadOnlyList<Shown> Lights(double now)
     {
         Drawn.Clear();
-        if (!Content.Has("RelayLights"))
-            return Drawn;
+        bool relays = Content.Has("RelayLights"), desks = Content.Has("DeskLights");
         foreach (var (block, light) in _client)
         {
             var e = block.Entity;
@@ -91,8 +94,22 @@ internal static class Relays
                         _client = [.. OnClient];
                 continue;
             }
-            if (!block.Functional)
+            if (!block.Functional || !(light.Desk ? desks : relays))
                 continue;   // still being welded, or shot to pieces: the cabinet alone
+            if (light.Desk)
+            {
+                // The Side Contracts terminal: the author's own lights, blinking in their own time (4.8 s round).
+                if (light.Serial == 0)
+                    (light.Serial, light.Since) = (1, now);
+                var stand = e.Data.GetWorldTransform();
+                var turn = stand.Orientation;
+                Drawn.Add(new Shown(light.Id, "DeskLights", stand.Position + Vector3D.Transform(Foot, turn), Vector3.Transform(Vector3.Up, turn), Vector3.Transform(Vector3.Forward, turn),
+                    "status_lights", light.Serial, (float)(now - light.Since), 1, true, 1, "", 0, false));
+                if (!_saidDesk)
+                    Log.Write("The Side Contracts terminal's lights are drawn over it: they blink.");
+                _saidDesk = true;
+                continue;
+            }
             bool on = block.Enabled && block.Supplied;
             if (on != light.On || light.Serial == 0)
                 (light.On, light.Serial, light.Since) = (on, light.Serial + 1, now);

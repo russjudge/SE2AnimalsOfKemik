@@ -111,6 +111,8 @@ public sealed record Tuning
     // Trap
     public double TrapSeconds { get; init; } = 120;
     public double TrapReach { get; init; } = 3;
+    /// <summary>A trap that springs at a Skrillhop softens the shriek of every Skrillhop within so many metres of it.</summary>
+    public double SkrillhopHushReach { get; init; } = 50;
 
     public static volatile Tuning Current = new();
     private static DateTime _read;
@@ -126,7 +128,7 @@ public sealed record Tuning
             ("WindmareHerd", t.WindmareHerd, 1, 150), ("WindmareStampedeHerd", t.WindmareStampedeHerd, 1, 300), ("WindmareStampedeMinutes", t.WindmareStampedeMinutes, .1, any),
             ("WindmareHealth", t.WindmareHealth, 1, any), ("WindmareFollowRange", t.WindmareFollowRange, 10, any), ("WindmareThrowSpeed", t.WindmareThrowSpeed, 0, any), ("WindmareFallThrow", t.WindmareFallThrow, .1, any),
             ("LeviathanBreachDistance", t.LeviathanBreachDistance, 0, 2000), ("LeviathanDistance", t.LeviathanDistance, 500, 20000), ("LeviathanAltitude", t.LeviathanAltitude, 200, 5000), ("LeviathanSpeed", t.LeviathanSpeed, .1, any),
-            ("SkrillhopHerds", t.SkrillhopHerds, 0, 6), ("SkrillhopFlockMin", t.SkrillhopFlockMin, 1, 20), ("SkrillhopFlockMax", t.SkrillhopFlockMax, t.SkrillhopFlockMin, 20), ("SkrillhopMinutes", t.SkrillhopMinutes, 0, any), ("SkrillhopStayMinutes", t.SkrillhopStayMinutes, .1, any),
+            ("SkrillhopHerds", t.SkrillhopHerds, 0, 6), ("SkrillhopFlockMin", t.SkrillhopFlockMin, 1, 20), ("SkrillhopFlockMax", t.SkrillhopFlockMax, t.SkrillhopFlockMin, 20), ("SkrillhopMinutes", t.SkrillhopMinutes, 0, any), ("SkrillhopHushReach", t.SkrillhopHushReach, 0, any), ("SkrillhopStayMinutes", t.SkrillhopStayMinutes, .1, any),
             ("Glimmerwings", t.Glimmerwings, 0, 40),
             ("VorathornMost", t.VorathornMost, 1, 60), ("VorathornSpreadMin", t.VorathornSpreadMin, 2, any), ("VorathornSpreadMax", t.VorathornSpreadMax, t.VorathornSpreadMin, any),
             ("VorathornSproutRate", t.VorathornSproutRate, .01, any), ("VorathornResproutRate", t.VorathornResproutRate, .01, any), ("VorathornPullSeconds", t.VorathornPullSeconds, .2, any),

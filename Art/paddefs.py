@@ -10,7 +10,7 @@ import json, os, sys
 OUT = sys.argv[1]
 V = {"Game2": "4.1.1.51", "System.Runtime": "1.0.0.0", "VRage": "4.1.1.51"}
 BASE = "879dee46-3e17-449a-a7fb-3eeb0864077a"        # Content/Items/Datapads/System/DatapadBase.def
-PADS = 7
+PADS = 8
 PICTURES = ['Tricheliped', 'Vorathorn', 'Windmare', 'Skrillhop', 'Glimmerwing']
 lines = ['# GUID | file | what it is: a copy of that stock definition, or a file. Written by Art/paddefs.py.']
 for i in range(1, PADS + 1):

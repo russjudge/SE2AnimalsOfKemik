@@ -169,11 +169,12 @@ public sealed partial class Zoo
                 if (o.Kind == Species.Vorathorn && !ReferenceEquals(o, b) && o.State is "grab" or "pull" && ReferenceEquals(o.Target, who)) return false;
             return true;
         }
+        // (One that is kept in a room: only the player, and only in its room.)
         foreach (var p in _people)
-            if (p.Alive && Vector3D.Distance(p.Feet, b.At) is var d && d < near && Free(p))
+            if (p.Alive && (b.Pen == null || p.IsPlayer && b.Pen.Holds(p.Feet)) && Vector3D.Distance(p.Feet, b.At) is var d && d < near && Free(p))
                 (best, near, at) = (p, d, p.Middle);
         foreach (var o in Beasts)
-            if (o.Kind is not (Species.Vorathorn or Species.Leviathan) && !o.Hidden && !o.Dead && o.Keeper == null && !(o.Saddled && MountsImmortal) && !ReferenceEquals(o, Mount) && Vector3D.Distance(o.Feet, b.At) is var d && d < near && Free(o))
+            if (b.Pen == null && o.Pen == null && o.Kind is not (Species.Vorathorn or Species.Leviathan) && !o.Hidden && !o.Dead && o.Keeper == null && !(o.Saddled && MountsImmortal) && !ReferenceEquals(o, Mount) && Vector3D.Distance(o.Feet, b.At) is var d && d < near && Free(o))
                 (best, near, at) = (o, d, o.Middle);
         return best;
     }
@@ -601,7 +602,7 @@ public sealed partial class Zoo
         Beast? crab = null;
         near = 35;
         foreach (var o in Beasts)
-            if (o.Kind == Species.Tricheliped && !o.Dead && o.Keeper == null && o.State != "room" && Vector3D.Distance(o.At, me.Feet) is var d && d < near) (crab, near) = (o, d);
+            if (o.Kind == Species.Tricheliped && !o.Dead && o.Keeper == null && o.Pen == null && o.State != "room" && Vector3D.Distance(o.At, me.Feet) is var d && d < near) (crab, near) = (o, d);
         if (crab != null)
         {
             if (crab.Hidden)
@@ -658,7 +659,7 @@ public sealed partial class Zoo
                         }
                 }
                 if (b.State != "rest" || Now < b.Until) break;
-                if (_r.NextDouble() < .12) { b.State = "shriek"; b.Until = Now + 1.6; Play(b, "shriek", "bird_shriek", 2.5); Noise(b.At, 35); break; }
+                if (_r.NextDouble() < .12) { b.State = "shriek"; b.Until = Now + 1.6; Play(b, "shriek", b.Hushed ? "bird_unshriek" : "bird_shriek", 2.5); Noise(b.At, 35); break; }
                 var centre = h?.Centre ?? b.At;
                 b.Goal = h?.Mode is "flee" or "leave" ? centre + h.Heading * 30 : Around(centre, 2, 16);
                 b.State = "hop";

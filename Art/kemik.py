@@ -31,8 +31,9 @@ SPECS = {
     'Trap': dict(src='wildlife-capture-pod.glb', size=1.0, yaw=180, tex=256, ground=False, double=['membrane', 'halo', 'streak', 'scan'], lods=()),
     'Containment': dict(src='wildlife-containment-vessel-v2.glb', size=1.0, yaw=180, tex=512, ground=False, double=['observation', 'Side obs'], lods=(.4,)),
     'Relay': dict(src='relay-07.glb', size=1.0, yaw=180, tex=1024, ground=False, loops=['activate'], lods=(.4,)),
-    # (not one of the author's models: Art/desk.py makes it)
-    'Desk': dict(src=os.path.join('..', 'Art', 'build', 'side-contracts.glb'), size=1.0, yaw=0, tex=2048, ground=False, lods=()),
+    # (the author's kiosk; its display is blank in the model: Art/kiosk.py paints what is on it. Its lights blink.)
+    'Desk': dict(src='Side Contracts Kiosk.glb', size=1.0, yaw=180, tex=2048, ground=False, loops=['status_lights'], lods=(),
+                 paint={'Main display | blank glass': ('KioskScreen.png', 'KioskGlow.png')}),
 }
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # these axes -> the game's (y up, forward is -z)
 
@@ -79,6 +80,16 @@ def main(name, preview):
     bpy.ops.import_scene.gltf(filepath=os.path.join(ASSETS, spec['src']))
     for o in [o for o in bpy.data.objects if o.name.startswith('Icosphere')]:
         bpy.data.objects.remove(o)
+    # paint: a material of the model gets a picture of the plugin's own (and how much of it glows), from build\\
+    for mname, (colour, glowing) in spec.get('paint', {}).items():
+        m = bpy.data.materials[mname]; nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+        for socket, file in (('Base Color', colour), ('Emission Color', glowing)):
+            for l in [l for l in nt.links if l.to_node == bsdf and l.to_socket.name == socket]: nt.links.remove(l)
+            t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(OUT, file)); t.image.colorspace_settings.name = 'Non-Color'
+            nt.links.new(t.outputs['Color'], bsdf.inputs[socket])
+        bsdf.inputs['Emission Strength'].default_value = 1.0
+        if hasattr(m, 'surface_render_method'): m.surface_render_method = 'DITHERED'
+        m.blend_method = 'OPAQUE'
     fps = sc.render.fps
     objects = list(bpy.data.objects)
     arms = [o for o in objects if o.type == 'ARMATURE']

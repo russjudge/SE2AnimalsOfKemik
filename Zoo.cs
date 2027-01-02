@@ -20,6 +20,8 @@ public sealed class Beast(int id, Species kind)
     public int Serial, Hits;
     public double ClipAt, Rate = 1, Age0, Loud, Stretch = 1, Until, Next, Speed, Health, Height, Slot, SlotFar;
     public bool Snap, Hidden, Saddled, Dead, Done, Flag, Hitched;
+    /// <summary>A Skrillhop that a trap's field has touched: its shriek is the soft one from then on.</summary>
+    public bool Hushed;
     /// <summary>The slope it stands on (zero: straight up), how sharply it turns, and where it is tied.</summary>
     public Vector3D Tilt, Post;
     /// <summary>Something built is in its way: which way that wall faces, and in which tick it last met it.</summary>
@@ -43,6 +45,8 @@ public sealed class Beast(int id, Species kind)
     public Herd? Herd;
     /// <summary>The one that has caught or claimed it (a trap, a containment, a bird, a mount).</summary>
     public object? Keeper;
+    /// <summary>The room of a station it is kept in (Zoo.Pens.cs): it never leaves it.</summary>
+    public Pen? Pen;
     public Vector3D Middle => At - Up * Sunk + Up * (Kind switch { Species.Tricheliped => .3, Species.Vorathorn => 2, Species.Windmare => 1.5, Species.Skrillhop => 2.4, _ => 0 });
     public double Radius => Kind switch { Species.Tricheliped => .6, Species.Vorathorn => 1.1, Species.Windmare => 1.5, Species.Skrillhop => 1.4, Species.Glimmerwing => .6, _ => 0 };
 }
@@ -61,6 +65,8 @@ public sealed class Thing(int id, string model)
     public int Serial;
     public double ClipAt, Rate = 1, Age0, Loud, Until;
     public bool Open, Gone;
+    /// <summary>A trap that sprang at what it can't hold (a Skrillhop): its field drops again, with nothing in it.</summary>
+    public bool Empty;
     public Beast? Captive;
 }
 
@@ -287,6 +293,13 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
     {
         Beasts.Clear();
         Things.Clear();
+        foreach (var pen in _pens)
+        {
+            // (Who has died stays dead.)
+            if (pen.Stocked) pen.Left = pen.Members.Count(m => !m.Dead && !m.Done && ReferenceEquals(m.Pen, pen));
+            pen.Members.Clear();
+            pen.Stocked = false;
+        }
         Mount = null;
         Carried = null;
         Board.Riding = false;
@@ -330,12 +343,26 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         if (Roam && _tick % 30 == 1 && Now >= _skyAfter && Count(Species.Leviathan) == 0)
             Sky();
         Vector3D? drag = Now < _dropUntil ? _drop : null;
+        Tend();
         if (_tick % 2 == 0) Spread();
         for (int i = 0; i < Beasts.Count; i++)
         {
             var b = Beasts[i];
             if (b.Keeper is Thing)
+            {
+                if (b.Pen != null) Unpen(b);
                 continue; // in a trap or a vessel: that moves it
+            }
+            if (b.Pen is { } pen)
+            {
+                // Kept in a room of a station: it does what its kind does there, and stays there.
+                if (b.Saddled) Unpen(b);
+                else
+                {
+                    drag = Caged(b, pen) ?? drag;
+                    continue;
+                }
+            }
             if (b.Kind is Species.Tricheliped or Species.Windmare or Species.Skrillhop or Species.Vorathorn) Settle(b);
             if (b.State == "dead" && b.Kind != Species.Tricheliped)
             {
@@ -363,8 +390,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
         double far = Tuning.GoneBeyond;
         Beasts.RemoveAll(b =>
         {
-            bool gone = b.Done || b.Kind != Species.Leviathan && !b.Saddled && b.Keeper == null && Vector3D.Distance(b.At, view.At) > far;
-            if (gone) { Release(b); b.Herd?.Members.Remove(b); if (ReferenceEquals(b, Mount)) Dismount(); }
+            bool gone = b.Done || b.Kind != Species.Leviathan && !b.Saddled && b.Keeper == null && b.Pen == null && Vector3D.Distance(b.At, view.At) > far;
+            if (gone) { Release(b); b.Herd?.Members.Remove(b); b.Pen?.Members.Remove(b); if (ReferenceEquals(b, Mount)) Dismount(); }
             return gone;
         });
         if (_tick % 10 == 0)
@@ -456,6 +483,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
                 break;
             case Species.Vorathorn:
                 b.Health -= damage;
+                // One that is kept in a room stays up until it is dead: it has nowhere to go.
+                if (b.Pen != null && b.Health > 0) break;
                 if (b.State is "ungrow" or "gone") { b.Flag |= b.Health <= 0; break; }
                 b.Target = by ?? b.Target;
                 b.Flag = b.Health <= 0; // the last time it goes under
@@ -472,7 +501,7 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
             case Species.Skrillhop:
                 b.Health -= damage;
                 if (b.Herd != null) { b.Herd.Mode = "flee"; b.Herd.Until = Now + 12; b.Herd.Heading = Level(b.At - (_view?.At ?? b.At), b.Up) is var away && away.Length() > .5 ? away : Any(b.Up); }
-                if (b.Health <= 0) { Say("bird_shriek", b.Middle, 1); Kill(b); }
+                if (b.Health <= 0) { Say(b.Hushed ? "bird_unshriek" : "bird_shriek", b.Middle, 1); Kill(b); }
                 break;
             case Species.Glimmerwing:
                 Say("thud", b.At, .4);
@@ -564,7 +593,8 @@ public sealed partial class Zoo(ISurroundings world, int seed, Action<string> lo
 
     // ------------------------------------------------------------------ who lives where
 
-    private int Count(Species kind) => Beasts.Count(b => b.Kind == kind && !b.Dead);
+    /// <summary>(Those that live in the open: not the ones kept in a station's rooms.)</summary>
+    private int Count(Species kind) => Beasts.Count(b => b.Kind == kind && !b.Dead && b.Pen == null);
 
     private void Populate()
     {

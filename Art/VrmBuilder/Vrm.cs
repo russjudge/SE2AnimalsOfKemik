@@ -15,6 +15,8 @@ static class Vrm
         return a[0] == "inspect" ? Inspect(a[1])
             : a[0] == "item" ? Item(a[1], a[2], a[3], a[4], float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture), a[6], a[7..].Select(Guid.Parse).ToArray())
             : a[0] == "moving" ? Build(a[1], a[3], a[4..].Select(Guid.Parse).ToArray(), Moving(a[2]))
+            // (block, with two more corners before the materials: the box it collides with, about the model's own origin)
+            : a[0] == "block" && a.Length > 10 && a[8].Contains(',') ? Item(a[1], a[2], a[3], a[4], 1, a[5], a[10..].Select(Guid.Parse).ToArray(), Corner(a[6]), Corner(a[7]), Corner(a[8]), Corner(a[9]))
             : a[0] == "block" ? Item(a[1], a[2], a[3], a[4], 1, a[5], a[8..].Select(Guid.Parse).ToArray(), Corner(a[6]), Corner(a[7]))
             : Build(a[1], a[2], a[3..].Select(Guid.Parse).ToArray());
     }
@@ -49,7 +51,10 @@ static class Vrm
     /// <summary>With lo and hi: a block's model instead. The model stands on the floor of that box (metres about the
     /// block's own middle, every face on a plane 0.125 + k * 0.25 as the game's cells are), in the middle of it, and the
     /// box is what it collides with - and what the game works out the block's cells from.</summary>
-    static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials, Vector3? lo = null, Vector3? hi = null)
+    /// <summary>With hitLo and hitHi too: what it collides with is that box (metres about the model's own origin, the
+    /// middle of what it stands on) - an author's own collision box; the block's cells are still worked out from lo and hi.</summary>
+    static int Item(string source, string movements, string clip, string which, float scale, string output, Guid[] materials, Vector3? lo = null, Vector3? hi = null,
+        Vector3? hitLo = null, Vector3? hitHi = null)
     {
         float[] pose = null;
         // A block's model is what never moves; the plugin draws what moves over it (mode "moving").
@@ -136,7 +141,8 @@ static class Vrm
             if (min.X + shift.X < low.X - .002f || max.X + shift.X > high.X + .002f || min.Y + shift.Y < low.Y - .002f || max.Y + shift.Y > high.Y + .002f || min.Z + shift.Z < low.Z - .002f || max.Z + shift.Z > high.Z + .002f)
                 Console.WriteLine($"  {name}: the model ({min + shift} to {max + shift}) reaches out of its box");
             box = new BoundingBox(low, high); half = (high - low) * 0.5f;
-            collider = Colliders.Box(half, (low + high) * 0.5f);
+            collider = hitLo is { } a0 && hitHi is { } a1 ? Colliders.Box((a1 - a0) * 0.5f, (a0 + a1) * 0.5f + shift) : Colliders.Box(half, (low + high) * 0.5f);
+            if (hitLo is { } b0 && hitHi is { } b1) Console.WriteLine($"  {name}: collides as the box {b0 + shift} to {b1 + shift}");
             precise = Colliders.PreciseBox(low, high, partNames[0]);
         }
         else

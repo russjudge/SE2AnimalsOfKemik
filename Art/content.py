@@ -49,6 +49,8 @@ if __name__ == '__main__':
         for s in files: shutil.copyfile(os.path.join(B, n + s), os.path.join(OUT, n + s))
     # (what moves of the relay, drawn over the block of that name: Art/blocks.ps1 makes it)
     lines.append(f"{guid(MODELS.index('Relay') + 1, 10)} | RelayLights.vrm | file")
+    # (and the blinking lights of the Side Contracts terminal, over its block)
+    lines.append(f"{guid(MODELS.index('Desk') + 1, 10)} | DeskLights.vrm | file")
     open(os.path.join(OUT, 'manifest.txt'), 'w', newline='\n').write('\n'.join(lines) + '\n')
     missing = []
     for name, src in SOUNDS.items():
@@ -61,6 +63,9 @@ if __name__ == '__main__':
         for f in glob.glob(os.path.join(scratch, 'mount', 'mount-audio', '*.wav')):
             shutil.copyfile(f, os.path.join(OUT, 'Sounds', 'mare_' + os.path.basename(f).lower()))
     # The author's own recordings take the place of the kit's shriek and hop.
+    # The shriek of a Skrillhop that a trap's field has touched.
+    if os.path.exists(os.path.join(A, 'birdaudio', 'unshriek.wav')): shutil.copyfile(os.path.join(A, 'birdaudio', 'unshriek.wav'), os.path.join(OUT, 'Sounds', 'bird_unshriek.wav'))
+    else: missing.append('birdaudio/unshriek.wav')
     for name, src in (('bird_shriek', 'an_eerie_screetch_fr_#2-1798769311179.mp3'), ('bird_hop', 'One_thump_of_a_one-l_#2-1798769392568.mp3')):
         if os.path.exists(os.path.join(A, src)):
             shutil.copyfile(os.path.join(A, src), os.path.join(OUT, 'Sounds', name + '.mp3'))

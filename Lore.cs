@@ -82,6 +82,23 @@ public static class Lore
             "Dammit! Dr. Kellisburg just couldn't handle it--he blurted out about the Big One, and now they've taken him to the archaeology site. If someone finds this--maybe there's still time--you need to hurry and stop them from releasing the Big One. There's no telling how bad it would get if that monster got loose. At least Dr. Kellisburg can't disable the suppression relay on his own, and the renegades are in for a surprise if they try to figure it out for themselves. As it stands--I'm done for. I can only hide here for so long before the renegades find me.\n\nJ.S."),
         new("Pad7", "Datapad: Thank you", "Thank you for playing", "Confederate in Blue",
             "Thank you for playing my prototype!\n\nPrototype by Confederate in Blue\nCode by Claude Code\nModels, animations, and sound design by Meshy.AI\nMusic score by Suno\nStory and lore written by Confederate in Blue\nPlay tested by Confederate in Blue"),
+        new("Pad8", "Datapad: The noise", "The noise", "Unsigned",
+            "I can't take it any more. The noise these skrillhops make is just absolutely unbearable. I think I'd prefer listening to my nephew dragging his fingernails down a slate panel all day long.\n\n"
+            + "I think I can modify our animal traps to mess with the skrillhops' neurology. Then all we'd have to do is toss a trap at them--and I could sleep without earmuffs."),
+    ];
+
+    /// <summary>What the second station's screens say (by the screen's tag in its plan). The game takes these as
+    /// Markdown: a line's end is two spaces and a new line.</summary>
+    public static readonly (string Tag, string Text, float Font)[] Signs =
+    [
+        ("sign_lobby", "**KEMIK CONTAINMENT CENTRE**  \nNorth: aviary, Skrillhop hall, grove  \nSouth: laboratory, hatchery, armoury  \nAhead: the run, then the Windmare hall  \nUp the stairs: gallery, atmospheric control", 24),
+        ("sign_run", "**TRICHELIPED RUN**  \nDoors locked.  \nReleased from atmospheric control, upper level.  \nDo not enter while specimens are alive.", 26),
+        ("sign_control", "**ATMOSPHERIC CONTROL: THE RUN**  \nLeft: release the run's doors.  \nMiddle: flood the run with oxygen.  \nRight: vent the run to vacuum.  \nTrichelipeds live in neither.", 30),
+        ("sign_hall", "**WINDMARE HALL**  \nDoor locked.  \nReleased from the gallery above.", 28),
+        ("sign_aviary", "**GLIMMERWING**  \nHarmless.", 84),
+        ("sign_skrillhops", "**SKRILLHOP**  \nEar protection advised.", 84),
+        ("sign_grove", "**VORATHORN**  \nKeep out of reach.", 84),
+        ("sign_hatchery", "**TRICHELIPED**  \nHatchery. Do not open.", 84),
     ];
 
     /// <summary>The datapads of the first station: reading one of them sends the player on.</summary>

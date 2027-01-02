@@ -73,10 +73,18 @@ internal static class SideTab
     private static bool IsDesk(Entity? entity) => entity?.TryGet<PowerableBlockComponent>()?.Definition?.Guid == Game.Content.DeskBlock;
 
     /// <summary>A terminal screen is about to be made. At a Side Contracts terminal it opens on the tab.</summary>
+    private static bool _saidOpened;
+
     private static void Opening(InteractionInfo interactionInfo, ref TerminalScreenId? initialScreen)
     {
         if (IsDesk(Bind.ReadAs<Entity>(interactionInfo, "InteractedEntity")))
+        {
             initialScreen = new TerminalScreenId(ScreenId);
+            Board.DeskOpens++;
+            if (!_saidOpened)
+                Log.Write("The game's own key on the Side Contracts terminal's display opened the terminal screen.");
+            _saidOpened = true;
+        }
     }
 
     /// <summary>The terminal screen has its tabs: the "Side Contracts" tab is put after the game's "Contracts" tab.</summary>

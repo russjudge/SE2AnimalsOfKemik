@@ -171,10 +171,21 @@ print(len(manifest), f"relay entries; {weight} kg of parts, mass curve {curve}")
 
 # ---------------------------------------------------------------- the Side Contracts terminal
 # Where the plugin's contracts are offered: a block of its own, put up by the plugin (Game/Desks.cs) and in no menu.
-# Made as the relay is, of the stock "powerable block"; 1 m wide, 1.75 m high, 0.5 m deep; nothing harms it.
+# Made as the relay is, of the stock "powerable block"; its box is 1 m wide, 1.75 m high, 0.5 m deep (the author's
+# kiosk in it: 0.69 m wide, 1.5 m high, 0.53 m deep); nothing harms it.
 DESK_TITLE = "Side Contracts Terminal"
 DESK_ABOUT = "Contracts that are not on the station's own board are offered here. Not for building."
 DESK_MESH = "KemikDeskBlock"
+# The author's model, measured by Art/kiosk.py about the middle of its foot: the display, and the box it collides with.
+KIOSK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "build", "Kiosk.json")))
+FOOT = (0.125, -0.875, 0.125)                 # the middle of the model's foot in the block (Art/blocks.ps1: the box it stands in)
+BOX_FRONT = -0.125                            # the front of the block's box
+_d = KIOSK["display"]; _mid = [_d["middle"][i] + FOOT[i] for i in range(3)]
+_half = _d["height"] / 2 * math.cos(math.radians(_d["lean"]))
+_low, _high = _mid[1] - _half - 0.03, _mid[1] + _half + 0.17
+_front, _back = min(BOX_FRONT, KIOSK["collider"]["lo"][2] + FOOT[2]) - 0.05, _mid[2] + 0.03
+USE_AT = (round(_mid[0], 4), round((_low + _high) / 2, 4), round((_front + _back) / 2, 4))
+USE_SIZE = (round(_d["width"] + 0.06, 4), round(_high - _low, 4), round(_back - _front, 4))
 manifest = []
 kind, binding, server, client, server_comp, client_comp, block, model, recipe, density = (ours(0x500 + i) for i in range(1, 11))
 material, whole = ours(0x520), ours(0x540)
@@ -196,11 +207,15 @@ write(block, "KemikDesk_PowerableBlockDefinition.def", BLOCKS + "PowerableBlockD
 part = lambda n, show, look: {"Key": key(n), "Value": {"MeshPart": DESK_MESH, "ShowPart": show, "SetMaterial": look, "ResetToSkinMaterial": False, "ApplyOnlyWhenDamaged": False}}
 write(model, "KemikDesk_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
       "Model": ref(whole),
-      # Its screen is where it is used: the game's own "use a contracts terminal" spot (as the stock contract block's
-      # screens are), which opens the terminal with the game's own key. The glass is 0.69 m by 0.345 m, leaning back
-      # 10 degrees (desk.py); in the block's measure x is to the right, y up, and z away from whoever reads it.
+      # Where it is used: a window around its display, of the game's own "use a contracts terminal" kind (as the stock
+      # contract block's screens are), which opens the terminal with the game's own key. The game looks for such a
+      # window along the player's line of sight only as far as where that line meets the block's own box - and the
+      # display is set back a hand's breadth and more behind the front of that box. So the window is a box of its
+      # own: from the front of the block's box back to the glass, as wide as the display, and reaching above it as
+      # far as a line of sight from eye height at the glass crosses the box's front (in the block's measure: x to
+      # the right, y up, z away from whoever reads it).
       "Dummies": delta([key(0x560), key(0x561)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.0, 0.125), xyz(1, 1, 1), None)),
-                                                  insert(1, dummy("Terminal01", DUMMY_USE_CONTRACTS, xyz(0.125, 0.4798, 0.0836), xyz(0.72, 0.37, 0.05), None, lean=10))], []),
+                                                  insert(1, dummy("Terminal01", DUMMY_USE_CONTRACTS, xyz(*USE_AT), xyz(*USE_SIZE), None))], []),
       "FractureModel": ref(whole), "DamagedModel": ref(whole),
       "BuildProgressModels": [step(0x510, 0, [part(0x518, True, RAW)]), step(0x511, 0.6, [])]}, P_MODEL)
 write(recipe, "KemikDesk_CubeBlockRecipeDefinition.def", BLOCKS + "CubeBlockRecipeDefinitionObjectBuilder", {"CriticalItems": items(0x540, RECIPE), "OptionalItems": []}, P_RECIPE)
@@ -215,4 +230,4 @@ manifest.append((whole, DESK_MESH + ".vrm", "file"))
 with open(os.path.join(OUT, "desk.txt"), "w", encoding="utf-8", newline="\n") as f:
     f.write("# GUID | file | the stock definition it is a copy of (or kind, density, material, file). Written by Art/blockdefs.py.\n")
     f.writelines(" | ".join(m) + "\n" for m in manifest)
-print(len(manifest), f"terminal entries; mass curve {curve}")
+print(len(manifest), f"terminal entries; mass curve {curve}; used at {USE_AT}, window {USE_SIZE}")

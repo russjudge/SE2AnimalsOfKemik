@@ -235,6 +235,8 @@ internal sealed class ServerSide : ISurroundings
             if (_view != null)
                 _contract.Side(asked, _view);
         _contract.Step(_view, Zoo.Dt);
+        // (The rooms of the contract's stations that animals are kept in.)
+        _zoo.Enclose(_contract.Pens);
         if (_contract.Props.Count != Board.Props.Count || _contract.Props.Count > 0)
             Board.Props = _contract.Props.ToArray();
         if ((_contract.Mark != _questMark || _saddle.Fallen) && _view != null)
