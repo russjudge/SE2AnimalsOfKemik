@@ -143,9 +143,10 @@ internal sealed class Bodies(Session server)
     public static void DeclareAnchor(Feature f) =>
         f.Prefix(typeof(ConvertGridToDynamicWhenNotAnchoredComponent), "RunAnchoringTest", typeof(Bodies), nameof(Anchored));
 
-    /// <summary>False (the game's test is skipped) only for the plugin's own standing grids.</summary>
+    /// <summary>False (the game's test is skipped) only for the plugin's own standing grids - not for a piece broken
+    /// off one, which bears its name: that one is the game's to let fall.</summary>
     private static bool Anchored(ConvertGridToDynamicWhenNotAnchoredComponent __instance) =>
-        !(__instance.Entity?.TryGet<CubeGridComponent>()?.DisplayName.RawText is { } name && Stands(name));
+        !(__instance.Entity?.TryGet<CubeGridComponent>() is { SpawnedFromSplit: false } grid && grid.DisplayName.RawText is { } name && Stands(name));
 
     /// <summary>A grid of the plugin's that is to stand where it was put: the keep box, a station of the contract.</summary>
     internal static bool Stands(string name) => name.StartsWith(KeepName, StringComparison.Ordinal) || name == Stations.FirstName;

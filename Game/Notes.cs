@@ -3,6 +3,7 @@ using Keen.Game2.Client.GameSystems.Missions;
 using Keen.Game2.Client.UI.HUD.Notification;
 using Keen.Game2.Client.UI.InGame;
 using Keen.VRage.Audio;
+using Keen.VRage.Core.Game.GameSystems.Audio;
 using Keen.VRage.Library.Definitions;
 using Keen.VRage.Library.Utils;
 using Keen.Game2.Simulation.GameSystems.UserMessages;
@@ -38,10 +39,9 @@ internal static class Notes
             var cfg = Singleton<DefinitionManager>.Instance.GetConfiguration<MissionObjectiveNotificationConfiguration>();
             var key = done ? cfg.ObjectiveCompletedKey : LocKey.FromString(Gear.Text("AnimalsOfKemik_Goal" + Stable(text), text));
             client.Get<InGameUI>().ShowNotification(HudNotification.CreateTextNotification(cfg.ObjectiveNotificationIcon, key, NotificationPriority.High, done ? NotificationType.Success : NotificationType.Info));
-            if (!quiet && Voices.Manager is IAudioPlayer audio && (done ? cfg.OnObjectiveCompleteAudioEvent : cfg.OnObjectiveChangeAudioEvent) is { } jingle)
-                jingle.Play(audio, cfg.JingleAudioVolume);
+            string sound = quiet ? "no jingle on top of the one before" : Jingle(client, done ? cfg.OnObjectiveCompleteAudioEvent : cfg.OnObjectiveChangeAudioEvent, cfg.JingleAudioVolume);
             if (!_saidObjective)
-                Log.Write($"The game's objective notice is shown ({(done ? "completed" : "new objective")}, jingle {(Voices.Manager is IAudioPlayer ? "played" : "not to be had")}).");
+                Log.Write($"The game's objective notice is shown ({(done ? "completed" : "new objective")}, {sound}).");
             _saidObjective = true;
             return true;
         }
@@ -50,6 +50,25 @@ internal static class Notes
             _plain = true;
             Log.Write($"The game's objective notice can't be shown ({e.GetType().Name}: {e.Message}): plain messages instead.");
             return false;
+        }
+    }
+
+    /// <summary>The game's jingle, played by the session's own audio (as MissionObjectiveNotificationSessionComponent
+    /// has it: a service of the client session).</summary>
+    private static string Jingle(Session client, AudioEvent? jingle, float volume)
+    {
+        if (jingle is not { } sound)
+            return "the game names no jingle for it";
+        try
+        {
+            // (The game's own notice has it as a [Service]: one of the session's outside services.)
+            var audio = client.ExternalServices?.TryGet<IAudioManager>() ?? client.Get<IAudioManager>();
+            sound.Play(audio, volume);
+            return "jingle played";
+        }
+        catch (Exception e)
+        {
+            return $"jingle not to be had: {e.GetType().Name}";
         }
     }
 

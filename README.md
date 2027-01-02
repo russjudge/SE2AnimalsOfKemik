@@ -35,7 +35,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
-| Contract "Animal Research Station" | first part in play-testing (2027-01-01: accepting it at Dustspire Junction, the marker, the first base "Research Station KR-1" with its lockers, screen, datapads and specimen, and the second objective once a datapad is read all worked). Changed since and not yet seen in the game: buttons worked by the game's own key through timers, the station put up at once, sharp pictures, the game's objective notice. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
+| Contract "Animal Research Station" | first part in play-testing (2027-01-01: accepting it at Dustspire Junction, the marker, the first base "Research Station KR-1" with its lockers, screen, datapads and specimen, and the second objective once a datapad is read all worked). Changed since and not yet seen in the game: the station on a rise of rock made for it, buttons worked by the game's own key through timers, the station put up at once, sharp pictures, the objective jingle (on the second test the new station was not built at all - the wreck of the first was taken for it; fixed). The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
 | Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
 | Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -127,8 +127,11 @@ it; the plugin runs the contract itself (see the known limits: it is not on the 
 2. **"Investigate research station."** An orange marker with that name is put on a place on Kemik at least 21 km
    from the terminal: of 36 places round about, the one with the most level ground. If you are not at Kemik when you
    accept, the place is chosen when you get there.
-3. **Research Station KR-1** is put up as soon as its place is chosen, so it is there to be seen on the way in: 115
-   of the game's blocks in one grid that stands still. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
+3. **Research Station KR-1** is put up as soon as its place is chosen, so it is there to be seen on the way in.
+   First rock is raised for it: a flat-topped rise whose top (36 m by 18 m) is two metres above the highest ground
+   there, with four metres to walk around the station and sides that fall away to the ground at about 27 degrees.
+   Then the station is put on it: 115
+   of the game's blocks in one grid that stands still, its foundation slab in the rock. A landing pad of 10 m by 10 m with a beacon light at each corner and some cover and crates; a walkway; a
    hall of 12.5 m by 7.5 m with its west wall open, its north wall breached, its windows cracked and a third of its
    roof gone; an antenna mast. Inside:
    - four lockers on the south wall: medkits, suit power, oxygen, six animal traps, two animal containments;
@@ -266,16 +269,22 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   or the world is loaded.
 - The contract pays nothing yet: the 10,000 credits, the thank-you datapad and the unlocking come with its last part.
 - The research station was seen in the game on 2027-01-01 in its first plan (buttons, lockers, screen and datapads
-  worked). Not yet seen in the game: the buttons worked by the game's own key through their timers, the station being
-  put up from 20 km away, the sharp pictures, and the game's objective notice. A station of the first plan found in a
-  saved game is taken down and put up anew once, when you come within 300 m of it.
+  worked). Not yet seen in the game: the rise of rock under it, the buttons worked by the game's own key through
+  their timers, the station being put up from 20 km away, the sharp pictures, and the objective jingle. A station
+  that an earlier version built and that is found in a saved game is taken down (with every piece broken off it)
+  and put up anew on its rise, once; its lockers are filled again.
+- Rock raised for a station stays when the station is taken down or moved by the test keys (Control / Shift +
+  Numpad Decimal): each use of Shift + Numpad Decimal leaves a flat-topped rise behind. Trees and rocks that stood
+  where rock is raised are not taken away: a tall one can stand up through the rise or the floor.
+- A piece broken off the station is named "Research Station KR-1 (wreckage)" and falls as any loose piece does;
+  only the station itself is kept from the game's test for ground under it.
 - Animals keep out of what is built by the box it fills as a whole, with 2.6 m to spare: an L-shaped base keeps them
   out of its empty corner too, and a Windmare does not come into a hall even through an open door. A Windmare you
   ride is not held back by this - it stops at what is solid in front of it.
 - A button of the station makes the game's own click when pressed; the plugin adds no sound.
-- The station's floor is level and the ground is not: its floor is just above the highest ground under it, so on
-  the low side there can be a step of a metre or more (up to two blocks are put under the floor where it would hang
-  in the air). Use the jetpack. Its lamps and screen need the battery; nothing recharges it.
+- Where the game lets no rock be raised (the log says so) the station stands on the ground as it is: its floor just
+  above the highest ground under it, up to two blocks under the floor where it would hang in the air, and a step of
+  a metre or more on the low side. Its lamps and screen need the battery; nothing recharges it.
 - If you take the research station apart, it is not built again (except by the test keys).
 - The station's words are English in every language so far. The lore of the datapads and of the screen is the
   author's, with its spelling corrected at his word (Prompt 19); Prompt 1 below is kept as it was written.
@@ -946,3 +955,51 @@ Is it your intention to have that first research station built only when the pla
   station); the earlier tests; all 22 features find their hooks in the game's code. A code review found no blockers;
   its findings were fixed (the saved line could be lost when loading away from Kemik; a station with a button ground
   off would have been rebuilt; smaller ones). None of this round has been seen in the game yet.
+
+### Prompt 20
+
+> Just for your information--there may be further refinement of the story and lore that we build for this contract as we work through it.
+>
+> Be sure that for this contract, whenever you set up automations, use existing blocks such as event controllers, timers, and sensors as much as possible instead of other mechanisms.  You can alter the landscape to suit you to assist in the layout of grid you are setting up.  Keen (the makers of Space Engineers 2) commonly created a plateau that rose up out of the surrounding landscape to put their grid base in and gain complete freedom of melding grid layout with the landscape.  Doing something similar should make it easier to build more complex layouts.
+>
+> Two minutes for the trap is fine.
+>
+> Are you able to get contract acceptance to be within the contract terminal itself--or is it just separate from that for now during this testing phase?
+>
+> I flew to the first objective and that first base looks pretty much destroyed.  You may need to rethink how to build the base--consider the information above.
+
+### Response 20 (summary)
+
+- The "destroyed" base, from the logs: the new station was never put up. What stood there was the wreck of the
+  station of the version before (the one the Windmare broke up). A piece that breaks off a grid is a copy of it and
+  keeps its name; the test key that starts the contract over took one grid of that name away, and on the new accept
+  the plugin found another piece of that name, took it for the station and built nothing (no "is put up" line in
+  the log, no lockers filled, "a button or its timer is missing"). Fixed: taking the station down takes every grid
+  of its name; a contract that has not built its station clears away what bears the name and builds; pieces that
+  break off are renamed "... (wreckage)" (the game's own mark for them is not kept in saved games) and are left to
+  the game to let fall; a saved game of the version before has its station taken down and put up anew.
+- Building rethought as suggested: the station stands on rock raised for it. The game has an operation that adds
+  rock (`OperationFill`, the twin of the one that digs the Leviathan's tunnels). The rise is worked out in the plain
+  code (`Mesa` in `Station.cs`: flat top two metres above the highest ground, four metres of walk around the
+  station, sides of half a metre down for every metre out) and filled in by the game side in 114 boxes of at most
+  17 m, a few milliseconds' worth per tick; then the rock itself is asked whether it is there, and only then the
+  station is put on it, its slab in the rock. The animals' ground is lifted onto the rise (`Contract.Lift`). If
+  the game lets no rock be raised, the station is built as before. The same tools (raise, and cut) are what the two
+  large bases will be set into.
+- Automations: noted for the next bases - event controllers, timers and sensors first, plugin code only where no
+  block can do it. The first base has one of that kind already: button -> timer -> the page turns (the turning
+  itself is the plugin's, as no block writes a screen's page).
+- Trap: two minutes stays; the trap's description in the Gear Forge said "a minute" and now says two.
+- Contract terminal: separate for now, and not only for testing - it is real work. What the research found: the
+  terminal's list is kept by the server (`ContractSessionComponent`), an offer is a contract definition with an
+  encounter generated for it, and accepting spawns that encounter and raises a signal a plugin can listen to. So a
+  listing looks possible (a contract definition of the plugin's own whose encounter spawns nothing, published to
+  Dustspire Junction's terminal, the plugin taking over on the signal), but whether the game takes an encounter
+  that spawns nothing is not verified. Proposed as a step of its own once the bases work.
+- Objective jingle: the last run's log said "jingle not to be had" - the game's audio player was looked for in the
+  wrong place. It is one of the client session's services; taken from there now.
+- Checked offline: 61 checks of the contract (19 new: the leftover wreck, the rise's shape box by box, the ground
+  on it, saving and loading, a save of the version before, no rock to be had), the earlier tests, and all 23
+  features find their hooks in the game's code. A code review found one serious fault in the first draft (the
+  check of the rock could miss it and the station would have been built inside the rise) and four lesser ones; all
+  five are fixed. Nothing of this round has been seen in the game yet.

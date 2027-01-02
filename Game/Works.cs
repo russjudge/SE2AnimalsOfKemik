@@ -43,11 +43,16 @@ internal sealed class Works(Session server)
     public void Tick()
     {
         _tick++;
+        if (_tick % 120 == 61 && _standing.Count > 0)
+            foreach (int site in _standing.Keys.ToArray())
+                NamePieces(site);
         if (_filling is not { } f || _tick < f.At)
             return;
         _filling = null;
         if (f.Grid.CompositionData != null)
             Fill(f.Grid, f.Plan, f.Left, f.Tries);
+        else
+            Log.Write($"\"{f.Plan.Name}\" is gone before its lockers were filled.");
     }
 
     private static string Name(int site) => site == 1 ? Stations.FirstName : "Kemik station " + site;
@@ -59,7 +64,41 @@ internal sealed class Works(Session server)
         Dir.Right => Base6Directions.Direction.Right, Dir.Up => Base6Directions.Direction.Up, _ => Base6Directions.Direction.Down,
     };
 
-    /// <summary>The station's grid, if it is in the world (this run's, or one a saved game brought).</summary>
+    /// <summary>What a piece that was broken off a station is called.</summary>
+    private static string WreckName(int site) => Name(site) + " (wreckage)";
+
+    /// <summary>Every grid in the world that bears the station's name, or the name of its wreckage: the station, and
+    /// whatever was broken off it. (A piece that splits off a grid is a copy of it with fewer blocks - it keeps the
+    /// name, and the game's mark "came from a split" is not in saved games: so pieces are renamed, see
+    /// <see cref="Tick"/>.)</summary>
+    private List<(Entity Grid, bool Piece)> Named(int site)
+    {
+        var found = new List<(Entity, bool)>();
+        string name = Name(site), wreck = WreckName(site);
+        foreach (var e in server.GetEntitiesOfType<CubeGridComponent>())
+            if (e.CompositionData != null && e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText is { } called && (called == name || called == wreck))
+                found.Add((e, called == wreck || g.SpawnedFromSplit));
+        return found;
+    }
+
+    /// <summary>Pieces broken off a station get the wreckage's name, so that a saved game still tells them from the
+    /// station (and the game lets them fall: only the station itself is kept from its test for ground under it).</summary>
+    private void NamePieces(int site)
+    {
+        int renamed = 0;
+        string name = Name(site);
+        foreach (var (grid, piece) in Named(site))
+            if (piece && grid.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText == name)
+            {
+                g.DisplayName = new LocalizableText(WreckName(site));
+                renamed++;
+            }
+        if (renamed > 0)
+            Log.Write($"{renamed} piece(s) broken off \"{name}\": named \"{WreckName(site)}\".");
+    }
+
+    /// <summary>The station's grid, if it is in the world (this run's, or one a saved game brought). Not a piece that
+    /// was broken off it.</summary>
     public Entity? Find(int site)
     {
         if (_standing.TryGetValue(site, out var known))
@@ -68,15 +107,26 @@ internal sealed class Works(Session server)
                 return known;
             _standing.Remove(site);
         }
-        string name = Name(site);
-        foreach (var e in server.GetEntitiesOfType<CubeGridComponent>())
-            if (e.TryGet<CubeGridComponent>() is { } g && g.DisplayName.RawText == name)
-            {
-                Log.Write($"\"{name}\" stands in this world.");
-                return _standing[site] = e;
-            }
+        var all = Named(site);
+        var whole = all.Where(x => !x.Piece).Select(x => x.Grid).ToList();
+        if (whole.Count > 0)
+        {
+            // More than one: a saved game of a version that did not rename pieces. The one with the screen in its
+            // place is taken for the station.
+            var screen = PlanOf(site).Parts.FirstOrDefault(p => p.Tag == "screen");
+            var pick = whole.Count == 1 || screen.Block == null ? whole[0]
+                : whole.FirstOrDefault(g => g.Get<CubeGridComponent>().GetBlock(screen.Cell)?.TryGet<LcdMultiPanelComponent>() != null) ?? whole[0];
+            Log.Write($"\"{Name(site)}\" stands in this world{(all.Count > 1 ? $" ({all.Count - 1} more grid(s) of that name or its wreckage's)" : "")}.");
+            return _standing[site] = pick;
+        }
+        if (all.Count > 0 && !_saidPieces)
+        {
+            _saidPieces = true;
+            Log.Write($"Of \"{Name(site)}\" only {all.Count} broken-off piece(s) are in this world: the station itself is gone.");
+        }
         return null;
     }
+    private bool _saidPieces;
 
     public (Vector3D At, Vector3 Forward, Vector3 Up)? Standing(int site)
     {
@@ -227,14 +277,18 @@ internal sealed class Works(Session server)
         }
     }
 
+    /// <summary>The station and every piece broken off it are taken out of the world.</summary>
     public void Raze(int site)
     {
         _wireTries = 0;
-        if (Find(site) is { } grid)
-        {
+        _saidPieces = false;
+        if (_filling is { } f && _standing.TryGetValue(site, out var mine) && ReferenceEquals(f.Grid, mine))
+            _filling = null;
+        var all = Named(site);
+        foreach (var (grid, _) in all)
             server.MarkEntityForClose(grid);
-            Log.Write($"\"{Name(site)}\" is taken down.");
-        }
+        if (all.Count > 0)
+            Log.Write($"\"{Name(site)}\" is taken down{(all.Count > 1 ? $" ({all.Count} grids of that name: the station and what was broken off it)" : "")}.");
         _standing.Remove(site);
     }
 

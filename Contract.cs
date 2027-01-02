@@ -28,6 +28,9 @@ public interface IMission
     int Wire(int site);
     /// <summary>A timer of the screen has fired since this was last asked: +1 the next page, -1 the one before; 0: none.</summary>
     int Pressed();
+    /// <summary>Rock is raised into that shape for a station to stand on - a part of it with every asking, until
+    /// it says so. 0: still at it. 1: done, the rock is there. -1: it can't be, or the rock is not there afterwards.</summary>
+    int Shape(Mesa mesa);
 }
 
 /// <summary>What the player is sent to: the words of the objective and where its marker is.</summary>
@@ -58,6 +61,38 @@ public sealed class Contract(IMission world, Action<string> log)
     private double _wiredAt = -100;
     /// <summary>The research station was put up once (it is not put up again if the player takes it apart).</summary>
     public bool Built { get; private set; }
+    /// <summary>The rise of rock the research station stands on (0: none - on the ground as it was, propped).</summary>
+    private int _steps;
+    /// <summary>That rise: the animals' ground is as high as it there.</summary>
+    public Mesa? Rise { get; private set; }
+    /// <summary>Rises of this session whose station was taken down or moved (the test keys): their rock stays.</summary>
+    private readonly List<Mesa> _left = new();
+    private const double MesaMargin = 4, MesaHeight = 2, MesaRise = .5, MesaRun = 1;
+    private Lay? _job;
+    private bool _sampling, _riseAsked;
+
+    /// <summary>The ground as it is now: where rock was raised for a station, a point of the planet's own ground is
+    /// lifted onto that rock.</summary>
+    public Vector3D Lift(Vector3D ground)
+    {
+        if (_sampling || Rise == null && _left.Count == 0)
+            return ground;
+        (double Most, Mesa? Of) best = (0, null);
+        if (Rise is { } rise && rise.Over(ground) is > 0 and var over)
+            best = (over, rise);
+        foreach (var old in _left)
+            if (old.Over(ground) is var o && o > best.Most)
+                best = (o, old);
+        return best.Of is { } m ? ground + (Vector3D)m.Up * best.Most : ground;
+    }
+
+    /// <summary>The station is gone from its rise (taken down, moved): the rock stays and is still known.</summary>
+    private void Leave()
+    {
+        if (Rise != null && !_left.Contains(Rise))
+            _left.Add(Rise);
+        (Rise, _steps, _job, _riseAsked) = (null, 0, null, false);
+    }
     private double _now, _checked = -100, _asked = -100;
     private readonly List<Shown> _props = new();
 
@@ -67,7 +102,7 @@ public sealed class Contract(IMission world, Action<string> log)
     private static string P(Vector3D? v) => v is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.X:0.#},{p.Y:0.#},{p.Z:0.#}") : "";
 
     /// <summary>For the saved game: "" while nothing has happened.</summary>
-    public string Keep() => Stage == 0 ? "" : $"k{Stage};{P(Origin)};{P(Site1)};{P(Site2)};{(Built ? 1 : 0)}";
+    public string Keep() => Stage == 0 ? "" : $"k{Stage};{P(Origin)};{P(Site1)};{P(Site2)};{(Built ? 1 : 0)};{_steps}";
 
     public void Restore(string part)
     {
@@ -81,8 +116,14 @@ public sealed class Contract(IMission world, Action<string> log)
                 return new Vector3D(n[0], n[1], n[2]);
             }
             (Stage, Origin, Site1, Site2) = (Math.Clamp(int.Parse(bits[0], CultureInfo.InvariantCulture), 0, 2), V(1), V(2), V(3));
-            Built = bits.Length > 4 && bits[4] == "1";
-            (_pose, _screened, _told) = (null, false, true);
+            // (A line of five parts is of the version before the stations stood on raised rock: what that one built is
+            // taken down and put up anew - on a fresh accept it took a broken-off piece for the station.)
+            Built = bits.Length > 5 && bits[4] == "1";
+            _steps = bits.Length > 5 ? Math.Clamp(int.Parse(bits[5], CultureInfo.InvariantCulture), 0, MaxSteps) : 0;
+            (_pose, _screened, _told, Rise, _job, _riseAsked) = (null, false, true, null, null, false);
+            _left.Clear();
+            if (bits.Length == 5 && bits[4] == "1")
+                log("The saved game is of the version before the stations stood on raised rock: the research station is taken down and put up anew.");
             log($"From the saved game: the contract \"{Lore.Title}\" is at step {Stage} ({(Stage == 1 ? Lore.Goal1 : Lore.Goal2)}).");
         }
         catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException or OverflowException)
@@ -92,7 +133,11 @@ public sealed class Contract(IMission world, Action<string> log)
     }
 
     /// <summary>The world is gone: nothing is remembered of where things stand in it.</summary>
-    public void Forget() => (_pose, _screened, _checked, _arrived, _wired, _wiredAt) = (null, false, -100, false, 0, -100);
+    public void Forget()
+    {
+        (_pose, _screened, _checked, _arrived, _wired, _wiredAt, Rise, _job, _riseAsked) = (null, false, -100, false, 0, -100, null, null, false);
+        _left.Clear();
+    }
 
     /// <summary>Every tick of the server. view: the player, if there is one to look from.</summary>
     public void Step(PlayerView? view, double dt)
@@ -136,12 +181,32 @@ public sealed class Contract(IMission world, Action<string> log)
         double far = Vector3D.Distance(site, view.At);
         // The station is put up as soon as its place is known - it is there to be seen from far off - and found
         // again after loading. (The ground's height is the planet's own figure, the same at any distance.)
-        if (_pose == null && _now - _checked > 2)
+        if (_job is { } job)
+        {
+            // The rock under it is raised a part with every tick; the station goes up when it is all there.
+            int shaped = world.Shape(job.Mesa);
+            if (shaped != 0)
+                Finish(job, shaped > 0);
+        }
+        else if (_pose == null && _now - _checked > 2)
         {
             _checked = _now;
-            _pose = world.Standing(1);
-            if (_pose == null && !_failed && !Built)
+            if (!Built && !_failed)
+            {
+                // Not put up in this run of the contract: whatever bears its name is left from an earlier run (a
+                // wreck, pieces of one) and is cleared away first.
+                world.Raze(1);
                 Build(site);
+            }
+            else
+                _pose = world.Standing(1);
+        }
+        // A saved game's station stands on its rise: that is worked out again from its place (the planet's own
+        // ground is the same every time), whether the station still stands or not.
+        if (Built && _steps > 0 && Rise == null && !_riseAsked)
+        {
+            _riseAsked = true;
+            Rise = Layout(site, Stations.First()) is { } lay ? lay.Mesa with { Steps = _steps } : null;
         }
         if (_pose is not { } pose)
             return;
@@ -156,6 +221,7 @@ public sealed class Contract(IMission world, Action<string> log)
                 _renewed = true;
                 log("The research station is of an older plan (its buttons have no timers): it is taken down and put up anew.");
                 world.Raze(1);
+                Leave();
                 (_pose, _screened, _checked, Built, _wired, _wiredAt) = (null, false, _now, false, 0, _now + 2);
                 return;
             }
@@ -243,6 +309,7 @@ public sealed class Contract(IMission world, Action<string> log)
                 log("Test key: the contract is as new again, the research station taken down.");
                 (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
                 world.Raze(1);
+                Leave();
                 (_pose, _screened, _failed, _wired, _wiredAt) = (null, false, false, 0, -100);
                 Board.Notes.Enqueue($"Contract \"{Lore.Title}\": reset.");
                 break;
@@ -255,6 +322,7 @@ public sealed class Contract(IMission world, Action<string> log)
                     if (Stage == 1)
                     {
                         world.Raze(1);
+                        Leave();
                         (Site1, _pose, _screened, _checked, _failed, Built, _wired, _wiredAt) = (near, null, false, _now, false, false, 0, -100);
                     }
                     else
@@ -268,6 +336,7 @@ public sealed class Contract(IMission world, Action<string> log)
 
     private void Accept(Vector3D from)
     {
+        Leave();
         (Stage, Origin, Site1, Site2, Page, _arrived, _told, Built) = (1, from, null, null, 0, false, true, false);
         Board.Notes.Enqueue($"Contract accepted: {Lore.Title}. {Lore.Description}");
         Board.Notes.Enqueue("[goal]" + Lore.Goal1);
@@ -341,47 +410,118 @@ public sealed class Contract(IMission world, Action<string> log)
         return rough < double.MaxValue;
     }
 
-    /// <summary>Puts the first station up: its floor just above the highest ground under it, its foundation propped
-    /// where the ground falls away.</summary>
+    private const int MaxSteps = 30;
+
+    /// <summary>The rise under a station that stands like that (its grid's own middle is a corner of the hall, a
+    /// hand above the rock's top).</summary>
+    private static Mesa MesaUnder((Vector3D At, Vector3 Forward, Vector3 Up) pose, Plan plan, int steps)
+    {
+        Vector3D f = pose.Forward, u = pose.Up, r = Vector3D.Cross(f, u);
+        double midX = (plan.LowX + plan.HighX) * .125, midZ = (plan.LowZ + plan.HighZ) * .125;
+        var top = pose.At + r * midX - f * midZ - u * FloorOverRock;
+        return new Mesa(top, pose.Forward, pose.Up, (plan.HighX + 1 - plan.LowX) * .125 + MesaMargin, (plan.HighZ + 1 - plan.LowZ) * .125 + MesaMargin, MesaRise, MesaRun, steps);
+    }
+
+    /// <summary>The grid's middle layer over the top of the rock it stands on: the floor's upper face (0.125 m above
+    /// that layer) is 0.2 m above the rock, the slab under it is in the rock.</summary>
+    private const double FloorOverRock = .2 - .125;
+
+    /// <summary>How a station comes to stand at a place: on a rise (Pose, Mesa), or - where no rock can be raised -
+    /// on the ground as it is (Plain, its foundation propped: Heights, Top).</summary>
+    private sealed record Lay(Plan Plan, (Vector3D At, Vector3 Forward, Vector3 Up) Pose, Mesa Mesa, (Vector3D At, Vector3 Forward, Vector3 Up) Plain,
+        Dictionary<(int, int), double> Heights, double Top, double High, double Low);
+
+    /// <summary>Works that out from the planet's own ground (not from rock raised since): the same every time.</summary>
+    private Lay? Layout(Vector3D site, Plan plan)
+    {
+        _sampling = true;
+        try
+        {
+            var up = Up(site);
+            var east = Vector3D.Normalize(Vector3D.Cross(Math.Abs(up.Y) < .9 ? Vector3D.Up : Vector3D.Right, up));
+            var forward = Vector3D.Cross(up, east);     // the grid's own right, forward x up, is east then
+            // The site is the middle of the ground it stands on; the grid's own middle is a corner of the hall.
+            double midX = (plan.LowX + plan.HighX) * .125, midZ = (plan.LowZ + plan.HighZ) * .125;
+            Vector3D On(double x, double z) => site + east * (x - midX) - forward * (z - midZ);
+            double top = double.MinValue;
+            var heights = new Dictionary<(int, int), double>();
+            for (int x = plan.LowX; x <= plan.HighX + 1; x += 5)
+                for (int z = plan.LowZ; z <= plan.HighZ + 1; z += 5)
+                    if (world.Ground(On(x * .25, z * .25), out var g))
+                    {
+                        double h = Vector3D.Dot(g - site, up);
+                        heights[(x, z)] = h;
+                        top = Math.Max(top, h);
+                    }
+            if (heights.Count == 0)
+                return null;
+            // The ground around it, as far as the rise's sides may reach: its highest under the top and the walk
+            // around it, its lowest anywhere.
+            double halfX = (plan.HighX + 1 - plan.LowX) * .125 + MesaMargin, halfZ = (plan.HighZ + 1 - plan.LowZ) * .125 + MesaMargin, reach = MaxSteps * MesaRun;
+            double high = top, low = heights.Values.Min();
+            for (double x = -halfX - reach; x <= halfX + reach; x += 3)
+                for (double z = -halfZ - reach; z <= halfZ + reach; z += 3)
+                    if (world.Ground(site + east * x - forward * z, out var g))
+                    {
+                        double h = Vector3D.Dot(g - site, up);
+                        low = Math.Min(low, h);
+                        if (Math.Abs(x) <= halfX + 1.5 && Math.Abs(z) <= halfZ + 1.5)
+                            high = Math.Max(high, h);
+                    }
+            double level = high + MesaHeight;
+            int steps = Math.Clamp((int)Math.Ceiling((level - low) / MesaRise) + 1, 4, MaxSteps);
+            var pose = (At: On(0, 0) + up * (level + FloorOverRock), Forward: (Vector3)forward, Up: (Vector3)up);
+            // (On the ground as it is: the floor's upper face, 0.125 m above the grid's middle layer, a hand above the highest ground.)
+            var plain = (On(0, 0) + up * (top + .1 - .125), (Vector3)forward, (Vector3)up);
+            return new Lay(plan, pose, MesaUnder(pose, plan, steps), plain, heights, top, high, low);
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+
+    /// <summary>Begins putting the first station up: on a flat-topped rise of rock made for it - the top two metres
+    /// above the highest ground under it, a walk of four metres around the station, the sides falling away to the
+    /// ground. The rock is raised over the next ticks (<see cref="Step"/>), then the station is put on it.</summary>
     private void Build(Vector3D site)
     {
-        var plan = Stations.First();
-        var up = Up(site);
-        var east = Vector3D.Normalize(Vector3D.Cross(Math.Abs(up.Y) < .9 ? Vector3D.Up : Vector3D.Right, up));
-        var forward = Vector3D.Cross(up, east);     // the grid's own right, forward x up, is east then
-        // The site is the middle of the ground it stands on; the grid's own middle is a corner of the hall.
-        double midX = (plan.LowX + plan.HighX) * .125, midZ = (plan.LowZ + plan.HighZ) * .125;
-        Vector3D On(double x, double z) => site + east * (x - midX) - forward * (z - midZ);
-        double top = double.MinValue;
-        var heights = new Dictionary<(int, int), double>();
-        for (int x = plan.LowX; x <= plan.HighX + 1; x += 5)
-            for (int z = plan.LowZ; z <= plan.HighZ + 1; z += 5)
-                if (world.Ground(On(x * .25, z * .25), out var g))
-                {
-                    double h = Vector3D.Dot(g - site, up);
-                    heights[(x, z)] = h;
-                    top = Math.Max(top, h);
-                }
-        if (heights.Count == 0)
+        Leave();
+        if (Layout(site, Stations.First()) is not { } lay)
         {
             _failed = true;
             log("The research station can't be put up: no ground under it.");
             return;
         }
-        // The floor's upper face (0.125 m above the grid's middle layer) a hand above the highest ground.
-        double lift = top + .1 - .125;
-        int props = plan.Prop((x, z) =>
+        _job = lay;
+    }
+
+    /// <summary>The rock is there (or can't be had - then on the ground as it is, its foundation propped where the
+    /// ground falls away): the station is put up.</summary>
+    private void Finish(Lay lay, bool shaped)
+    {
+        _job = null;
+        var plan = lay.Plan;
+        var pose = shaped ? lay.Pose : lay.Plain;
+        int props = 0;
+        if (!shaped)
         {
-            int cx = plan.LowX + (int)Math.Round((x * 4 - plan.LowX) / 5.0) * 5, cz = plan.LowZ + (int)Math.Round((z * 4 - plan.LowZ) / 5.0) * 5;
-            return (heights.TryGetValue((cx, cz), out double h) ? h : top) - lift;
-        });
-        var at = On(0, 0) + up * lift;
+            double lift = lay.Top + .1 - .125;
+            props = plan.Prop((x, z) =>
+            {
+                int cx = plan.LowX + (int)Math.Round((x * 4 - plan.LowX) / 5.0) * 5, cz = plan.LowZ + (int)Math.Round((z * 4 - plan.LowZ) / 5.0) * 5;
+                return (lay.Heights.TryGetValue((cx, cz), out double h) ? h : lay.Top) - lift;
+            });
+        }
         if (plan.Clashes.Count > 0)
             log($"The research station's plan has blocks in each other's place, left out: {string.Join("; ", plan.Clashes)}");
-        if (world.Raise(1, plan, at, (Vector3)forward, (Vector3)up))
+        if (world.Raise(1, plan, pose.At, pose.Forward, pose.Up))
         {
-            (_pose, _screened, Built, _wired, _wiredAt) = ((at, (Vector3)forward, (Vector3)up), false, true, 0, _now);
-            log($"The research station is put up: {plan.Parts.Count} blocks ({props} of them props under the floor), the ground under it {top - heights.Values.Min():0.0} m from highest to lowest.");
+            var mesa = shaped ? lay.Mesa : null;
+            (_pose, _screened, Built, _wired, _wiredAt, Rise, _steps, _riseAsked) = (pose, false, true, 0, _now, mesa, mesa?.Steps ?? 0, true);
+            log(mesa != null
+                ? $"The research station is put up: {plan.Parts.Count} blocks on a rise of rock made for it - its top {mesa.HalfX * 2:0} m by {mesa.HalfZ * 2:0} m, {MesaHeight:0.0} m above the highest ground under it and {lay.High + MesaHeight - lay.Low:0.0} m above the lowest around, its sides {mesa.Steps * MesaRun:0} m wide."
+                : $"The research station is put up on the ground as it is: {plan.Parts.Count} blocks ({props} of them props under the floor), the ground under it {lay.Top - lay.Heights.Values.Min():0.0} m from highest to lowest.");
         }
         else
             _failed = true;

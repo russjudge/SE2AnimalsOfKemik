@@ -35,7 +35,7 @@ internal static class Gear
     private static readonly (string Key, string Text)[] Names =
     [
         ("AnimalsOfKemik_Trap", "Animal Trap"),
-        ("AnimalsOfKemik_TrapDesc", "Thrown like a grenade. Its field takes hold of a small animal that comes close and keeps it for a minute. Carry the full trap to a containment vessel."),
+        ("AnimalsOfKemik_TrapDesc", "Thrown like a grenade. Its field takes hold of a small animal that comes close and keeps it for two minutes. Carry the full trap to a containment vessel."),
         ("AnimalsOfKemik_Containment", "Animal Containment"),
         ("AnimalsOfKemik_ContainmentDesc", "A folded containment vessel. Thrown, it unfolds a few steps ahead of you. An animal docked into it stays unharmed for as long as the hatch is shut."),
         ("AnimalsOfKemik_Saddle", "Windmare Saddle"),

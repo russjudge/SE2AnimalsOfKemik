@@ -97,6 +97,63 @@ public sealed class Plan
     }
 }
 
+/// <summary>
+/// A flat-topped rise of rock for a station to stand on, in the station's own directions (right = forward x up).
+/// Its top is a rectangle around <see cref="Top"/> (half sizes along right and along forward); from the rectangle's
+/// edge the rock falls away, <see cref="Rise"/> for every <see cref="Run"/>, in <see cref="Steps"/> layers. Plain
+/// numbers: the game side (Game\ServerSide.cs) fills the rock in, box by box.
+/// </summary>
+public sealed record Mesa(Vector3D Top, Vector3 Forward, Vector3 Up, double HalfX, double HalfZ, double Rise, double Run, int Steps)
+{
+    public Vector3D Right => Vector3D.Cross(Forward, Up);
+
+    /// <summary>How far the rise's rock stands above a point (of the ground as it was): 0 or less - it does not.</summary>
+    public double Over(Vector3D at)
+    {
+        var d = at - Top;
+        double x = Math.Abs(Vector3D.Dot(d, Right)) - HalfX, z = Math.Abs(Vector3D.Dot(d, (Vector3D)Forward)) - HalfZ;
+        double outside = Math.Max(0, Math.Max(x, z));
+        if (outside > Steps * Run)
+            return 0;
+        // (Layers of half a metre are less than the rock can show: it lies as a slope, half a layer under the line.)
+        return -(outside > 0 ? outside * Rise / Run + Rise / 2 : 0) - Vector3D.Dot(d, (Vector3D)Up);
+    }
+
+    /// <summary>The boxes of rock it is made of: the middle of each and its half sizes (right, up, forward). First
+    /// the top, in tiles; then layer by layer the strip each layer adds round the one above. No box is longer than
+    /// 17 m (a long thin box lying askew in the planet's own grid costs the game far more than its size), boxes
+    /// lap over each other by a metre (no seam), and all reach down to the same depth, under the lowest layer.</summary>
+    public IEnumerable<(Vector3D Middle, Vector3D Half)> Boxes()
+    {
+        const double tile = 16, lap = 1, under = 1.5;
+        Vector3D r = Right, f = Forward, u = Up;
+        var all = new List<(Vector3D, Vector3D)>();
+        void Slab(double x0, double x1, double z0, double z1, double top, double deep)
+        {
+            int nx = Math.Max(1, (int)Math.Ceiling((x1 - x0) / tile)), nz = Math.Max(1, (int)Math.Ceiling((z1 - z0) / tile));
+            double sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
+            for (int i = 0; i < nx; i++)
+                for (int j = 0; j < nz; j++)
+                {
+                    double ax = x0 + i * sx - (i > 0 ? lap : 0), bx = x0 + (i + 1) * sx, az = z0 + j * sz - (j > 0 ? lap : 0), bz = z0 + (j + 1) * sz;
+                    all.Add((Top + r * ((ax + bx) / 2) + f * ((az + bz) / 2) - u * (top + deep / 2), new Vector3D((bx - ax) / 2, deep / 2, (bz - az) / 2)));
+                }
+        }
+        double bottom = Steps * Rise + 2;
+        Slab(-HalfX, HalfX, -HalfZ, HalfZ, 0, bottom);
+        for (int k = 1; k <= Steps; k++)
+        {
+            // (Each strip reaches a little under the layer above it, which is higher there anyway.)
+            double x = HalfX + k * Run, z = HalfZ + k * Run, inX = x - Run - under, inZ = z - Run - under, top = k * Rise, deep = bottom - top;
+            Slab(-x, x, inZ, z, top, deep);
+            Slab(-x, x, -z, -inZ, top, deep);
+            Slab(inX, x, -inZ, inZ, top, deep);
+            Slab(-x, -inX, -inZ, inZ, top, deep);
+        }
+        return all;
+    }
+}
+
 /// <summary>The stations of the contract.</summary>
 public static class Stations
 {

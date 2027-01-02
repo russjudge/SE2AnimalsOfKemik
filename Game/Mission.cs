@@ -85,6 +85,7 @@ internal sealed class Mission(Session server, ServerSide side) : IMission
     public bool Screen(int site, string text, string? picture) => _works.Screen(site, text, picture);
     public int Wire(int site) => _works.Wire(site);
     public int Pressed() => _works.Pressed();
+    public int Shape(Mesa mesa) => side.Shape(mesa);
 
     public bool Read()
     {

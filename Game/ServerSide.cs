@@ -24,6 +24,7 @@ using Keen.VRage.Physics.Character;
 using Keen.VRage.Physics.Queries;
 using Keen.VRage.Physics.Data;
 using Keen.VRage.Voxels.Components;
+using Keen.VRage.Voxels.Storage;
 using Keen.VRage.Voxels.Storage.Operations;
 using Keen.VRage.Voxels.Storage.Planet;
 using SE2Core;
@@ -98,6 +99,11 @@ internal sealed class ServerSide : ISurroundings
             return;
         _current._saddle.Close();
         _current._holes.Leave();
+        if (_current._probing)
+        {
+            _current._probing = false;
+            try { _current._probe.Dispose(); } catch (Exception) { /* the world is going anyway */ }
+        }
         _current = null;
         Board.Clear();
     }
@@ -395,7 +401,109 @@ internal sealed class ServerSide : ISurroundings
         if (!_planet.QuerySurfacePosition(local, out SampledPlanetPosition p))
             return false;
         point = WorldTransform.Transform((Vector3D)p.SurfacePosition, in _planetAt);
+        // Where rock was raised for a station the ground is as high as that rock.
+        if (_contract != null)
+            point = _contract.Lift(point);
         return true;
+    }
+
+    private StorageData _probe;
+    private bool _probing;
+
+    /// <summary>Is there rock at that place now (the rock itself is asked, not the planet's plan of it)?</summary>
+    private bool RockAt(Vector3D at)
+    {
+        if (!_probing)
+            (_probe, _probing) = (new StorageData(Vector3I.One, StorageDataTypeFlags.Content, true, "KemikRise"), true);
+        var voxel = _planet!.WorldToStoragePosition(at);
+        _planet.ReadRange(ref _probe, StorageDataTypeFlags.Content, 0, voxel, voxel);
+        return _probe.Content(0) > VoxelDataConstants.ISO_LEVEL;
+    }
+
+    /// <summary>A place to ask the rock at, under the rise's top that far along its right and its forward: one whose
+    /// own point in the planet's grid (the rock is kept at whole steps of that grid, which lies askew to "up") is
+    /// between half a metre and a metre and a half under the top - air before (the top is two metres above all the
+    /// ground under it), rock after.</summary>
+    private Vector3D? ProbePlace(Mesa mesa, double right, double forward)
+    {
+        Vector3D up = mesa.Up, r = mesa.Right, f = mesa.Forward;
+        for (double deep = .5; deep <= 4.5; deep += .25)
+        {
+            var at = mesa.Top + r * right + f * forward - up * deep;
+            var corner = _planet!.StorageToWorldPosition(_planet.WorldToStoragePosition(at)) - mesa.Top;
+            if (-Vector3D.Dot(corner, up) is > .5 and < 1.5 && Math.Abs(Vector3D.Dot(corner, r)) < mesa.HalfX - 1 && Math.Abs(Vector3D.Dot(corner, f)) < mesa.HalfZ - 1)
+                return at;
+        }
+        return null;
+    }
+
+    private sealed class Shaping(Mesa mesa, List<(Vector3D Middle, Vector3D Half)> boxes, Keen.VRage.Voxels.Definitions.VoxelMaterialDefinition rock)
+    {
+        public readonly Mesa Mesa = mesa;
+        public readonly List<(Vector3D Middle, Vector3D Half)> Boxes = boxes;
+        public readonly Keen.VRage.Voxels.Definitions.VoxelMaterialDefinition Rock = rock;
+        public Vector3D? Mid, Rim;
+        public bool Before;
+        public int Done, Ticks;
+        public double Ms, Slowest;
+    }
+    private Shaping? _shaping;
+
+    /// <summary>Raises rock into that shape, box on box of the rock the ground is of there - as many boxes with every
+    /// asking as fit into a few milliseconds - and at the end looks whether the rock is there. 0: still at it. 1: it
+    /// is there. -1: it is not (no station should count on it).</summary>
+    public int Shape(Mesa mesa)
+    {
+        if (!Hooks.Terrain.On || _planet?.Entity.CompositionData == null)
+            return -1;
+        var job = _shaping;
+        try
+        {
+            if (job == null || !ReferenceEquals(job.Mesa, mesa))
+            {
+                var local = (Vector3)WorldTransform.TransformInv(mesa.Top, _planetAt);
+                if (!_planet.QuerySurfacePosition(local, out SampledPlanetPosition p) || _planet.QueryVoxelMaterial(in p) is not { } rock)
+                {
+                    Log.Write("No rock can be raised for the station: the ground there does not say what it is made of.");
+                    return -1;
+                }
+                job = _shaping = new Shaping(mesa, mesa.Boxes().ToList(), rock);
+                (job.Mid, job.Rim) = (ProbePlace(mesa, 0, 0), ProbePlace(mesa, mesa.HalfX - 3, mesa.HalfZ - 3));
+                job.Before = job.Mid is { } m && RockAt(m);
+            }
+            var shaper = _planet.Entity.Get<VoxelOperationsComponent>();
+            var facing = Rig.Facing(mesa.Forward, mesa.Up);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            job.Ticks++;
+            while (job.Done < job.Boxes.Count && watch.Elapsed.TotalMilliseconds < 4)
+            {
+                double began = watch.Elapsed.TotalMilliseconds;
+                var (middle, half) = job.Boxes[job.Done];
+                var fill = new OperationFill(job.Rock);
+                var where = new WorldTransform(middle, facing);
+                shaper.ApplyVoxelOperator(ref fill, new ShapeBox((Vector3)half), in where);
+                job.Done++;
+                job.Slowest = Math.Max(job.Slowest, watch.Elapsed.TotalMilliseconds - began);
+            }
+            job.Ms += watch.Elapsed.TotalMilliseconds;
+            if (job.Done < job.Boxes.Count)
+                return 0;
+            _shaping = null;
+            // (Where no place to ask at was found, the boxes are taken at their word.)
+            bool there = (job.Mid is not { } mid || RockAt(mid)) && (job.Rim is not { } rim || RockAt(rim));
+            Log.Write($"Rock raised for a station: a flat top of {mesa.HalfX * 2:0} m by {mesa.HalfZ * 2:0} m, its sides falling {mesa.Steps * mesa.Rise:0.0} m over {mesa.Steps * mesa.Run:0} m - {job.Done} boxes of \"{job.Rock.DebugName}\" in {job.Ticks} ticks, {job.Ms:0} ms in all, the slowest box {job.Slowest:0.0} ms; the planet's voxels are {_planet.VoxelSize:0.##} m. "
+                + (there ? $"The rock is there{(job.Mid == null || job.Rim == null ? " (as far as could be asked)" : "")}{(job.Before ? " - it was before, too: this place was raised already" : "")}."
+                         : "But the rock is NOT there when asked (the game may not let rock be changed here): the station is put on the ground as it was."));
+            return there ? 1 : -1;
+        }
+        catch (Exception e)
+        {
+            _shaping = null;
+            int done = job?.Done ?? 0;
+            Log.Write($"Rock can't be raised for the station ({e.GetType().Name}: {e.Message}) after {done} boxes{(done > 0 ? ": its top is there at least in part, so the station is put on it" : "")}.");
+            // (The top's tiles are the first boxes: with any of them in, the station must not be put under them.)
+            return done > 0 ? 1 : -1;
+        }
     }
 
     public double Pit(Vector3D surface) => _holes.Depth(surface);

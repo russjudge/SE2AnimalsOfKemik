@@ -34,7 +34,7 @@ namespace SE2AnimalsOfKemik.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!;
 
     public static void Declare()
     {
@@ -59,6 +59,7 @@ internal static class Hooks
         Buttons = Feature.Define("The station's buttons work with the game's own key", f => f.Need("TimerBlockDetailModel.Trigger", () => Works.TimerTrigger != null), Quest);
         Pads = Feature.Define("Reading a datapad moves the contract on", Mission.Declare, Quest);
         Marker = Feature.Define("The contract's objective is marked", _ => { }, View, Quest);
+        Terrain = Feature.Define("Stations stand on rock raised for them", _ => { }, Quest);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =
