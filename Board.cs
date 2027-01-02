@@ -88,6 +88,19 @@ public sealed record Aim(int Id, string What);
 /// and two buttons; what each button asks of the contract (null: it only closes).</summary>
 public sealed record Sheet(string Title, string Text, string Confirm, string Cancel, Ask? OnConfirm, Ask? OnCancel);
 
+/// <summary>How a side contract stands, as the "Side Contracts" tab of the game's terminal lists it.</summary>
+public enum Standing { Available, Active, Failed, Completed }
+
+/// <summary>One side contract as that tab lists it - all it needs to be listed is this. Id: its own number, for good
+/// (the tab's buttons name it by that). Place: where it takes the player. Tracked: its objective is marked.
+/// Failure: why it failed, where it did.</summary>
+public sealed record Listing(int Id, string Title, string Text, string Place, string Giver, int Credits, Standing State, bool Tracked, string Failure = "");
+
+/// <summary>What the tab's buttons ask for a side contract.</summary>
+public enum SideAsk { Accept, Abandon, Track }
+
+public readonly record struct SideOrder(int Contract, SideAsk What);
+
 /// <summary>Something to hear once.</summary>
 public readonly record struct Event(string Sound, Vector3D At, double Loud);
 
@@ -127,6 +140,13 @@ public static class Board
     /// <summary>The terminal's dialog can't be shown in this game build: the contract is accepted at it with the
     /// plugin's key instead.</summary>
     public static volatile bool DeskPlain;
+    /// <summary>Every side contract there is, as the "Side Contracts" tab lists them (each contract puts its own in).</summary>
+    public static volatile Listing[] Listings = [];
+    /// <summary>What was asked for in that tab.</summary>
+    public static readonly ConcurrentQueue<SideOrder> SideOrders = new();
+    /// <summary>The game's terminal has the "Side Contracts" tab, and the Side Contracts terminal opens it with the
+    /// game's own key: the contract then shows no dialog of its own there.</summary>
+    public static volatile bool DeskTab;
     /// <summary>What the Side Contracts terminal is to show, for the client to put on the screen.</summary>
     public static readonly ConcurrentQueue<Sheet> Sheets = new();
     /// <summary>Short messages for the player, shown on the screen by the client.</summary>
@@ -153,6 +173,8 @@ public static class Board
         Offer = false;
         Goal = null;
         Deeds.Clear();
+        SideOrders.Clear();
+        Listings = [];
         Carrying = Unhand = false;
         Throws.Clear();
         Notes.Clear();

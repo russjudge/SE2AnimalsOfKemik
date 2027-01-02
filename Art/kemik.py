@@ -32,7 +32,7 @@ SPECS = {
     'Containment': dict(src='wildlife-containment-vessel-v2.glb', size=1.0, yaw=180, tex=512, ground=False, double=['observation', 'Side obs'], lods=(.4,)),
     'Relay': dict(src='relay-07.glb', size=1.0, yaw=180, tex=1024, ground=False, loops=['activate'], lods=(.4,)),
     # (not one of the author's models: Art/desk.py makes it)
-    'Desk': dict(src=os.path.join('..', 'Art', 'build', 'side-contracts.glb'), size=1.0, yaw=0, tex=256, ground=False, lods=()),
+    'Desk': dict(src=os.path.join('..', 'Art', 'build', 'side-contracts.glb'), size=1.0, yaw=0, tex=2048, ground=False, lods=()),
 }
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # these axes -> the game's (y up, forward is -z)
 

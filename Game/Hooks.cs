@@ -26,7 +26,7 @@ namespace SE2AnimalsOfKemik.Game;
 ///   Hands   - a trap or containment the player aims at lights up and takes the key for using things.
 ///   Items   - trap, containment and saddle are items of the game: made in the Gear Forge, trap and containment thrown from the hand.
 ///   Anchors - the box that carries the saved game's line, and the contract's stations, are not turned loose by the game.
-///   Buttons - a button of the station's screen triggers a timer (the game's own way), the timer turns the page.
+///   Buttons - each button of the station's screen triggers a timer, whose own actions put an entry on the screen (set up once; the game's blocks do the rest).
 ///   Quest   - the contract "Animal Research Station": offered at Dustspire Junction, its stations put up on Kemik.
 ///   Pads    - opening one of the contract's datapads is noticed (without it only the test key moves the contract on).
 ///   Marker  - the contract's objective is a marker on the HUD.
@@ -36,7 +36,7 @@ namespace SE2AnimalsOfKemik.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!, Desk = null!;
+    public static Feature Models = null!, Life = null!, Shots = null!, Blasts = null!, View = null!, Sounds = null!, Keys = null!, Camera = null!, Rocks = null!, Boxes = null!, Saddle = null!, Pits = null!, Hands = null!, Items = null!, Relay = null!, RelayLive = null!, Quest = null!, Pads = null!, Marker = null!, Anchors = null!, Buttons = null!, Terrain = null!, Desk = null!, SideContracts = null!;
 
     public static void Declare()
     {
@@ -58,11 +58,18 @@ internal static class Hooks
         RelayLive = Feature.Define("Synapsis Inhibitor Relay: its lights move, and it hums", Relays.Declare, Models);
         Anchors = Feature.Define("Own standing grids stay where they are put", Bodies.DeclareAnchor, Models);
         Quest = Feature.Define("Contract: Animal Research Station", _ => { }, Life);
-        Buttons = Feature.Define("The station's buttons work with the game's own key", f => f.Need("TimerBlockDetailModel.Trigger", () => Works.TimerTrigger != null), Quest);
+        Buttons = Feature.Define("The station's screen is worked by its own buttons and timers", f =>
+        {
+            f.Need("the toolbar actions of a timer and of a screen (trigger now, set text, add and remove a picture)", () => Works.TimerTrigger != null && Works.ScreenText != null
+                && Works.ScreenShownRow != null && Works.ScreenOfferedRow != null && Works.ScreenTakeAway != null && Works.ScreenAdd != null);
+            Works.OfferedPictures = f.NeedProperty(typeof(Keen.Game2.Simulation.WorldObjects.CubeBlocks.Lcd.LcdCoreConfiguration), "Images")?.SetMethod;
+            f.Need("LcdCoreConfiguration.Images can be set", () => Works.OfferedPictures != null);
+        }, Quest);
         Pads = Feature.Define("Reading a datapad moves the contract on", Mission.Declare, Quest);
         Marker = Feature.Define("The contract's objective is marked", _ => { }, View, Quest);
         Terrain = Feature.Define("Stations stand on rock raised for them", _ => { }, Quest);
         Desk = Feature.Define("Side Contracts terminal at Dustspire Junction", Sheets.Declare, Quest, View);
+        SideContracts = Feature.Define("Side Contracts tab in the terminal screen", SideTab.Declare, Quest, View);
     }
 
     private static readonly (string Id, string Default, Ask What, string Does)[] Asks =

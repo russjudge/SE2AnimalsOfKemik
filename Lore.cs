@@ -37,6 +37,27 @@ public static class Lore
         return text.Append("\n\nOffered by: ").Append(Giver).Append("\nReward: ").Append(Reward).Append('.').ToString();
     }
 
+    /// <summary>The contract's number among the side contracts, for good.</summary>
+    public const int Number = 1;
+    public const string Place = "Kemik";
+
+    /// <summary>What the "Side Contracts" tab of the game's terminal says of the contract (its heading, its giver and
+    /// its credits have places of their own there): what it is, how far it has come, what else it is rewarded with.</summary>
+    public static string Listed(int stage, double? metres)
+    {
+        var text = new System.Text.StringBuilder(Description);
+        if (stage > 0)
+        {
+            text.Append("\n");
+            if (stage > 1)
+                text.Append("\nDone: ").Append(Goal1);
+            text.Append("\nNow: ").Append(stage == 1 ? Goal1 : Goal2);
+            if (metres is { } far)
+                text.Append(far >= 1000 ? $" ({far / 1000:0.0} km from {Desk})" : $" ({far:0} m from {Desk})");
+        }
+        return text.Append("\n\nReward: ").Append(Reward).Append('.').ToString();
+    }
+
     /// <summary>A datapad: an item of the game of its own (Art\paddefs.py writes its definition from this list's
     /// order: the GUIDs end in 0101, 0201, ...).</summary>
     public sealed record Pad(string Id, string Name, string Subject, string From, string Text)
@@ -66,21 +87,25 @@ public static class Lore
     /// <summary>The datapads of the first station: reading one of them sends the player on.</summary>
     public static readonly string[] First = ["Pad1", "Pad2", "Pad3"];
 
-    /// <summary>One entry of the first station's screen. Picture: the model whose picture goes with it (none: the Leviathan's).</summary>
-    public sealed record Page(string Head, string Text, string? Picture);
+    /// <summary>One entry of the first station's screen. Picture: the model whose picture goes with it (none: the
+    /// Leviathan's). Button: what its button and its timer are called (the game shows that by the crosshair).</summary>
+    public sealed record Page(string Head, string Text, string? Picture, string Button);
+
+    /// <summary>What the station's screen is called in its grid's list of blocks.</summary>
+    public const string ScreenName = "Research Log";
 
     public static readonly Page[] Pages =
     [
         new("ANIMAL TRAP AND CONTAINMENT",
             "Throw the trap near a small animal. Its field closes on the animal and holds it for two minutes, then lets it go.\n\n"
             + "Carry the full trap to a containment vessel and dock it: the animal is moved inside.\n\n"
-            + "Keep the hatch of the vessel shut. The animal stays unharmed, and it cannot escape.", null),
-        new("TRICHELIPED", "Three-legged crab-like creature that burrows into the ground", "Tricheliped"),
-        new("VORATHORN", "Tree-like creature that will rapidly grow out of the ground and wait for its prey to draw near, then strikes. If injured, it quickly returns to the soil and relocates elsewhere, close to the one who injured it.", "Vorathorn"),
-        new("WINDMARE", "Very quick animal. Apparently gentle.", "Windmare"),
-        new("SKRILLHOP", "Possibly a useless, ostrich-like monopod bird, with a very annoying screech. May be considered as a source of meat (earmuffs may be desired).", "Skrillhop"),
-        new("GLIMMERWING", "Insect-like flying creature. Rather terrifying at sight, but seems to be generally harmless.", "Glimmerwing"),
-        new("KEMIK LEVIATHAN", "Little is known at this time. Size estimates are for about 500m in length.", null),
+            + "Keep the hatch of the vessel shut. The animal stays unharmed, and it cannot escape.", null, "Trap and Containment"),
+        new("TRICHELIPED", "Three-legged crab-like creature that burrows into the ground", "Tricheliped", "Tricheliped"),
+        new("VORATHORN", "Tree-like creature that will rapidly grow out of the ground and wait for its prey to draw near, then strikes. If injured, it quickly returns to the soil and relocates elsewhere, close to the one who injured it.", "Vorathorn", "Vorathorn"),
+        new("WINDMARE", "Very quick animal. Apparently gentle.", "Windmare", "Windmare"),
+        new("SKRILLHOP", "Possibly a useless, ostrich-like monopod bird, with a very annoying screech. May be considered as a source of meat (earmuffs may be desired).", "Skrillhop", "Skrillhop"),
+        new("GLIMMERWING", "Insect-like flying creature. Rather terrifying at sight, but seems to be generally harmless.", "Glimmerwing", "Glimmerwing"),
+        new("KEMIK LEVIATHAN", "Little is known at this time. Size estimates are for about 500m in length.", null, "Kemik Leviathan"),
     ];
 
     /// <summary>What the screen shows for an entry.
@@ -94,7 +119,7 @@ public static class Lore
         var text = new System.Text.StringBuilder(Plain(p.Head));
         foreach (string paragraph in p.Text.Split("\n\n"))
             text.Append("\n\n").Append(string.Join("  \n", Wrap(paragraph, width).Select(Plain)));
-        return text.Append("\n\n").Append(Plain($"previous  |  {page + 1} / {Pages.Length}  |  next")).ToString();
+        return text.Append("\n\n").Append(Plain($"Entry {page + 1} of {Pages.Length}")).ToString();
     }
 
     public const float ScreenFont = 26, ScreenPadding = 16;

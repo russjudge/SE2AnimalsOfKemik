@@ -231,6 +231,9 @@ internal sealed class ServerSide : ISurroundings
                 _mission.DeskHere(_view);
             else
                 _contract.Order(deed, _view);
+        while (Board.SideOrders.TryDequeue(out var asked))
+            if (_view != null)
+                _contract.Side(asked, _view);
         _contract.Step(_view, Zoo.Dt);
         if (_contract.Props.Count != Board.Props.Count || _contract.Props.Count > 0)
             Board.Props = _contract.Props.ToArray();

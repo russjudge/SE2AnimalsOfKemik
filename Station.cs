@@ -26,7 +26,7 @@ public sealed class Plan
     public string Name = "";
     public readonly List<Part> Parts = new();
     public readonly List<Stock> Stocks = new();
-    /// <summary>Places the contract needs, in metres of the grid: "next", "prev" (the screen's buttons), "specimen".</summary>
+    /// <summary>Places the contract needs, in metres of the grid: "specimen".</summary>
     public readonly Dictionary<string, Vector3D> Spots = new();
     /// <summary>Blocks that were left out because something was in their place already (none, in a good plan).</summary>
     public readonly List<string> Clashes = new();
@@ -161,8 +161,8 @@ public static class Stations
     public const string FirstName = "Research Station KR-1";
     /// <summary>The plan of the first station, counted up with every change that is worth putting it up anew for (a
     /// saved game's station of an earlier plan is renewed): 1 the first, 2 timers for its buttons and rock under it,
-    /// 3 the landing pad of 20 m by 20 m.</summary>
-    public const int FirstPlan = 3;
+    /// 3 the landing pad of 20 m by 20 m, 4 a button and a timer of its own for every entry of the screen.</summary>
+    public const int FirstPlan = 4;
     public const string DeskName = "Side Contracts Terminal";
 
     /// <summary>The Side Contracts terminal: one block (Art\blockdefs.py), a grid of its own that stands still. Its
@@ -183,8 +183,8 @@ public static class Stations
     /// armour, a walkway to a landing pad of 20 m by 20 m with beacons at its corners, along its edges and at the
     /// walkway's mouth, a mast. The north wall is breached and a
     /// third of the roof is gone; the way in is the missing west wall, off the walkway. Inside: the dissection table
-    /// in the middle (two tables back to back, the specimen on them), the screen with its two buttons on the south
-    /// wall between the lockers, the container in the north-west corner (the datapads are in it and in two of the lockers), the battery in the
+    /// in the middle (two tables back to back, the specimen on them), the screen on the south wall between the
+    /// lockers, under it a button for each of its entries and their timers, the container in the north-west corner (the datapads are in it and in two of the lockers), the battery in the
     /// north-east one.
     /// </summary>
     public static Plan First()
@@ -222,13 +222,15 @@ public static class Stations
         p.Put("Locker200", 35, 1, 23, tag: "locker3");
         p.Put("Locker200", 40, 1, 23, tag: "locker4");
         p.Put("LCDWide300", 14, 4, 25, tag: "screen");
-        // The two buttons side by side, beside the screen; each is wired to a timer of its own, under the screen
-        // (Game\Works.cs: the button triggers the timer, the timer turns the page). Whoever reads the screen looks
-        // the grid's backward way, so the grid's right is their left: "previous" is the left one of the two to them.
-        p.Put("Button25", 27, 6, 25, tag: "next");
-        p.Put("Button25", 29, 6, 25, tag: "prev");
-        p.Put("Timer50", 16, 1, 24, tag: "timer_next");
-        p.Put("Timer50", 22, 1, 24, tag: "timer_prev");
+        // One button for every entry of the screen, in a row under it, and under each button its timer: the button
+        // triggers the timer, and the timer's own actions put that entry on the screen (Game\Works.cs sets them up;
+        // from then on it is the game's blocks alone that work it). Whoever reads the screen looks the grid's
+        // backward way, so the grid's right is their left: the first entry's button is the left one to them.
+        for (int i = 0; i < Lore.Pages.Length; i++)
+        {
+            p.Put("Button25", 25 - 2 * i, 3, 25, tag: $"page{i}");
+            p.Put("Timer50", 24 - 2 * i, 1, 24, tag: $"timer{i}");
+        }
         p.Put("InteriorLight50", 19, 10, 25);
         p.Put("CircuitBreaker", 9, 6, 25);
         // The dissection table, and what stands on it.
@@ -275,9 +277,6 @@ public static class Stations
             new("locker4", Medkit, 2), new("locker4", Oxygen, 2), new("locker4", SuitPower, 2), new("locker4", "Pad2", 1),
             new("cargo", "Pad1", 1),
         ]);
-        // (A button fills one cell, and that cell is not its own middle.)
-        p.Spots["next"] = Plan.Metres(27, 6, 25);
-        p.Spots["prev"] = Plan.Metres(29, 6, 25);
         // On the tables' top (its upper face), in their middle.
         p.Spots["specimen"] = new Vector3D(20.5 * .25, 4 * .25 + .125, 12.5 * .25);
         return p;

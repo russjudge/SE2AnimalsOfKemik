@@ -20,7 +20,7 @@ internal static class Prompt
     private static bool _failed, _said;
     private static readonly string Key = PluginKeys.Label("interact", "Keyboard::F"), UseKey = PluginKeys.Label("use", "Keyboard::Numpad6");
 
-    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry", "saddle", "stay", "follow", "page_next", "page_prev", "desk"
+    /// <summary>what: "pickup", "dock", "open", "close", "fold", "carry", "saddle", "stay", "follow", "desk"
     /// (the Side Contracts terminal), "accept"
     /// (the contract at its terminal: that one is the plugin's own key, the game's opens the terminal) - or null for
     /// no prompt.</summary>
@@ -43,8 +43,6 @@ internal static class Prompt
                 "saddle" => ("Windmare", "Put the saddle on"),
                 "stay" => ("Windmare", $"Stay here    [Ctrl+{Key}] Take the saddle off"),
                 "follow" => ("Windmare (staying)", $"Follow me    [Ctrl+{Key}] Take the saddle off"),
-                "page_next" => ("Research log", "Next page"),
-                "page_prev" => ("Research log", "Previous page"),
                 "accept" => ("Contract: " + Lore.Title, "Accept (10,000 credits)"),
                 "desk" => (Lore.Desk, "Contracts"),
                 _ => ("", ""),

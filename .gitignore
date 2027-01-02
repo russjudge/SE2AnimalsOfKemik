@@ -4,3 +4,6 @@ dist/
 .vs/
 *.user
 Game2Dir.local.props
+
+# The terminal's baked textures: they are inside Art/build/side-contracts.glb too (Art/desk.py writes both).
+Art/build/Desk*.png

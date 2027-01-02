@@ -8,7 +8,7 @@ Three blocks, each one box that is never drawn, none in the building menu:
 And one block the player builds (listed in relay.txt), shaped like the stock powered blocks':
   Synapsis Inhibitor Relay   decorative: 1 m x 1 m, 2 m high, in the menu under Decor > Interior
 The GUIDs are part of saved games: never change them."""
-import json, os, sys
+import json, math, os, sys
 
 OUT = sys.argv[1]
 V = {"Game2": "4.1.1.51", "System.Runtime": "1.0.0.0", "VRage": "4.1.1.51"}
@@ -50,8 +50,11 @@ def write(guid, file, type_, value, origin):
     manifest.append((guid, file, origin))
 
 
-def dummy(name, type_, at, scale, section):
-    return {"Name": name, "Transform": {"Transform": {"Position": at, "Orientation": {"X": 0, "Y": 0, "Z": 0, "W": 1}}, "EulerHint": xyz(0, 0, 0)},
+def dummy(name, type_, at, scale, section, lean=0.0):
+    """lean: degrees it is turned about its own x (a screen that leans back)."""
+    half = math.radians(lean) / 2
+    turn = {"X": round(math.sin(half), 7), "Y": 0, "Z": 0, "W": round(math.cos(half), 7)} if lean else {"X": 0, "Y": 0, "Z": 0, "W": 1}
+    return {"Name": name, "Transform": {"Transform": {"Position": at, "Orientation": turn}, "EulerHint": xyz(lean if lean else 0, 0, 0)},
             "Scale": scale, "Type": type_, "SupportingFracture": None, "HighlightSection": {"Id": section} if section else None}
 
 
@@ -106,6 +109,8 @@ P_BLOCK, P_MODEL, P_RECIPE = "794c5233-6a1c-4932-b37c-03a0e539d069", "f104e970-b
 ELECTRICITY, EFFICIENCY = "bcded093-f5c0-4997-af3a-a6fbd853ad66", "30e09afc-4437-49fe-aff5-54553d05d3c4"
 EFFECTS_OF_CONTROL_PANEL, INTERIOR = "ea688c5e-3d20-4a08-a688-0d726a3554e4", "49ac573a-f00b-4685-b240-eb879c087930"     # Decor > Interior
 STANDS_ON_ITS_BASE = "8ce22345-33c1-4eaf-98bf-4d0d687e2b83"      # the O2/H2 generator's way of turning itself when placed: underside down
+# (DUMMY_USE_CONTRACTS: System/DummyTypes/UseContracts.def - the game opens its terminal where one of these is used.)
+DUMMY_USE_CONTRACTS = "25e5525b-ad06-487f-b585-96c7a550c64e"
 DUMMY_PARTICLES, RAW, STILL = "e9f28118-a0cf-4c6c-b6ad-2e0719e6cf5a", "03a61f23-40d5-48bf-9fed-f9df6540fdf3", "28b46a4e-18ee-459f-a3b1-f268e7a20801"
 PLATE, CONSTRUCTION, ELECTRONICS, GLASS = (("292eba9e-e5f8-4951-8038-e476a677b584", 35), ("824e331b-a798-479e-9276-5d35dc02df35", 5),
                                            ("3df97616-e714-4ddc-baa6-d8fa2df800ce", 5), ("f882a509-434f-4d05-ad2d-41491f6591b5", 20))    # item, kg each
@@ -131,7 +136,6 @@ write(client_comp, "KemikRelay_ClientComposition.def", COMPOSITE, {"TagSlots": t
       "Components": delta(P_CLIENT_KEYS, [update(3, {"Definition": model}), update(4, {"Definition": block}), update(5, {"Definition": EFFECTS_OF_CONTROL_PANEL})], [BREAKABLE])}, P_CLIENT_COMP)
 # The game multiplies a recipe by block mass / recipe mass, rounded but at least 1. The amounts are only right if that
 # comes to 1, so the block weighs what goes into it, by the game's own formula for the mass.
-import math
 cells = 4 * 4 * 8
 weight = sum(kg * n for (_, kg), n in RECIPE)
 curve = round((weight - 5) / (math.sqrt(cells) * math.log10(cells)), 3)
@@ -192,7 +196,11 @@ write(block, "KemikDesk_PowerableBlockDefinition.def", BLOCKS + "PowerableBlockD
 part = lambda n, show, look: {"Key": key(n), "Value": {"MeshPart": DESK_MESH, "ShowPart": show, "SetMaterial": look, "ResetToSkinMaterial": False, "ApplyOnlyWhenDamaged": False}}
 write(model, "KemikDesk_BlockModelDefinition.def", BLOCKS + "Models.BlockModelComponentDefinitionObjectBuilder", {
       "Model": ref(whole),
-      "Dummies": delta([key(0x560)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.0, 0.125), xyz(1, 1, 1), None))], []),
+      # Its screen is where it is used: the game's own "use a contracts terminal" spot (as the stock contract block's
+      # screens are), which opens the terminal with the game's own key. The glass is 0.69 m by 0.345 m, leaning back
+      # 10 degrees (desk.py); in the block's measure x is to the right, y up, and z away from whoever reads it.
+      "Dummies": delta([key(0x560), key(0x561)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.0, 0.125), xyz(1, 1, 1), None)),
+                                                  insert(1, dummy("Terminal01", DUMMY_USE_CONTRACTS, xyz(0.125, 0.4798, 0.0836), xyz(0.72, 0.37, 0.05), None, lean=10))], []),
       "FractureModel": ref(whole), "DamagedModel": ref(whole),
       "BuildProgressModels": [step(0x510, 0, [part(0x518, True, RAW)]), step(0x511, 0.6, [])]}, P_MODEL)
 write(recipe, "KemikDesk_CubeBlockRecipeDefinition.def", BLOCKS + "CubeBlockRecipeDefinitionObjectBuilder", {"CriticalItems": items(0x540, RECIPE), "OptionalItems": []}, P_RECIPE)

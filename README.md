@@ -22,7 +22,8 @@ save you care about first.
 5. Riding: put the saddle on a Windmare (saddle in the hands, F on the Windmare), look at the saddle and press F to
    get on. On foot it follows you; look at its head and press F to have it stay.
 6. The contract (its first part): at Dustspire Junction look for the dark grey-green "Side Contracts" terminal on
-   the outside wall by the ground entrance, press F on it and choose Accept. Or press Control + Numpad Decimal
+   the outside wall by the ground entrance and press F on its screen. The game's terminal opens on the tab
+   "Side Contracts": select the contract under Available and press Accept. Or press Control + Numpad Decimal
    anywhere to accept it for a test. See "The contract" below.
 
 Prefer starting from Steam? Add this to the game's Launch Options instead:
@@ -36,7 +37,7 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 | The six animals and how they behave | in play-testing (several rounds of changes so far) |
 | Trap, containment, saddle, riding - on test keys, drawn by the plugin | in play-testing; riding uses a seat of the game on the Windmare |
 | The three items as real inventory items made in the Gear Forge | in play-testing ("looking very good and seems to be working well", 2027-01-01). Not locked behind the contract yet |
-| Contract "Animal Research Station" | first objective passed play-testing (2027-01-01: "The first station is very good", "this first objective passes" - the station on its rise of rock, lockers, screen, datapads, specimen, the second objective once a datapad is read). Changed since and not yet seen in the game: the Side Contracts terminal at Dustspire Junction with its dialog (accept, read again, abandon), the screen's two buttons swapped, the landing pad of 20 m by 20 m. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
+| Contract "Animal Research Station" | first objective passed play-testing (2027-01-01: "The first station is very good", "this first objective passes" - the station on its rise of rock, lockers, screen, datapads, specimen, the second objective once a datapad is read). Seen in the game 2027-01-02: the Side Contracts terminal's place ("good"), its dialog, the landing pad of 20 m by 20 m ("looks good now"). Changed since and not yet seen in the game: the terminal's new model, its screen as the place where the game's own key opens the terminal screen on a "Side Contracts" tab (Available, Active, Failed, Completed), and the station's screen worked by seven buttons and seven timers with no code of the plugin. The next two bases are to be dramatically larger than the first, with several levels. The second and third base, the ride, the finale and the reward: not started |
 | Synapsis Inhibitor Relay block | tested in the game 2027-01-01 ("all looks good"); its lights now move - that part is not yet seen in the game. Not locked behind the contract yet |
 | Saved games | saddled Windmares, standing containments (with their animal) and whether animals roam come back after loading (seen in the log of 2027-01-01). The contract's progress is written the same way; not yet seen in the game |
 | Sealed rooms with their own air (Air Vent prototype) | not started - outside, all air is the air of Kemik |
@@ -122,25 +123,42 @@ that the plugin draws on every relay (the same way it draws the animals).
 happened and ensure that all specimens remain contained." Offered at Dustspire Junction. This is the first part of
 it; the plugin runs the contract itself (see the known limits: it is not on the station's own contract board).
 
-**The Side Contracts terminal.** A block of the plugin's own: a kiosk 1 m wide, 1.75 m high and 0.5 m deep, dark
-grey-green, with a leaning screen that reads SIDE CONTRACTS and an amber lamp on top. It is smaller than the game's
+**The Side Contracts terminal.** A block of the plugin's own: a kiosk 1 m wide, 1.75 m high and 0.5 m deep in a
+dark grey-green - a cabinet with a service door between two amber-edged side plates, a key ledge, and above it a
+hooded head that leans back, with the screen in it (it reads SIDE CONTRACTS and lists the contract) and an amber
+beacon on top. It is modelled and textured in Blender by a script (`Art\desk.py`). It is smaller than the game's
 contract terminal and is only for contracts that plugins bring. It is not in any build menu and cannot be damaged.
 The plugin puts one up at Dustspire Junction the first time you come within 80 m of the station's own contract
 terminal: against the outside wall beside the lowest door of the station that leads out of doors. It is a grid of
-its own that stands still and is kept in the saved game. Look at it from within 3.5 m, on foot: a prompt by the
-crosshair says "[F] Contracts". F opens a dialog of the game's own:
+its own that stands still and is kept in the saved game.
 
-- contract not accepted: its title, its description, who offers it and the reward, with the buttons **Accept** and
-  **Close**;
-- contract accepted: the same text again, what is done, what is to do now and how far that is from the terminal,
-  with the buttons **Close** and **Abandon**. Abandon asks once more ("Keep it" is the button that has the focus),
-  then takes down what was put up for the contract and offers it anew.
+Its **screen** is where it is used. Look at the screen and press F - the game's own key and hint, as at the game's
+contract terminal. The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
+game's Contracts tab. It is the game's own contracts view, with the same four lists:
+
+- **Available** - the contracts offered. They are listed only where the terminal screen was opened at a Side
+  Contracts terminal. Select one to read it; **Accept** asks once (the game's own question), then it is yours.
+- **Active** - the contracts accepted: the text again, what is done, what is to do now and how far that is from
+  the terminal. **Abandon** asks once, then takes down what was put up for the contract and offers it anew. The
+  other button (Track / Untrack) takes the objective's marker away and puts it back.
+- **Failed** and **Completed** - empty for now: this contract cannot fail, and its end is not built yet.
+
+The tab is in the terminal screen wherever you open it, so an accepted contract can be read anywhere. The credits
+are shown with the game's own reward list; the rest of the reward is in the text.
+
+Where the tab can't be made in a game build (the plugin log then says `Feature "Side Contracts tab in the terminal
+screen": OFF`), F on the terminal shows the plugin's earlier dialog instead: Accept / Close, and once accepted
+Close / Abandon.
+
+More side contracts can be added without touching the tab: a contract puts a `Listing` (number, title, text, place,
+giver, credits, how it stands) on `Board.Listings` and answers what the tab's buttons ask for its number on
+`Board.SideOrders` (`Contract.List` and `Contract.Side` are the example; `Game\SideTab.cs` is the tab).
 
 So the contract's text can be read again at any time. If the plugin put the terminal in a bad place, stand in front
 of the wall you want it on, look at the wall from within 8 m and press Shift + Numpad 6: it is moved there, its back
 to the wall, and stays there in the saved game. The plugin log says where it was put and why.
 
-1. **Accept.** At the Side Contracts terminal: F, then Accept. (Where no Side Contracts terminal stands - the
+1. **Accept.** At the Side Contracts terminal: F on its screen, select the contract under Available, Accept. (Where no Side Contracts terminal stands - the
    plugin found no wall for it, or its block is missing - stand within 6 m of the station's own contract terminal
    and press Numpad 6, as before.) For a test without the trip: Control + Numpad Decimal accepts it wherever you are.
 2. **"Investigate research station."** An orange marker with that name is put on a place on Kemik at least 21 km
@@ -149,15 +167,20 @@ to the wall, and stays there in the saved game. The plugin log says where it was
 3. **Research Station KR-1** is put up as soon as its place is chosen, so it is there to be seen on the way in.
    First rock is raised for it: a flat-topped rise whose top (46 m by 28 m) is two metres above the highest ground
    there, with four metres to walk around the station and sides that fall away to the ground at about 27 degrees.
-   Then the station is put on it: 168
+   Then the station is put on it: 178
    of the game's blocks in one grid that stands still, its foundation slab in the rock. A landing pad of 20 m by 20 m with nine beacon lights (its corners, the middle of three sides, and both sides of the walkway's mouth) and some crates; a walkway with cover; a
    hall of 12.5 m by 7.5 m with its west wall open, its north wall breached, its windows cracked and a third of its
    roof gone; an antenna mast. Inside:
    - four lockers on the south wall: medkits, suit power, oxygen, six animal traps, two animal containments;
-   - between them the screen, and beside it its two buttons side by side (as you stand before them - left: previous page, right: next).
-     They are worked with the game's own key for buttons (F): each button triggers a timer block of its own (the two
-     stand under the screen), and the timer turns the page. Seven pages: how trap and containment work, then the six
-     animals, each but the Leviathan with its picture;
+   - between them the screen ("Research Log") and, in a row under it, seven buttons - one for each of its entries,
+     from left to right: Trap and Containment, Tricheliped, Vorathorn, Windmare, Skrillhop, Glimmerwing, Kemik
+     Leviathan. The name shows by the crosshair when you look at a button; F (the game's own key for a button)
+     puts that entry on the screen, each animal but the Leviathan with its picture. Under each button stands its
+     timer block, named the same. All of this is the game's own block logic, set up once when the station is put
+     up and saved with the world; no code of the plugin takes part after that. In the grid's control panel it
+     reads: the button's action is "Trigger" on its timer; the timer's actions are, on the screen, set Text, set
+     the selected shown picture to the first, Remove Image, set the selected available picture to the entry's,
+     Add Image. You may change any of it;
    - in the middle the dissection table, with a dead Tricheliped on it, laptops and tube racks;
    - three datapads in three places: the container in the north-west corner (Dr. R. Kellisburg), the locker at the
      east end of the south wall (Dr. D. Malcom) and the locker at its west end (J.S.);
@@ -192,10 +215,10 @@ about 140 m of it. Until then the old one stays and works; a note says so when y
 | Numpad 9 | Test: an animal containment and a saddle into your inventory (where the items are left out: puts a containment in front of you) | `containment` |
 | F | Use the trap or the containment you aim at, within 5 m: it lights up and a prompt by the crosshair says what F does. A trap on the ground: pick it up (an empty one goes back into the inventory, a full one is carried). A containment's hatch: open or close it. The rest of a containment: take it along (empty: folded into the inventory; with an animal inside: carried). With a full trap, a shut and empty containment: the animal goes into it. With the saddle in your hands, a Windmare without one: the saddle goes onto it. | `interact` |
 | Numpad Decimal | Animals live on Kemik by themselves: on / off | `roam` |
-| F on the Side Contracts terminal | Opens its dialog: the contract's text, Accept / Close, or - once accepted - Close / Abandon. A prompt by the crosshair shows within 3.5 m. | `interact` |
+| F on the screen of the Side Contracts terminal | Opens the game's terminal screen on the tab "Side Contracts": Available, Active, Failed, Completed, with Accept, Abandon and Track as in the game's Contracts tab. This is the game's own key for a terminal; the plugin does not read it there. (Where the tab can't be made: the plugin's dialog, with `interact`.) | the game's |
 | Shift + Numpad 6, looking at a wall from within 8 m | Puts the Side Contracts terminal against that wall, where you look (it is moved if it stands somewhere else). For when the plugin's own choice of place is a bad one. | `hitch_with` (the key held with `use`) |
 | Numpad 6 at the station's own contract terminal of Dustspire Junction | Only where no Side Contracts terminal stands: accept the contract "Animal Research Station" (a prompt by the crosshair shows within 6 m) | `use` |
-| F on a button beside the research station's screen | Next / previous page. This is the game's own key for a button; the plugin does not read it there. | the game's |
+| F on a button under the research station's screen | Puts that button's entry on the screen (the button's name shows by the crosshair). This is the game's own key for a button; the plugin does not read it there. | the game's |
 | Control + Numpad Decimal | Contract test: the next step without doing what it asks - accept from anywhere; as if a datapad had been read; start over (the station is taken down) | `unsaddle_with` (the key held with `roam`) |
 | Shift + Numpad Decimal | Contract test: the current objective 300 m ahead of you (the research station is taken down and put up there) | `hitch_with` (the key held with `roam`) |
 | W S A D, mouse | While riding: faster, slower / back, left, right; moving the mouse left or right turns the Windmare, gently and never faster than the keys do (`RideMouse` in tuning: radians per count of the mouse, 0.0008; 0 turns it off) | `ride_forward`, `ride_back`, `ride_left`, `ride_right` |
@@ -286,26 +309,39 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
 - The Synapsis Inhibitor Relay's lights are drawn by the plugin on top of the block: they are not there while the
   block is below 60 % built, and a relay in a world loaded without the plugin is a cabinet without lights. It takes
   damage as other blocks do, but has no broken look of its own.
-- The contract is the plugin's own: it is not in the list on the contract terminal's screen, and the game's own
+- The contract is the plugin's own: it is not in the list of the game's Contracts tab, and the game's own
   contract log does not show it. (A contract of the game is tied to a mission world made beforehand in the game's
-  editor, one per contract; the bases here are built by code, where the ground allows.) It has a terminal of its
-  own instead, the Side Contracts terminal. Its marker is a GPS marker of yours: if you delete it, it comes back
+  editor, one per contract; the bases here are built by code, where the ground allows.) It has a terminal and a
+  tab of its own instead: "Side Contracts". Its marker is a GPS marker of yours: if you delete it, it comes back
   when the objective changes or the world is loaded.
+- The "Side Contracts" tab is the game's contracts view over contracts the plugin describes to it. What that view
+  shows besides the text is borrowed from a contract of the game's own (the picture at the top, the giver's badge
+  and the stage named under it), and its colonization bar is the game's. Not yet seen in the game: the tab, its
+  Accept / Abandon / Track buttons, and F on the terminal's screen opening it. Whether the objective is tracked is
+  not kept in the saved game (it is tracked again after loading).
 - The Side Contracts terminal's place is worked out blind: Dustspire Junction is part of the game's world file,
   which cannot be read outside the game, so the plugin looks for the wall with lines cast through the station when
   you are there. It may pick a wall you would not have (or none: then the log says so and Numpad 6 at the station's
-  own terminal still accepts). Shift + Numpad 6 puts it where you look. Not yet seen in the game: the block, its
-  place, the dialog. Its lights may be dark: the block draws power and its one-block grid has none.
+  own terminal still accepts). Shift + Numpad 6 puts it where you look. Its place was seen in the game on 2027-01-02
+  ("good"); its new model is not yet seen. Its lights may be dark: the block draws power and its one-block grid has
+  none. The ledge with the keys reaches 2 cm out of the block's own box at the front.
 - The landing pad is twice the size it was (20 m by 20 m), not laid out after Dustspire Junction's pads: those
   could not be read outside the game either. When you are at the station the plugin now writes what is built there
   to `dustspire-junction-blocks.txt` beside its log (every block, its cells and its facing), so the pads can be
   copied from the real thing in a later round.
 - The contract pays nothing yet: the 10,000 credits, the thank-you datapad and the unlocking come with its last part.
-- The research station was seen in the game on 2027-01-01 in its first plan (buttons, lockers, screen and datapads
-  worked). Not yet seen in the game: the rise of rock under it, the buttons worked by the game's own key through
-  their timers, the station being put up from 20 km away, the sharp pictures, and the objective jingle. A station
-  that an earlier version built and that is found in a saved game is taken down (with every piece broken off it)
-  and put up anew on its rise, once; its lockers are filled again.
+- The research station was seen in the game on 2027-01-01 and 2027-01-02 (lockers, screen, datapads, the rise of
+  rock, the landing pad). Not yet seen in the game: its screen worked by seven buttons and seven timers alone.
+  A station that an earlier version built and that is found in a saved game is taken down (with every piece
+  broken off it) and put up anew by the current plan, once you are away from it; its lockers are filled again.
+- The screen's entries by block logic, and what the game's blocks can't do there: a screen has no action "show
+  picture number N" and a timer cannot count, so there is no Next / Previous pair - each entry has a button and a
+  timer of its own instead, and a timer swaps the picture by taking the shown one away and adding its own. For
+  that the five animal pictures are added to the pictures every LCD of the game offers (they show in any LCD's
+  list of images while the plugin is loaded). A timer stores its picture by its place in that list: if a game
+  update adds pictures of its own, the stored places point at the wrong picture until the station is put up anew
+  (starting the contract over does that). Each time the world is loaded the plugin puts the first entry on the
+  screen; that and setting it all up once are its only part.
 - Rock raised for a station stays when the station is taken down or moved by the test keys (Control / Shift +
   Numpad Decimal): each use of Shift + Numpad Decimal leaves a flat-topped rise behind. Trees and rocks that stood
   where rock is raised are not taken away: a tall one can stand up through the rise or the floor.
@@ -1087,3 +1123,58 @@ Is it your intention to have that first research station built only when the pla
   asked every tick.
 - Not seen in the game yet, all of it: the block's look (its lights may be dark - it draws power and its one-block
   grid has none), where the plugin puts it, the dialog, the swapped buttons, the big pad.
+
+### Prompt 22
+
+> I tested it, review the logs.
+>
+> The position for the side contract terminal is good.  However the model is crappy-looking.  Use Blender to produce something better--however, I will give you a replacement model if I am not satisfied with the result.
+>
+> Once you have the proper model--you can use the existing contracts terminal block with some modifications to differentiate it from the normal contracts terminal block--it will need a display screen to be the interaction area of the block.  Pressing "F" to interact with this side-contracts block should then open a "Side Contracts" tab next to the "Contracts" tab, listing "Active", "Available", "Failed', and "Completed" like how the Contracts Terminal works.  Yes, we have only one side contract at this time, but I would like to have available the option of adding more in the future--and possibly even used elsewhere within the Space Engineers 2 space.
+>
+> At the first station, when hovering over the buttons, they are showing "Timer", taking on the name of the timers.  Change the names on the timers to "Next" and "Previous' appropriately so that shows up to the player correctly.
+>
+> The size of the landing pad looks good now.
+>
+> Also--as I looked at the Control panel for the grid of this first station, I see that you have added no in-game logic to the timers--you have worked around that through other mechanisms.  Would it be possible to instead have the LCD show the screens as the do currently, but navigate through them based solely on what you put in timers and event controllers?  Something along the lines of Button press triggers timer.  timer tracks what screen it is on and updates the screen and loads the pre-built image into the LCD to match the new screen number.  I believe the LCD can store an image for all the needed screens, and you can just tell it which to display, setting the Image Change Interval to either zero to prevent automatic switch--or a high number.  Whenever some kind of logic process involving the user is needed, prefer to always work out how to do it with existing in-game assets as opposed to writing code to work around it.   Not for this first station, but for the next two, feel free to use sensors as well to trigger alarms or anything else.  You can use the sound block to produce any kind of sound you wish--including a speaker that talks to the player if you think this makes sense for the scenario you build.
+>
+> Good work concerning the orientation of the timers--the interaction area for the timers is facing the wall, preventing the player from accessing it directly.  As a note, though: it is okay for the user to be able to access the control panel for the grid--so don't go out of the way hiding interaction areas from the player.
+
+### Response 22 (summary)
+
+- Logs of the test: plugin loaded, every feature on, no errors of the plugin's; the terminal was put 2.7 m beside
+  the lowest outside door and its dialog was shown; the station's buttons were wired to their timers; the list of
+  Dustspire Junction's blocks was written (1,863 blocks) for laying out landing pads later.
+- The terminal's model: redone in Blender (`Art\desk.py`). It is now built from real bevelled parts - a cabinet
+  with a service door, louvres and a card slot between two amber-edged side plates, a ledge with keys, a hooded
+  head that leans back with the screen in it, a beacon and an aerial - and its colour, worn edges, dirt, glow and
+  surface detail are baked into one texture, of which the screen's picture has a large share so its writing is
+  sharp. Same size as before, so the terminal that stands in a saved game simply looks new.
+- F on the terminal: its screen is now an interaction spot of the game's own kind (the one the game's contract
+  terminal has), so the game's key and hint open the terminal screen there. A new tab, "Side Contracts", sits next
+  to "Contracts" and is the game's own contracts view: Available, Active, Failed, Completed, with the game's
+  Accept, Abandon and Track buttons and its "are you sure" questions. Opened at the terminal the screen starts on
+  that tab; offered contracts are listed only there, accepted ones anywhere. Built for more than one contract: a
+  contract is a `Listing` on a list, and the tab's buttons come back as orders with the contract's number. If the
+  tab can't be made in some game build, the earlier dialog takes over.
+- The screen by block logic - the question "would it be possible": mostly yes, and it is done, with one change
+  to what was asked. What the game's blocks can do: a timer's action can set an LCD's text, and it can take a
+  picture out of the LCD's list and add another. What they cannot do: there is no action "show picture number N"
+  (an LCD shows its list in turn; with the interval at zero it stays on whichever it is on, and nothing can pick
+  another), and a timer cannot remember a number, so one Next and one Previous timer cannot know which page they
+  are on. Making a counter out of timers that switch each other on and off was looked at and dropped: a
+  switched-off timer that is triggered keeps the trigger and fires when it is switched on again. So instead of
+  Next and Previous there is one button for each entry, in a row under the screen, and under each its timer;
+  button and timer carry the entry's name ("Tricheliped", ...), which is what shows when a button is looked at.
+  The button triggers its timer; the timer sets the text, removes the shown picture and adds its own. All of it
+  is in the grid's control panel to read and change, and no code of the plugin takes part after the station is
+  put up (the plugin writes the first entry on the screen when the world is loaded, and writes a log line when a
+  timer fires). For the Add Image action to find them, the five animal pictures are added to the pictures every
+  LCD offers.
+- Noted for the next two bases: event controllers, timers and sensors first; sensors for alarms; sound blocks,
+  a speaker that talks if it suits; no need to hide interaction areas from the player.
+- Checked without the game: the contract's 90 checks (the new button row, the listings and the tab's orders among
+  them), the full regression, and the game's own definitions loaded with the plugin (25 features on; the
+  terminal's model with its interaction spot; a contract for the tab made from a listing and moved through the
+  lists; the pictures added to the LCD's list; every timer action made). A review of the new code found that the
+  tab's Accept button would have stayed grey, which is fixed. Not yet seen in the game: everything above.

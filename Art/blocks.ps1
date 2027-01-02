@@ -15,8 +15,9 @@ dotnet "$env:TEMP\se2-kemik-blockbuilder\bin\net9.0\BlockBuilder.dll" $game "$wo
 dotnet build VrmBuilder -v q -nologo; if ($LASTEXITCODE) { throw 'VrmBuilder does not compile' }
 dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game block build\Relay.mesh build\Relay.anim activate 18 "$content\KemikRelayBlock.vrm" '-0.375,-0.875,-0.375' '0.625,1.125,0.625' 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c30420'; if ($LASTEXITCODE) { throw 'the relay block model failed' }
 dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game moving build\Relay.mesh build\Relay.anim "$content\RelayLights.vrm" 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c21001'; if ($LASTEXITCODE) { throw 'the relay lights model failed' }
-# The Side Contracts terminal: made from plain shapes (desk.py), turned into the game's files as the other models are
-# (kemik.py), then into a block's model standing in a box of 4 x 7 x 2 cells.
+# The Side Contracts terminal: modelled and its textures baked in Blender (desk.py, about two minutes), turned into
+# the game's files as the other models are
+# (kemik.py), then into a block's model standing in a box of 4 x 7 x 2 cells. Its screen is where it is used (blockdefs.py).
 $look = Join-Path $env:TEMP 'animals-of-kemik'; New-Item -ItemType Directory -Force $look | Out-Null
 & $Blender -b --factory-startup --python-exit-code 1 --python desk.py | Select-String '^DESK|Error|Traceback|^\s+File '; if ($LASTEXITCODE) { throw 'desk.py failed' }
 & $Blender -b --factory-startup -t 3 --python-exit-code 1 --python kemik.py -- Desk $look *> "$look\Desk.log"; if ($LASTEXITCODE) { throw "the terminal's model failed: see $look\Desk.log" }

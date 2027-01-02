@@ -11,7 +11,8 @@
     "Dummies": {
       "$DeltaEncoded": true,
       "Keys": [
-        "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40560"
+        "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40560",
+        "b3e51f70-6a2c-4c1d-8e0f-5d94a7c40561"
       ],
       "Changed": [
         {
@@ -45,6 +46,41 @@
               "Z": 1
             },
             "Type": "e9f28118-a0cf-4c6c-b6ad-2e0719e6cf5a",
+            "SupportingFracture": null,
+            "HighlightSection": null
+          }
+        },
+        {
+          "Kind": "Insert",
+          "Index": 1,
+          "Value": {
+            "Name": "Terminal01",
+            "Transform": {
+              "Transform": {
+                "Position": {
+                  "X": 0.125,
+                  "Y": 0.4798,
+                  "Z": 0.0836
+                },
+                "Orientation": {
+                  "X": 0.0871557,
+                  "Y": 0,
+                  "Z": 0,
+                  "W": 0.9961947
+                }
+              },
+              "EulerHint": {
+                "X": 10,
+                "Y": 0,
+                "Z": 0
+              }
+            },
+            "Scale": {
+              "X": 0.72,
+              "Y": 0.37,
+              "Z": 0.05
+            },
+            "Type": "25e5525b-ad06-487f-b585-96c7a550c64e",
             "SupportingFracture": null,
             "HighlightSection": null
           }

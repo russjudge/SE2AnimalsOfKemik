@@ -23,11 +23,9 @@ public interface IMission
     bool Screen(int site, string text, string? picture);
     /// <summary>A datapad of the first station has been opened since this was last asked.</summary>
     bool Read();
-    /// <summary>The screen's buttons are made to work with the game's own key (each triggers a timer). 1: done.
-    /// 0: not yet. -1: this station has no timers (an older version put it up). -2: this game build can't.</summary>
+    /// <summary>The screen's buttons and timers are set up as the game's own blocks have them (a button triggers its
+    /// timer, the timer's actions put its entry on the screen). 1: done. 0: not yet. -2: it can't be.</summary>
     int Wire(int site);
-    /// <summary>A timer of the screen has fired since this was last asked: +1 the next page, -1 the one before; 0: none.</summary>
-    int Pressed();
     /// <summary>Rock is raised into that shape for a station to stand on - a part of it with every asking, until
     /// it says so. 0: still at it. 1: done, the rock is there. -1: it can't be, or the rock is not there afterwards.</summary>
     int Shape(Mesa mesa);
@@ -57,16 +55,15 @@ public sealed class Contract(IMission world, Action<string> log)
     public Vector3D? Origin { get; private set; }
     public Vector3D? Site1 { get; private set; }
     public Vector3D? Site2 { get; private set; }
-    public int Page { get; private set; }
 
-    public const int Next = -900001, Prev = -900002, Specimen = -900010, DeskId = -900020;
+    public const int Specimen = -900010, DeskId = -900020;
     /// <summary>Which plan the research station was put up by (<see cref="Stations.FirstPlan"/>).</summary>
     private int _planVersion;
     private bool _saidStale, _saidBusy;
     private double _staleChecked = -100;
     private (Vector3D At, Vector3 Forward, Vector3 Up)? _pose;
-    private bool _screened, _told, _arrived, _failed, _renewed;
-    /// <summary>The station's buttons: 1 the game works them, -1 they are worked by looking at them (<see cref="Aim"/>), 0 not known yet.</summary>
+    private bool _screened, _told, _arrived, _failed;
+    /// <summary>The screen's buttons and timers: 1 set up, under 0 they can't be, 0 not known yet.</summary>
     private int _wired;
     private double _wiredAt = -100;
     /// <summary>The research station was put up once (it is not put up again if the player takes it apart).</summary>
@@ -158,6 +155,7 @@ public sealed class Contract(IMission world, Action<string> log)
         _now += dt;
         _props.Clear();
         Board.Offer = false;
+        List();
         if (view == null)
             return;
         if (Stage == 0)
@@ -185,6 +183,8 @@ public sealed class Contract(IMission world, Action<string> log)
         if (Stage == 2 && Site2 == null && Site1 is { } one && world.Kemik)
             Site2 = Pick(one, Origin ?? one, 11000, "the containment centre");
         var goal = Stage == 1 ? Site1 is { } s1 ? new Goal(Lore.Goal1, s1 + Up(s1) * 6) : null : Site2 is { } s2 ? new Goal(Lore.Goal2, s2 + Up(s2) * 6) : null;
+        if (_untracked)
+            goal = null;
         if (goal != Board.Goal)
             Board.Goal = goal;
         if (Stage == 2 && Site2 is { } two && !_arrived && Vector3D.Distance(two, view.At) < 250)
@@ -247,30 +247,20 @@ public sealed class Contract(IMission world, Action<string> log)
         }
         if (_pose is not { } pose)
             return;
-        // The buttons: wired once the station's blocks are there; a timer that fired turns the page.
+        // The screen's buttons and timers: set up once the station's blocks are there.
         if (_wired == 0 && far < 300 && _now - _wiredAt > 1)
         {
             _wiredAt = _now;
             _wired = world.Wire(1);
-            if (_wired == -1 && !_renewed && Built)
-            {
-                // A station of an older version (no timers, all datapads in one container): put up anew, once.
-                _renewed = true;
-                log("The research station is of an older plan (its buttons have no timers): it is taken down and put up anew.");
-                world.Raze(1);
-                Leave();
-                (_pose, _screened, _checked, Built, _wired, _wiredAt) = (null, false, _now, false, 0, _now + 2);
-                return;
-            }
         }
-        for (int press = world.Pressed(); press != 0; press = world.Pressed())
-            Turn(press > 0 ? Next : Prev);
         if (far < 300)
         {
             if (!_screened && _now - _asked > 1)
             {
                 _asked = _now;
-                _screened = world.Screen(1, Lore.Screen(Page), Lore.Pages[Page].Picture);
+                // (Its first entry, each time the world is loaded. Turning to the others is the station's own
+                // buttons and timers, with no code of the plugin.)
+                _screened = world.Screen(1, Lore.Screen(0), Lore.Pages[0].Picture);
             }
             // The specimen on the dissection table: a Tricheliped, dead, on its side.
             var plan = _plan ??= Stations.First();
@@ -319,24 +309,50 @@ public sealed class Contract(IMission world, Action<string> log)
         return false;
     }
 
-    /// <summary>What of the contract's the player looks at from up close - the Side Contracts terminal, a button of
-    /// the station's screen - or null.</summary>
-    public Aim? Aim(PlayerView view)
+    /// <summary>What of the contract's the player looks at from up close - the Side Contracts terminal - or null.
+    /// (The station's buttons are the game's own to point at and to work; and so is the terminal where the game's
+    /// own terminal screen has the "Side Contracts" tab.)</summary>
+    public Aim? Aim(PlayerView view) => !Board.DeskTab && AtDesk(view) ? new Aim(DeskId, "desk") : null;
+
+    /// <summary>The contract's objective is not marked (the "Side Contracts" tab's own button for that).</summary>
+    private bool _untracked;
+
+    /// <summary>The contract as the "Side Contracts" tab of the game's terminal lists it: put among the listings
+    /// whenever it has changed.</summary>
+    private void List()
     {
-        if (AtDesk(view))
-            return new Aim(DeskId, "desk");
-        // (Where the game works the buttons itself, they are the game's to point at.)
-        if (_pose is not { } pose || _wired >= 0 || !view.OnFoot || Vector3D.Distance(pose.At, view.At) > 40)
-            return null;
-        var plan = _plan ??= Stations.First();
-        foreach (var (name, id) in new[] { ("next", Next), ("prev", Prev) })
+        var goal = Stage == 1 ? Site1 : Site2;
+        double? far = Stage > 0 && goal is { } g && world.Desk is { } desk ? Vector3D.Distance(g, desk.At) : null;
+        var mine = new Listing(Lore.Number, Lore.Title, Lore.Listed(Stage, far is { } f ? Math.Round(f / 100) * 100 : null), Lore.Place, Lore.Giver, Lore.Credits,
+            Stage == 0 ? Standing.Available : Standing.Active, Stage > 0 && !_untracked);
+        var all = Board.Listings;
+        int at = Array.FindIndex(all, l => l.Id == mine.Id);
+        if (at >= 0 && all[at] == mine)
+            return;
+        var next = at >= 0 ? (Listing[])all.Clone() : [.. all, mine];
+        if (at >= 0)
+            next[at] = mine;
+        Board.Listings = next;
+    }
+
+    /// <summary>What was asked for in the "Side Contracts" tab.</summary>
+    public void Side(SideOrder order, PlayerView view)
+    {
+        if (order.Contract != Lore.Number)
+            return;
+        switch (order.What)
         {
-            var to = Place(pose, plan.Spots[name]) - view.Eyes;
-            double along = Vector3D.Dot(to, view.Look);
-            if (along is > 0 and < 3.2 && (to - (Vector3D)view.Look * along).Length() < .22)
-                return new Aim(id, name == "next" ? "page_next" : "page_prev");
+            case SideAsk.Accept:
+                Order(Ask.ContractAccept, view);
+                break;
+            case SideAsk.Abandon:
+                Order(Ask.ContractAbandon, view);
+                break;
+            case SideAsk.Track when Stage >= 1:
+                _untracked = !_untracked;
+                log($"The contract's objective is {(_untracked ? "no longer marked" : "marked again")} (asked for in the Side Contracts tab).");
+                break;
         }
-        return null;
     }
 
     /// <summary>The key for using things, on one of the contract's own.</summary>
@@ -344,8 +360,6 @@ public sealed class Contract(IMission world, Action<string> log)
     {
         if (id == DeskId)
             Open();
-        else if (_wired < 0)
-            Turn(id);
     }
 
     /// <summary>The Side Contracts terminal is used: what the contract is and how far it has come, to read as
@@ -365,18 +379,10 @@ public sealed class Contract(IMission world, Action<string> log)
     /// <summary>The contract is as new: nothing accepted, the research station gone.</summary>
     private void Reset()
     {
-        (Stage, Origin, Site1, Site2, Page, _arrived, Built) = (0, null, null, null, 0, false, false);
+        (Stage, Origin, Site1, Site2, _arrived, Built, _untracked) = (0, null, null, null, false, false, false);
         world.Raze(1);
         Leave();
         (_pose, _screened, _failed, _wired, _wiredAt) = (null, false, false, 0, -100);
-    }
-
-    private void Turn(int id)
-    {
-        if (id != Next && id != Prev || _pose == null)
-            return;
-        Page = (Page + (id == Next ? 1 : Lore.Pages.Length - 1)) % Lore.Pages.Length;
-        _screened = world.Screen(1, Lore.Screen(Page), Lore.Pages[Page].Picture);
     }
 
     /// <summary>The keys. Accept: at the terminal (or, "test", from anywhere). Next: the test key - the next step
@@ -435,7 +441,7 @@ public sealed class Contract(IMission world, Action<string> log)
     private void Accept(Vector3D from)
     {
         Leave();
-        (Stage, Origin, Site1, Site2, Page, _arrived, _told, Built) = (1, from, null, null, 0, false, true, false);
+        (Stage, Origin, Site1, Site2, _arrived, _told, Built) = (1, from, null, null, false, true, false);
         Board.Notes.Enqueue($"Contract accepted: {Lore.Title}. {Lore.Description}");
         Board.Notes.Enqueue("[goal]" + Lore.Goal1);
         log($"The contract \"{Lore.Title}\" is accepted at {P(from)}.");

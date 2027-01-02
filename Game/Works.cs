@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Keen.Game2.Simulation.GameSystems.Toolbars;
 using Keen.Game2.Simulation.GameSystems.Toolbars.Actions;
 using Keen.Game2.Simulation.StreamedUI.Terminal.ControlPanel.BlockDetails;
+using Keen.Game2.Simulation.StreamedUI.Terminal.ControlPanel.BlockDetails.Lcd;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.Utils;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Toolbar;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Lcd;
@@ -42,7 +44,10 @@ internal sealed class Works(Session server)
 
     public void Tick()
     {
-        _tick++;
+        // (Before any screen's settings are asked for: what a screen offers is listed when its settings are first made.)
+        if (_tick++ == 0)
+            Hooks.Buttons.Run(() => Offer());
+        Fired();
         if (_tick % 120 == 61 && _standing.Count > 0)
             foreach (int site in _standing.Keys.ToArray())
                 NamePieces(site);
@@ -219,21 +224,77 @@ internal sealed class Works(Session server)
         Log.Write(said.Count == 0 ? $"\"{plan.Name}\": its lockers and its container are filled{(tries > 0 ? $" (at try {tries + 1})" : "")}." : $"\"{plan.Name}\": not everything fitted or was found - {string.Join("; ", said)}.");
     }
 
-    /// <summary>The timers' firing, as the game tells it (on whatever thread it does): +1 next page, -1 the one before.</summary>
-    private readonly ConcurrentQueue<int> _pressed = new();
+    /// <summary>The timers' firing, as the game tells it (on whatever thread it does): which entry's timer it was.</summary>
+    private readonly ConcurrentQueue<int> _fired = new();
     private readonly HashSet<Entity> _heard = new();
-    private int _wireTries;
+    private int _wireTries, _saidFired;
 
-    /// <summary>The method a toolbar tile runs on a timer to trigger it now (the timer's own "Trigger" button).</summary>
+    // What the game's own toolbars can do to a timer and to a screen (all of it what a player can put on a toolbar
+    // by hand): trigger a timer now; set a screen's text; pick a row in the list of the pictures it shows and take
+    // that picture away; pick a picture in the list of those to be had and add it.
     internal static System.Reflection.MethodInfo? TimerTrigger => typeof(TimerBlockDetailModel).GetMethod("Trigger", Type.EmptyTypes);
+    internal static System.Reflection.PropertyInfo? ScreenText => Settable("Text");
+    internal static System.Reflection.PropertyInfo? ScreenShownRow => Settable("SelectedDisplayImageIndex");
+    internal static System.Reflection.PropertyInfo? ScreenOfferedRow => Settable("SelectedAvailableImageIndex");
+    internal static System.Reflection.MethodInfo? ScreenTakeAway => Button("RemoveImage");
+    internal static System.Reflection.MethodInfo? ScreenAdd => Button("AddImage");
+    private static System.Reflection.PropertyInfo? Settable(string name) => BlockToolbarServerComponent.TryGetDetailModelProperty(typeof(LcdPanelBlockDetailModel), name);
+    private static System.Reflection.MethodInfo? Button(string name) => BlockToolbarServerComponent.TryGetDetailModelButton(typeof(LcdPanelBlockDetailModel), name);
+    /// <summary>The setter of the list of pictures every screen of the game offers (Hooks.Buttons finds it).</summary>
+    internal static System.Reflection.MethodInfo? OfferedPictures;
 
-    /// <summary>+1 or -1 for each time a timer of the screen has fired since; 0: none.</summary>
-    public int Pressed() => _pressed.TryDequeue(out int which) ? which : 0;
+    /// <summary>The station's pictures are put into the list of pictures every screen of the game offers (a screen's
+    /// own actions can only show pictures from that list). Returns where each of them is in that list.</summary>
+    private static Dictionary<Guid, int> Offer()
+    {
+        var found = new Dictionary<Guid, int>();
+        var config = Singleton<DefinitionManager>.Instance.GetConfiguration<LcdCoreConfiguration>();
+        if (config == null || OfferedPictures == null)
+            return found;
+        var images = config.Images;
+        var mine = Content.Pictures;
+        var handles = mine.Select(g => (ResourceHandle<TextureAsset>)new ResourceHandle(in g)).ToArray();
+        var add = handles.Where(h => !images.Any(i => i == h)).ToArray();
+        if (add.Length > 0)
+        {
+            images = images.AddRange(add);
+            OfferedPictures.Invoke(config, [images]);
+            Log.Write($"{add.Length} pictures of Kemik's animals are added to the pictures a screen can show ({images.Length} in all).");
+        }
+        for (int i = 0; i < images.Length; i++)
+            for (int k = 0; k < handles.Length; k++)
+                if (images[i] == handles[k])
+                    found[mine[k]] = i;
+        return found;
+    }
 
-    /// <summary>The screen's two buttons: each gets the action "trigger now" of a timer of its own on its one tile -
-    /// so the game's own key for using a button works it - and the timer's firing is listened for. 1: done. 0: not
-    /// yet (its blocks are not there to be found). -1: this station has no timers (an older version put it up). -2: it
-    /// can't be done in this game build.</summary>
+    /// <summary>Logs what the station's timers did (the first few times).</summary>
+    private void Fired()
+    {
+        while (_fired.TryDequeue(out int entry))
+        {
+            if (_saidFired++ >= 12)
+                continue;
+            var plan = PlanOf(1);
+            var part = plan.Parts.FirstOrDefault(p => p.Tag == "screen");
+            var lcd = Find(1) is { } grid && part.Block != null ? grid.Get<CubeGridComponent>().GetBlock(part.Cell)?.TryGet<LcdMultiPanelComponent>() : null;
+            string reads = "no screen found";
+            if (lcd is { SurfaceCount: > 0 })
+            {
+                ref readonly var state = ref lcd.GetSurfaceState(0);
+                string text = (state.Text ?? "").Replace("\\", "").Split('\n')[0];
+                reads = $"the screen now begins \"{text}\" and shows {state.Images?.Length ?? 0} picture(s)";
+            }
+            Log.Write($"The timer \"{Lore.Pages[entry].Button}\" fired: {reads}.");
+        }
+    }
+
+    /// <summary>The screen's entries, set up once as the game's own blocks have them: each button triggers the timer
+    /// under it, and each timer's actions put one entry on the screen - its text, and its picture in place of the
+    /// one before. From then on no code of the plugin takes part: it is saved with the world and can be looked at
+    /// and changed in the grid's control panel. 1: done (or found done). 0: not yet (its blocks are not there to be
+    /// found). -2: it can't be done (an older plan's station, which is put up anew once the player is away; blocks
+    /// ground off; another game build).</summary>
     public int Wire(int site)
     {
         if (!Hooks.Buttons.On)
@@ -244,42 +305,88 @@ internal sealed class Works(Session server)
         {
             var plan = PlanOf(site);
             var blocks = grid.Get<CubeGridComponent>();
-            var pairs = new List<(Entity Button, Entity Timer, int Which)>();
-            foreach (var (button, timer, which) in new[] { ("next", "timer_next", 1), ("prev", "timer_prev", -1) })
+            Entity? At(string tag) => plan.Parts.FirstOrDefault(p => p.Tag == tag) is { Block: not null } part ? blocks.GetBlock(part.Cell) : null;
+            var pairs = new List<(Entity Button, Entity Timer)>();
+            for (int i = 0; i < Lore.Pages.Length; i++)
             {
-                var b = plan.Parts.FirstOrDefault(p => p.Tag == button);
-                var t = plan.Parts.FirstOrDefault(p => p.Tag == timer);
-                if (b.Block == null || t.Block == null)
-                    return -2;
-                if (blocks.GetBlock(b.Cell) is not { } bb || blocks.GetBlock(t.Cell) is not { } tb || tb.TryGet<TimerBlockServerComponent>() == null
-                    || BlockToolbarServerComponent.TryGetAt(bb, 0) == null)
+                if (At($"page{i}") is not { } button || At($"timer{i}") is not { } timer || timer.TryGet<TimerBlockServerComponent>() == null
+                    || BlockToolbarServerComponent.TryGetAt(button, 0) == null || BlockToolbarServerComponent.TryGetAt(timer, 0) == null)
                 {
                     if (++_wireTries <= 4)
                         return 0;
-                    // The first plan (no timers; its one button where "next" is now, nothing where "previous" is):
-                    // that one is renewed. Anything else - blocks ground off, shot off - is left as the player has it.
-                    var parts = plan.Parts;
-                    Entity? At(string tag) => parts.FirstOrDefault(p => p.Tag == tag) is { Block: not null } part ? blocks.GetBlock(part.Cell) : null;
-                    bool first = At("timer_next") == null && At("timer_prev") == null && At("prev") == null && At("next") is { } old && BlockToolbarServerComponent.TryGetAt(old, 0) != null;
-                    Log.Write(first ? $"\"{plan.Name}\" is of the first plan: no timers for its buttons." : $"\"{plan.Name}\": a button or its timer is missing; the buttons that are left are worked by looking at them and the key for using things.");
-                    return first ? -1 : -2;
+                    Log.Write($"\"{plan.Name}\": the button or the timer of the screen's entry {i + 1} is not there; the screen stays as it is.");
+                    return -2;
                 }
-                pairs.Add((bb, tb, which));
+                pairs.Add((button, timer));
             }
-            if (TimerTrigger is not { } trigger)
+            if (At("screen") is not { } screen || screen.TryGet<LcdMultiPanelComponent>() == null)
+                return ++_wireTries <= 4 ? 0 : -2;
+            if (TimerTrigger is not { } trigger || ScreenText is not { } text || ScreenShownRow is not { } shown || ScreenOfferedRow is not { } offered
+                || ScreenTakeAway is not { } away || ScreenAdd is not { } add)
                 return -2;
-            foreach (var (button, timer, which) in pairs)
-            {
-                BlockToolbarServerComponent.TryGetAt(button, 0)!.TrySetTile(new ToolbarSelection(0, 0), timer, new DetailModelButtonToolbarAction(trigger));
+            var where = Offer();
+            foreach (var (_, timer) in pairs)
                 if (_heard.Add(timer))
-                    TimerBlockServerComponent.OnActivatedSignal.Subscribe(timer, (_, _) => _pressed.Enqueue(which));
+                {
+                    int entry = pairs.FindIndex(p => p.Timer == timer);
+                    TimerBlockServerComponent.OnActivatedSignal.Subscribe(timer, (_, _) => _fired.Enqueue(entry));
+                }
+            // A saved station has all of this already (and whatever the player made of it since is theirs).
+            var first = new ToolbarSelection(0, 0);
+            if (pairs.All(p => BlockToolbarServerComponent.TryGetAt(p.Button, 0)!.TryGetTile(first) is ToolbarActionTile && BlockToolbarServerComponent.TryGetAt(p.Timer, 0)!.TryGetTile(first) is ToolbarActionTile))
+            {
+                // (But a timer names its picture by its place among the pictures a screen offers: should the game
+                // offer more of its own since, all of those places are off by as much, and are put right.)
+                var stored = new List<(ToolbarSelection At, int Entry, int Row)>();
+                for (int i = 0; i < pairs.Count; i++)
+                    for (int k = 0; k < 10; k++)
+                        if (BlockToolbarServerComponent.TryGetAt(pairs[i].Timer, 0)!.TryGetTile(new ToolbarSelection(0, k)) is ToolbarActionTile { Action: DetailModelSetToolbarAction { Value: int row } set }
+                            && set.PropertyName == offered.Name)
+                            stored.Add((new ToolbarSelection(0, k), i, row));
+                var off = stored.Where(t => Lore.Pages[t.Entry].Picture is { } name && Content.Picture(name) is { } g && where.ContainsKey(g))
+                    .Select(t => (t.At, t.Entry, Right: where[Content.Picture(Lore.Pages[t.Entry].Picture!)!.Value], Shift: t.Row - where[Content.Picture(Lore.Pages[t.Entry].Picture!)!.Value])).ToList();
+                if (off.Count >= 2 && off[0].Shift != 0 && off.All(t => t.Shift == off[0].Shift))
+                {
+                    foreach (var t in off)
+                        BlockToolbarServerComponent.TryGetAt(pairs[t.Entry].Timer, 0)!.TrySetTile(t.At, screen, new DetailModelSetToolbarAction(offered, t.Right));
+                    Log.Write($"\"{plan.Name}\": the pictures a screen offers have moved by {-off[0].Shift} since this station was saved; its {off.Count} timers name their pictures anew.");
+                }
+                Log.Write($"\"{plan.Name}\": the screen's {pairs.Count} buttons and timers are set up as they were saved.");
+                return 1;
             }
-            Log.Write($"\"{plan.Name}\": each of the screen's two buttons triggers its timer, and the timers turn the screen's pages.");
+            if (screen.TryGet<FunctionalBlockComponent>() is { } named)
+                named.DisplayName = new LocalizableText(Lore.ScreenName);
+            int pictures = 0;
+            for (int i = 0; i < pairs.Count; i++)
+            {
+                var (button, timer) = pairs[i];
+                var page = Lore.Pages[i];
+                if (timer.TryGet<FunctionalBlockComponent>() is { } t)
+                    t.DisplayName = new LocalizableText(page.Button);
+                if (button.TryGet<FunctionalBlockComponent>() is { } b)
+                    b.DisplayName = new LocalizableText($"{Lore.ScreenName}: {page.Button}");
+                BlockToolbarServerComponent.TryGetAt(button, 0)!.TrySetTile(first, timer, new DetailModelButtonToolbarAction(trigger));
+                var bar = BlockToolbarServerComponent.TryGetAt(timer, 0)!;
+                int tile = 0;
+                bar.TrySetTile(new ToolbarSelection(0, tile++), screen, new DetailModelSetToolbarAction(text, Lore.Screen(i)));
+                bar.TrySetTile(new ToolbarSelection(0, tile++), screen, new DetailModelSetToolbarAction(shown, 0));
+                bar.TrySetTile(new ToolbarSelection(0, tile++), screen, new DetailModelButtonToolbarAction(away));
+                if (page.Picture != null && Content.Picture(page.Picture) is { } guid && where.TryGetValue(guid, out int row))
+                {
+                    bar.TrySetTile(new ToolbarSelection(0, tile++), screen, new DetailModelSetToolbarAction(offered, row));
+                    bar.TrySetTile(new ToolbarSelection(0, tile++), screen, new DetailModelButtonToolbarAction(add));
+                    pictures++;
+                }
+                int set = Enumerable.Range(0, tile).Count(k => bar.TryGetTile(new ToolbarSelection(0, k)) is ToolbarActionTile);
+                if (set != tile)
+                    Log.Write($"The timer \"{page.Button}\" took {set} of its {tile} actions.");
+            }
+            Log.Write($"\"{plan.Name}\": each of the screen's {pairs.Count} buttons triggers its timer, and each timer's own actions put its entry on the screen ({pictures} with a picture). No code of the plugin turns the pages.");
             return 1;
         }
         catch (Exception e)
         {
-            Log.Write($"The screen's buttons can't be wired to their timers ({e.GetType().Name}: {e.Message}): they are worked by looking at them and the key for using things.");
+            Log.Write($"The screen's buttons and timers can't be set up ({e.GetType().Name}: {e.Message}): the screen stays on its first entry.");
             return -2;
         }
     }

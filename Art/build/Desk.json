@@ -1,22 +1,21 @@
 {
  "name": "Desk",
  "bones": [
-  "Desk",
-  "Lettering"
+  "Desk"
  ],
  "min": [
   -0.47999998927116394,
   0.0,
-  -0.23999999463558197
+  -0.2719999849796295
  ],
  "max": [
   0.47999998927116394,
   1.75,
-  0.23000000417232513
+  0.24500000476837158
  ],
  "glass": false,
  "triangles": [
-  1123
+  9852
  ],
  "clips": {
   "rest": {
@@ -35,76 +34,14 @@
    0.0,
    0.0,
    0.0
-  ],
-  "Lettering": [
-   0.0,
-   0.0,
-   0.0
   ]
  },
  "materials": {
-  "Glass": {
-   "plain": 0,
-   "colour": [
-    0.004,
-    0.01,
-    0.008
-   ],
-   "glow": 0
-  },
-  "Hull": {
-   "plain": 1,
-   "colour": [
-    0.055,
-    0.095,
-    0.072
-   ],
-   "glow": 0
-  },
-  "Keys": {
-   "plain": 2,
-   "colour": [
-    0.09,
-    0.12,
-    0.1
-   ],
-   "glow": 0
-  },
-  "Lamp": {
-   "plain": 3,
-   "colour": [
-    1.0,
-    0.62,
-    0.16
-   ],
-   "glow": 1.0
-  },
-  "Rows": {
-   "plain": 4,
-   "colour": [
-    0.323,
-    1.0,
-    0.726
-   ],
-   "glow": 0.31
-  },
-  "Trim": {
-   "plain": 5,
-   "colour": [
-    0.018,
-    0.028,
-    0.023
-   ],
-   "glow": 0
-  },
-  "Words": {
-   "plain": 6,
-   "colour": [
-    0.45,
-    1.0,
-    0.72
-   ],
-   "glow": 1.0
+  "SideContracts": {
+   "tile": 0,
+   "image": "DeskColour",
+   "emission": "DeskGlow",
+   "strength": 1.0
   }
  }
 }
