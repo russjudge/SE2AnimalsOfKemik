@@ -82,7 +82,9 @@
             },
             "Type": "25e5525b-ad06-487f-b585-96c7a550c64e",
             "SupportingFracture": null,
-            "HighlightSection": null
+            "HighlightSection": {
+              "Id": "Display"
+            }
           }
         }
       ],

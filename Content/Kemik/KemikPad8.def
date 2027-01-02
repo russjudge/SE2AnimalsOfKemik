@@ -6,7 +6,7 @@
   },
   "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.Datapads.DatapadDefinitionObjectBuilder",
   "$Value": {
-    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c60801",
+    "Guid": "b3e51f70-6a2c-4c1d-8e0f-5d94a7c60901",
     "DisplayName": "AnimalsOfKemik_Pad8Name",
     "Description": "AnimalsOfKemik_Pad8Subject",
     "Sender": "AnimalsOfKemik_Pad8From",

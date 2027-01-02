@@ -196,7 +196,6 @@ public sealed class Contract(IMission world, Action<string> log)
         _props.Clear();
         Board.Offer = false;
         List();
-        StandIn();
         if (view == null)
             return;
         if (Stage == 0)
@@ -490,9 +489,6 @@ public sealed class Contract(IMission world, Action<string> log)
     /// <summary>(With the tab there, the game's own hint is on the terminal's display: the plugin shows none of its
     /// own, but its key still counts - see <see cref="Use"/>.)</summary>
     private static readonly Aim Plain = new(DeskId, "desk"), Quiet = new(DeskId, "desk-quiet");
-    private double _deskKey = -1;
-    private int _deskOpens;
-    private bool _saidStoodIn;
 
     /// <summary>The contract's objective is not marked (the "Side Contracts" tab's own button for that).</summary>
     private bool _untracked;
@@ -504,7 +500,7 @@ public sealed class Contract(IMission world, Action<string> log)
         var goal = Stage == 1 ? Site1 : Site2;
         double? far = Stage > 0 && goal is { } g && world.Desk is { } desk ? Vector3D.Distance(g, desk.At) : null;
         var mine = new Listing(Lore.Number, Lore.Title, Lore.Listed(Stage, far is { } f ? Math.Round(f / 100) * 100 : null), Lore.Place, Lore.Giver, Lore.Credits,
-            Stage == 0 ? Standing.Available : Standing.Active, Stage > 0 && !_untracked);
+            Stage == 0 ? Standing.Available : Standing.Active, Stage > 0 && !_untracked, Picture: Lore.Picture);
         var all = Board.Listings;
         int at = Array.FindIndex(all, l => l.Id == mine.Id);
         if (at >= 0 && all[at] == mine)
@@ -540,27 +536,10 @@ public sealed class Contract(IMission world, Action<string> log)
     {
         if (id != DeskId)
             return;
+        // (Where the game's terminal screen has the "Side Contracts" tab, the game's own key on the display opens
+        // it, and the contract's own dialog is not shown: the two came up one over the other.)
         if (!Board.DeskTab)
             Open();
-        else if (_deskKey < 0)
-            // The game's own key is to open its terminal screen on the "Side Contracts" tab. Should that not come
-            // (the key pressed beside the display's window, or a game build that no longer takes the window), the
-            // contract's own dialog stands in a moment later: the terminal is never without an answer.
-            (_deskKey, _deskOpens) = (_now, Board.DeskOpens);
-    }
-
-    /// <summary>The key was pressed at the terminal a moment ago: has the game's screen come?</summary>
-    private void StandIn()
-    {
-        if (_deskKey < 0 || _now - _deskKey < .6)
-            return;
-        _deskKey = -1;
-        if (Board.DeskOpens != _deskOpens)
-            return;
-        if (!_saidStoodIn)
-            log("The key was pressed at the Side Contracts terminal and the game's terminal screen did not open: the contract's own dialog is shown instead.");
-        _saidStoodIn = true;
-        Open();
     }
 
     /// <summary>The Side Contracts terminal is used: what the contract is and how far it has come, to read as

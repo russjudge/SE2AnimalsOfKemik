@@ -146,9 +146,14 @@ Its **display** is where it is used. Around the display is the interaction windo
 (and 3 cm more each side), from just under it to 17 cm above it, reaching from 7 cm in front of the terminal back
 to behind the glass. Look at the display from within 5 m and press F - the game's own key and hint, as at the
 game's contract terminal. (Until 2027-01-02 that window lay behind the front of the block's own collision box,
-where the game's line of sight never reaches: F did nothing.) And should the game's screen not come within 0.6 s
-of the key - pressed beside the window, or a game build that no longer takes it - the plugin's own dialog with
-Accept / Close (once accepted: Close / Abandon) opens instead, so the terminal always answers. The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
+where the game's line of sight never reaches: F did nothing.) That window is not seen; what the game lights up
+while you look through it is the display alone - a section of the block's mesh named "Display", which the window
+names (without one the game lights up the whole terminal, as it did at first). The plugin's own dialog with
+Accept / Close is shown only where the game's terminal screen has no "Side Contracts" tab to open on (for a
+day it also came up 0.6 s after the key as a stand-in, and so on top of the tab: taken out). The lettering
+"Side Contracts" over the display, the touch keyboard on the shelf under it and the strip "SERVICE TERMINAL" lie
+0.2 to 0.3 mm over the cabinet in the model; the game showed the cabinet through them, so they are moved 3 mm
+out of it when the model is converted (`proud` in `Art\kemik.py`). The game's terminal screen opens on a tab of the plugin's, **Side Contracts**, next to the
 game's Contracts tab. It is the game's own contracts view, with the same four lists:
 
 - **Available** - the contracts offered. They are listed only where the terminal screen was opened at a Side
@@ -385,9 +390,12 @@ looks down slightly). Height and distance follow the file at once; the pitch is 
   tab of its own instead: "Side Contracts". Its marker is a GPS marker of yours: if you delete it, it comes back
   when the objective changes or the world is loaded.
 - The "Side Contracts" tab is the game's contracts view over contracts the plugin describes to it. What that view
-  shows besides the text is borrowed from a contract of the game's own (the picture at the top, the giver's badge
-  and the stage named under it), and its colonization bar is the game's. Not yet seen in the game: the tab, its
-  Accept / Abandon / Track buttons, and F on the terminal's screen opening it. Whether the objective is tracked is
+  shows besides the text is borrowed from a contract of the game's own (the giver's badge and the stage named
+  under it), and its colonization bar is the game's. The picture at the top is the contract's own
+  (`Content\Kemik\Station1Banner.png`, made by `Art\banner.py`): for now a model of the research station drawn
+  from its blocks as plain boxes, not a photograph. A screenshot saved as `assets\pictures\Station1.png` (or
+  .jpg) takes its place the next time `Art\blocks.ps1` runs - the middle of it, 8 wide to 3 high. Seen in the
+  game (2027-01-02): the tab opens with F on the display and "looks very good". Whether the objective is tracked is
   not kept in the saved game (it is tracked again after loading).
 - The Side Contracts terminal's place is worked out blind: Dustspire Junction is part of the game's world file,
   which cannot be read outside the game, so the plugin looks for the wall with lines cast through the station when
@@ -1315,3 +1323,47 @@ Is it your intention to have that first research station built only when the pla
   interaction window, the door, switch and timer actions). A review of the new code found that a door switched
   on and told to open in the same instant would have stayed shut until the button was pressed again - hence the
   second timer - and three smaller things, all put right. Not yet seen in the game: everything above.
+
+### Prompt 24
+
+> When you are finished, if you are able, announce through my computer's speakers "Claude is done and awaits you", repeating every 5 seconds for 20 seconds, and do this every time you complete your work between the hours of 7 am through midnight.
+>
+> The new side-contracts model is missing things that should be on it--specifically, I am expecting the text "Side Contracts" above the display screen, and a lower display screen (the one that is angled up) that should have what looks like a touch-screen keyboard, but both are missing.  It is correctly showing blinking light animations as I expected, though.  Also, the interaction window is covering the entire model--it should just be around the display screen area.
+>
+> When I went to interact with it, the side contracts tab came up correctly, but then was overridden by the old pop-up.  That old pop-up should not have come up.
+>
+> On the side-contracts tab--it looks very good.  However, it is displaying an image between the contract title and "Location: Kemik" that doesn't belong--I think it is for a different, actual contract.  Could you put an image of the first research station instead?  If you can't, let me know--I will give you a screen shot of that station to use instead.
+>
+> I pressed the button for the Tricheliped and the game crashed.  Please verify all buttons at that first station to ensure they work correctly and don't crash the game.
+
+### Response 24 (summary)
+
+- The crash was mine, from the round before: the new eighth datapad was given the GUID the Tricheliped's picture
+  already had. The screen was told to show that picture, the game looked the GUID up, found the datapad's
+  definition and stopped ("Metadata blob ... requested on unsupported asset type '.def'", 31 ms after the timer
+  "Tricheliped" fired). The datapad now has a GUID of its own; the picture keeps its, so the station that stands
+  in the saved game needs nothing done to it. Guards: `Art\paddefs.py` refuses to write two entries with one
+  GUID, and the plugin leaves out (and names in its log) the later of two such entries.
+- All seven buttons: each triggers its own timer; a timer sets the screen's text, takes the shown picture away and,
+  for the five animals with a picture, adds its own. Read in the game's code: adding and taking away check their
+  row and do nothing when it is not there. Checked against the game's definitions with the plugin loaded: none of
+  the 72 files the plugin brings has a GUID that a definition of the world has, the five pictures are .dds files
+  and are what rows 17 to 21 of the game's list of screen pictures hold, and every action of the timers can be
+  made. Only the Tricheliped's button could crash. Not yet seen in the game: a picture on the screen.
+- Kiosk lettering: "Side Contracts", the touch keyboard and the strip "SERVICE TERMINAL" are flat pieces lying 0.2
+  to 0.3 mm over the cabinet; in the game the cabinet showed through. They are moved 3 mm out of it.
+- Interaction window: the window itself was around the display already; what covered the whole terminal was the
+  game's highlight, which lights up a whole model unless the window names a section of its mesh. The block's
+  model now has a section "Display" (the display's 60 triangles) and the window names it.
+- The old pop-up: taken out. (It was to stand in when the game's screen did not come; the game's screen had come
+  before the plugin noted the key, so the plugin thought it had not.) It is shown only where the tab can't be.
+- The tab's picture: I cannot take a picture in the game. The contract has its own picture now (no longer the
+  borrowed contract's): a model of the research station drawn from its 178 blocks as plain boxes on Kemik's
+  ground - the landing pad with its lights, the mast, the building. A screenshot saved as
+  `assets\pictures\Station1.png` replaces it (the game's banners are 8 wide to 3 high; the middle is taken).
+- The announcement: a Stop hook in `%USERPROFILE%\.claude\settings.json` runs
+  `%USERPROFILE%\.claude\announce-done.ps1` whenever Claude finishes a turn - in every project, 7:00 to
+  midnight, five times 5 s apart, never two at once. Not part of this repository.
+- Checked without the game: the contract's 92 checks, the containment centre's 63 + 41, the full regression, and
+  the game's definitions with the plugin (25 features on; the window's section; the contract's picture resolves
+  to the file; the checks above).

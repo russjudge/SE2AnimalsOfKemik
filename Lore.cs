@@ -13,6 +13,8 @@ public static class Lore
     public const string Description = "An animal research station has gone silent. You are tasked to investigate what happened and ensure that all specimens remain contained.";
     public const string Giver = "Dustspire Junction";
     public const int Credits = 10000;
+    /// <summary>The contract's picture in the "Side Contracts" tab: the research station (Art\banner.py).</summary>
+    public const string Picture = "Station1Banner.png";
     public const string Goal1 = "Investigate research station", Goal2 = "Investigate containment center";
     public const string Desk = "Side Contracts";
     public const string Reward = "10,000 credits, and access to manufacture the Windmare Saddle, the Animal Trap, the Animal Containment and the Synapsis Inhibitor Relay";
@@ -59,10 +61,10 @@ public static class Lore
     }
 
     /// <summary>A datapad: an item of the game of its own (Art\paddefs.py writes its definition from this list's
-    /// order: the GUIDs end in 0101, 0201, ...).</summary>
+    /// order: the GUIDs end in 0101, 0201, ... 0701, then 0901, 1001, ... - 08xx are the screen's pictures).</summary>
     public sealed record Pad(string Id, string Name, string Subject, string From, string Text)
     {
-        public string Guid => $"b3e51f70-6a2c-4c1d-8e0f-5d94a7c6{System.Array.IndexOf(Pads, this) + 1:00}01";
+        public string Guid => $"b3e51f70-6a2c-4c1d-8e0f-5d94a7c6{(System.Array.IndexOf(Pads, this) is var i && i < 7 ? i + 1 : i + 2):00}01";
     }
 
     public static readonly Pad[] Pads =

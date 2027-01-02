@@ -74,6 +74,8 @@ internal static class Content
     public static Guid Model(string name) => _entries.First(e => e.File == name + ".vrm").Id;
     /// <summary>An animal's picture for a screen (Art\pictures.ps1), if there is one.</summary>
     public static Guid[] Pictures => _entries.Where(e => e.File.EndsWith("Pic.dds", StringComparison.Ordinal)).Select(e => e.Id).ToArray();
+    /// <summary>A file of the plugin's by its name, if it is there.</summary>
+    public static Guid? Named(string name) => _entries.FirstOrDefault(e => e.File == name) is { File: not null } e ? e.Id : null;
     public static Guid? Picture(string name) => _entries.FirstOrDefault(e => e.File == name + "Pic.dds") is { File: not null } e ? e.Id : null;
 
     public static void Declare(Feature f)
@@ -99,6 +101,13 @@ internal static class Content
             .Concat(File.Exists(relay) ? Read(relay, false).Select(e => e with { Relay = true }) : [])
             .Concat(File.Exists(pads) ? Read(pads, false).Select(e => e with { Pad = true }) : [])
             .Concat(File.Exists(desk) ? Read(desk, false).Select(e => e with { Desk = true }) : []).ToArray();
+        // (One GUID for two things: the game would be handed the wrong one - a definition where a picture is asked
+        // for stops it. The later of the two is left out, and said.)
+        var twice = _entries.GroupBy(e => e.Id).Where(g => g.Count() > 1).ToList();
+        foreach (var g in twice)
+            Log.Write($"Content\\Kemik: {string.Join(" and ", g.Select(e => e.File))} have one GUID ({g.Key}); only {g.First().File} is used.");
+        if (twice.Count > 0)
+            _entries = _entries.GroupBy(e => e.Id).Select(g => g.First()).ToArray();
         foreach (var e in _entries)
             f.Need($"file Content\\Kemik\\{e.File}", () => File.Exists(Path.Combine(Folder, e.File)));
     }

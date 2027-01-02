@@ -22,12 +22,17 @@ dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game moving b
 $look = Join-Path $env:TEMP 'animals-of-kemik'; New-Item -ItemType Directory -Force $look | Out-Null
 & $Blender -b --factory-startup --python-exit-code 1 --python kiosk.py | Select-String '^KIOSK|Error|Traceback|^\s+File '; if ($LASTEXITCODE) { throw 'kiosk.py failed' }
 & $Blender -b --factory-startup -t 3 --python-exit-code 1 --python kemik.py -- Desk $look *> "$look\Desk.log"; if ($LASTEXITCODE) { throw "the terminal's model failed: see $look\Desk.log" }
+# The contract's picture in the terminal's "Side Contracts" tab: the author's, assets\pictures\Station1.png, if there is one;
+# else a model of the research station's blocks (build\Station1.json).
+& $Blender -b --factory-startup --python-exit-code 1 --python banner.py -- Station1 $content $look | Select-String '^BANNER|Error|Traceback|^\s+File '; if ($LASTEXITCODE) { throw 'banner.py failed' }
 python content.py; if ($LASTEXITCODE) { throw 'content.py failed' }
 python stride.py build\Windmare.anim ..\Content\Kemik\Windmare.anim; if ($LASTEXITCODE) { throw 'stride.py failed' }      # (content.py copies the short stride over it)
 $kiosk = Get-Content build\Kiosk.json -Raw | ConvertFrom-Json; $inv = [Globalization.CultureInfo]::InvariantCulture
+# (the display is a section of the block's mesh: the game lights up that, not the whole terminal, where it is used)
+$screenLo = ($kiosk.screen.lo | ForEach-Object { ([double]$_ - 0.001).ToString($inv) }) -join ','; $screenHi = ($kiosk.screen.hi | ForEach-Object { ([double]$_ + 0.001).ToString($inv) }) -join ','
 $hitLo = ($kiosk.collider.lo | ForEach-Object { ([double]$_).ToString($inv) }) -join ','; $hitHi = ($kiosk.collider.hi | ForEach-Object { ([double]$_).ToString($inv) }) -join ','
 dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game build build\Desk.mesh "$content\Desk.vrm" 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c21101'; if ($LASTEXITCODE) { throw 'Desk.vrm failed' }
-dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game block build\Desk.mesh build\Desk.anim rest first "$content\KemikDeskBlock.vrm" '-0.375,-0.875,-0.125' '0.625,0.875,0.375' $hitLo $hitHi 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c30520'; if ($LASTEXITCODE) { throw 'the terminal block model failed' }
+dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game block build\Desk.mesh build\Desk.anim rest first "$content\KemikDeskBlock.vrm" '-0.375,-0.875,-0.125' '0.625,0.875,0.375' $hitLo $hitHi 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c30520' "section=Display:${screenLo}:${screenHi}"; if ($LASTEXITCODE) { throw 'the terminal block model failed' }
 dotnet "$env:TEMP\se2-kemik-vrmbuilder\bin\net9.0\VrmBuilder.dll" $game moving build\Desk.mesh build\Desk.anim "$content\DeskLights.vrm" 'b3e51f70-6a2c-4c1d-8e0f-5d94a7c21101'; if ($LASTEXITCODE) { throw 'the terminal lights model failed' }
 $preview = Join-Path $env:TEMP 'animals-of-kemik'; New-Item -ItemType Directory -Force $preview | Out-Null
 & $Blender -b --factory-startup -t 4 --python-exit-code 1 --python icons.py -- Relay $content *> "$preview\icon_Relay.log"; if ($LASTEXITCODE) { throw "the picture of the relay failed: see $preview\icon_Relay.log" }

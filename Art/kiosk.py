@@ -113,11 +113,13 @@ n = sum(((d.matrix_world.to_3x3() @ p.normal) * p.area for p in front), Vector()
 lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
 lean = math.degrees(math.atan2(n.z, -n.y))
 whole_lo, whole_hi = bounds([o for o in bpy.data.objects if o.type == 'MESH'])
+screen_lo, screen_hi = bounds([d])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=COLLIDER)
 bpy.context.view_layer.update()
 box_lo, box_hi = bounds([o for o in bpy.data.objects if o.type == 'MESH'])
 info = dict(display=dict(middle=[round(c, 4) for c in game((lo + hi) / 2)], width=round(hi.x - lo.x, 4), height=round(math.hypot(hi.z - lo.z, hi.y - lo.y), 4), lean=round(lean, 2)),
+            screen=dict(lo=[round(c, 4) for c in screen_lo], hi=[round(c, 4) for c in screen_hi]),
             collider=dict(lo=[round(c, 4) for c in box_lo], hi=[round(c, 4) for c in box_hi]), model=dict(lo=[round(c, 4) for c in whole_lo], hi=[round(c, 4) for c in whole_hi]))
 json.dump(info, open(os.path.join(BUILD, 'Kiosk.json'), 'w'), indent=1)
 print('KIOSK', json.dumps(info))

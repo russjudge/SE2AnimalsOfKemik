@@ -51,6 +51,8 @@ if __name__ == '__main__':
     lines.append(f"{guid(MODELS.index('Relay') + 1, 10)} | RelayLights.vrm | file")
     # (and the blinking lights of the Side Contracts terminal, over its block)
     lines.append(f"{guid(MODELS.index('Desk') + 1, 10)} | DeskLights.vrm | file")
+    # (the contract's picture in the "Side Contracts" tab: Art/banner.py makes it)
+    if os.path.exists(os.path.join(OUT, 'Station1Banner.png')): lines.append(f"{guid(MODELS.index('Desk') + 1, 11)} | Station1Banner.png | file")
     open(os.path.join(OUT, 'manifest.txt'), 'w', newline='\n').write('\n'.join(lines) + '\n')
     missing = []
     for name, src in SOUNDS.items():

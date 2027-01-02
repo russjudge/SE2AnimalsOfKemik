@@ -80,7 +80,6 @@ internal static class SideTab
         if (IsDesk(Bind.ReadAs<Entity>(interactionInfo, "InteractedEntity")))
         {
             initialScreen = new TerminalScreenId(ScreenId);
-            Board.DeskOpens++;
             if (!_saidOpened)
                 Log.Write("The game's own key on the Side Contracts terminal's display opened the terminal screen.");
             _saidOpened = true;
@@ -256,6 +255,8 @@ internal static class SideTab
 
         /// <summary>The game's model of a contract, with a definition made here: the listing's words and credits, the
         /// rest borrowed from a contract of the game's own.</summary>
+        private static bool _saidBorrowed;
+
         private static ContractModel? Make(Listing l)
         {
             if (_stock == null)
@@ -271,6 +272,18 @@ internal static class SideTab
             void Define(string name, object? value) => Setter(typeof(ContractDefinition), name)!.Invoke(definition, [value]);
             foreach (string name in Copied)
                 Define(name, typeof(ContractDefinition).GetProperty(name, All)!.GetValue(_stock));
+            // (Its own picture in place of the borrowed contract's, also for when it is completed.)
+            if (Content.Named(l.Picture) is { } picture)
+            {
+                var handle = (ResourceHandle<Keen.VRage.Core.Render.GUIAsset>)new ResourceHandle(in picture);
+                Define("ContractImage", handle);
+                Define("CompletionImage", handle);
+            }
+            else if (!_saidBorrowed)
+            {
+                Log.Write($"Side contract {l.Id} has no picture of its own (\"{l.Picture}\"): the tab shows one borrowed from a contract of the game's.");
+                _saidBorrowed = true;
+            }
             Define("Title", Key("Title", l.Title));
             Define("Description", Key("Text", l.Text));
             Define("CreditsReward", (FixedPoint)l.Credits);

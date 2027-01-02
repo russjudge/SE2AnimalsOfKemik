@@ -10,6 +10,13 @@ static class Vrm
 {
     public static int Run(string[] a)
     {
+        // (section=Name:x,y,z:x,y,z - every triangle of a block's model inside that box, metres about the model's own
+        // origin, is a section of its mesh with that name: what the game lights up where the block is used.)
+        if (a.FirstOrDefault(x => x.StartsWith("section=")) is { } given)
+        {
+            _sectionGiven = given["section=".Length..];
+            a = a.Where(x => !x.StartsWith("section=")).ToArray();
+        }
         if (a[0] is "item" or "block") Colliders.Start();
         else if (!BumpAllocator.Instance.Initialized) BumpAllocator.Instance.Initialize();
         return a[0] == "inspect" ? Inspect(a[1])
@@ -45,6 +52,10 @@ static class Vrm
         }
         return moving;
     }
+
+    // (as it was given: a field of one of the game's own kinds here would ask for the game's files before
+    // Program has said where they are)
+    static string _sectionGiven;
 
     static Vector3 Corner(string s) { var p = s.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new Vector3(p[0], p[1], p[2]); }
 
@@ -82,6 +93,8 @@ static class Vrm
         for (int i = 0; i < bones; i++) { f.ReadBytes(f.ReadInt32()); f.ReadInt32(); heads[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); }
         string[] partNames = parts == 1 ? [name] : [name, name + "_glass"];
         var data = new (VertexData V, int[] Counts)[lods];
+        var cut = new (int Offset, int Count)[lods];
+        (string Name, Vector3 Lo, Vector3 Hi)? _section = _sectionGiven?.Split(':') is { Length: 3 } sp && lo != null ? (sp[0], Corner(sp[1]), Corner(sp[2])) : null;
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         for (int l = 0; l < lods; l++)
         {
@@ -115,14 +128,21 @@ static class Vrm
             }
             // What the frame shrinks to nothing (the trap's field before it is thrown) is left out.
             var kept = new List<int>(); var keptCounts = new int[parts];
+            bool Inside(int i) => _section is { } s && at[i].X >= s.Lo.X && at[i].Y >= s.Lo.Y && at[i].Z >= s.Lo.Z && at[i].X <= s.Hi.X && at[i].Y <= s.Hi.Y && at[i].Z <= s.Hi.Z;
             for (int p = 0; p < parts; p++)
+            {
+                // (the section's triangles come last in the first part: one run of the part's indices)
+                var last = new List<int>();
                 for (int t = 0; t < counts[p] / 3; t++)
                 {
                     int a = f.ReadInt32(), b = f.ReadInt32(), c = f.ReadInt32();
                     if (Vector3.Cross(at[b] - at[a], at[c] - at[a]).Length() < 1e-9f || lively[a] || lively[b] || lively[c]) continue;
-                    kept.AddRange([a, b, c]); keptCounts[p] += 3;
+                    (p == 0 && Inside(a) && Inside(b) && Inside(c) ? last : kept).AddRange([a, b, c]); keptCounts[p] += 3;
                     if (l == 0) foreach (int i in (int[])[a, b, c]) (min, max) = (Vector3.Min(min, at[i]), Vector3.Max(max, at[i]));
                 }
+                if (p == 0) cut[l] = (keptCounts[0] - last.Count, last.Count);
+                kept.AddRange(last);
+            }
             // ... and so are the corners nothing uses any more.
             var slot = new int[n]; Array.Fill(slot, -1); var used = new List<int>();
             foreach (int i in kept) if (slot[i] < 0) { slot[i] = used.Count; used.Add(i); }
@@ -177,7 +197,11 @@ static class Vrm
                 using var o = w.WriteLOD(l);
                 o.WriteVertexData(data[l].V);
                 o.WriteMeshData(new MeshData { Parts = Enumerable.Range(0, parts).Where(p => data[l].Counts[p] > 0)
-                    .Select(p => new MeshData.Part { PartId = new MeshPartId(partNames[p]), Material = new MeshMaterialId(partNames[p]), IndicesCount = data[l].Counts[p] }).ToArray(), Sections = [] });
+                    .Select(p => new MeshData.Part { PartId = new MeshPartId(partNames[p]), Material = new MeshMaterialId(partNames[p]), IndicesCount = data[l].Counts[p] }).ToArray(),
+                    Sections = _section is { } s && cut[l].Count > 0
+                        ? [new MeshData.Section { Name = new MeshSectionId(s.Name), Parts = [new MeshData.Section.SectionPart { PartIndex = 0, IndicesOffset = cut[l].Offset, IndicesCount = cut[l].Count }] }]
+                        : [] });
+                if (_section is { } said && l == 0) Console.WriteLine($"  {name}: section \"{said.Name}\" is {cut[l].Count / 3} triangles of {data[l].Counts[0] / 3}, from index {cut[l].Offset}");
             }
         }
         Console.WriteLine($"{name}.vrm '{clip}' {which} frame, {string.Join(" / ", data.Select(d => d.V.TriangleIndices.Length / 3))} triangles, {half.X * 2:0.###} x {half.Y * 2:0.###} x {half.Z * 2:0.###} m, collider {collider.Length} bytes");

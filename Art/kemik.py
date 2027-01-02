@@ -11,7 +11,7 @@ Works for skinned animals and for props moved by their nodes alike: every bone o
 object becomes one flat "bone", and each frame stores where that bone is as a whole. Axes here: x right, y forward, z up."""
 import bpy, os, sys, json, math, struct
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import write_dds, F
 
@@ -33,7 +33,10 @@ SPECS = {
     'Relay': dict(src='relay-07.glb', size=1.0, yaw=180, tex=1024, ground=False, loops=['activate'], lods=(.4,)),
     # (the author's kiosk; its display is blank in the model: Art/kiosk.py paints what is on it. Its lights blink.)
     'Desk': dict(src='Side Contracts Kiosk.glb', size=1.0, yaw=180, tex=2048, ground=False, loops=['status_lights'], lods=(),
-                 paint={'Main display | blank glass': ('KioskScreen.png', 'KioskGlow.png')}),
+                 paint={'Main display | blank glass': ('KioskScreen.png', 'KioskGlow.png')},
+                 # (its lettering lies a fifth of a millimetre over the cabinet: too little for the game, which showed
+                 # the cabinet through it. Each of these is moved out of its surface by so many metres.)
+                 proud={'Side_Contracts_Header': .003, 'Touch_Keyboard_Display': .003, 'Insignia': .003}),
 }
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # these axes -> the game's (y up, forward is -z)
 
@@ -80,6 +83,12 @@ def main(name, preview):
     bpy.ops.import_scene.gltf(filepath=os.path.join(ASSETS, spec['src']))
     for o in [o for o in bpy.data.objects if o.name.startswith('Icosphere')]:
         bpy.data.objects.remove(o)
+    # proud: a flat piece that lies on another is moved out along the way it faces
+    for oname, by in spec.get('proud', {}).items():
+        me = bpy.data.objects[oname].data
+        way = sum((p.normal * p.area for p in me.polygons), Vector()).normalized()
+        for v in me.vertices: v.co += way * by
+        me.update()
     # paint: a material of the model gets a picture of the plugin's own (and how much of it glows), from build\\
     for mname, (colour, glowing) in spec.get('paint', {}).items():
         m = bpy.data.materials[mname]; nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')

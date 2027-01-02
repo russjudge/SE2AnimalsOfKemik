@@ -213,9 +213,11 @@ write(model, "KemikDesk_BlockModelDefinition.def", BLOCKS + "Models.BlockModelCo
       # display is set back a hand's breadth and more behind the front of that box. So the window is a box of its
       # own: from the front of the block's box back to the glass, as wide as the display, and reaching above it as
       # far as a line of sight from eye height at the glass crosses the box's front (in the block's measure: x to
-      # the right, y up, z away from whoever reads it).
+      # the right, y up, z away from whoever reads it). What the game lights up while that window is looked at is
+      # the section "Display" of the block's mesh (Art/blocks.ps1 cuts it out: the display's glass) - without a
+      # section it lights up the whole terminal.
       "Dummies": delta([key(0x560), key(0x561)], [insert(0, dummy("ParticleEffects", DUMMY_PARTICLES, xyz(0.125, 0.0, 0.125), xyz(1, 1, 1), None)),
-                                                  insert(1, dummy("Terminal01", DUMMY_USE_CONTRACTS, xyz(*USE_AT), xyz(*USE_SIZE), None))], []),
+                                                  insert(1, dummy("Terminal01", DUMMY_USE_CONTRACTS, xyz(*USE_AT), xyz(*USE_SIZE), "Display"))], []),
       "FractureModel": ref(whole), "DamagedModel": ref(whole),
       "BuildProgressModels": [step(0x510, 0, [part(0x518, True, RAW)]), step(0x511, 0.6, [])]}, P_MODEL)
 write(recipe, "KemikDesk_CubeBlockRecipeDefinition.def", BLOCKS + "CubeBlockRecipeDefinitionObjectBuilder", {"CriticalItems": items(0x540, RECIPE), "OptionalItems": []}, P_RECIPE)

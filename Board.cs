@@ -93,8 +93,9 @@ public enum Standing { Available, Active, Failed, Completed }
 
 /// <summary>One side contract as that tab lists it - all it needs to be listed is this. Id: its own number, for good
 /// (the tab's buttons name it by that). Place: where it takes the player. Tracked: its objective is marked.
-/// Failure: why it failed, where it did.</summary>
-public sealed record Listing(int Id, string Title, string Text, string Place, string Giver, int Credits, Standing State, bool Tracked, string Failure = "");
+/// Failure: why it failed, where it did. Picture: the file in Content\Kemik that is its picture in the tab (a DDS
+/// named .png, 1840 x 690 as the game's own are); without one the tab shows a picture borrowed from the game.</summary>
+public sealed record Listing(int Id, string Title, string Text, string Place, string Giver, int Credits, Standing State, bool Tracked, string Failure = "", string Picture = "");
 
 /// <summary>What the tab's buttons ask for a side contract.</summary>
 public enum SideAsk { Accept, Abandon, Track }
@@ -147,9 +148,6 @@ public static class Board
     /// <summary>The game's terminal has the "Side Contracts" tab, and the Side Contracts terminal opens it with the
     /// game's own key: the contract then shows no dialog of its own there.</summary>
     public static volatile bool DeskTab;
-    /// <summary>How often the game's terminal screen was opened at a Side Contracts terminal (by the game's own key
-    /// on its display): the contract's own dialog stands in where that never comes.</summary>
-    public static volatile int DeskOpens;
     /// <summary>What the Side Contracts terminal is to show, for the client to put on the screen.</summary>
     public static readonly ConcurrentQueue<Sheet> Sheets = new();
     /// <summary>Short messages for the player, shown on the screen by the client.</summary>
